@@ -54,11 +54,12 @@ const navItems = [
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useUser();
+  const { user, userData } = useUser();
 
   const handleLogout = async () => {
     const auth = getAuth();
     await signOut(auth);
+    router.push('/login');
   };
 
   const renderNavItem = (item: (typeof navItems[0] & {disabled?: boolean})) => {
@@ -96,7 +97,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <SidebarMenuButton className="w-full justify-start" tooltip={{ children: user?.displayName || 'Account', side: 'right' }}>
+                <SidebarMenuButton className="w-full justify-start" tooltip={{ children: userData?.name || 'Account', side: 'right' }}>
                     {user?.photoURL ? (
                     <Image
                         src={user.photoURL}
@@ -108,11 +109,11 @@ export default function AppSidebar() {
                     ) : (
                     <UserIcon />
                     )}
-                    <span className="truncate">{user?.displayName}</span>
+                    <span className="truncate">{userData?.name}</span>
                 </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" className="mb-2 w-[calc(var(--sidebar-width)_-_1rem)] ml-2">
-                <DropdownMenuLabel>{user?.displayName || 'My Account'}</DropdownMenuLabel>
+                <DropdownMenuLabel>{userData?.name || 'My Account'}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push('/settings')}>
                     <Settings />

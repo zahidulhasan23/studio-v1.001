@@ -39,13 +39,13 @@ export default function SettingsPage() {
   useEffect(() => {
     if (userData) {
       form.reset({
-        name: userData.name,
-        email: userData.email,
+        name: userData.name || '',
+        email: userData.email || '',
       });
     }
   }, [userData, form]);
 
-  const onSubmit = async (data: ProfileFormValues) => {
+  const onSubmit = (data: ProfileFormValues) => {
     if (!firestore || !user) return;
 
     const userDocRef = doc(firestore, 'users', user.uid);
