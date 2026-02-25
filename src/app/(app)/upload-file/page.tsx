@@ -55,7 +55,7 @@ export default function UploadFilePage() {
       debug: true,
       autoProceed: false,
       restrictions: {
-        maxFileSize: 10000000, // 10 MB
+        maxFileSize: 50000000, // 50 MB
         allowedFileTypes: ['image/*'],
       },
     })
@@ -63,13 +63,29 @@ export default function UploadFilePage() {
         inline: true,
         target: '#uppy-dashboard-container',
         proudlyDisplayPoweredByUppy: false,
-        note: 'Images only, up to 10 MB',
+        note: 'Images only, up to 50 MB',
         height: 470,
+        metaFields : [
+            {
+                id: 'name', name: 'File name', placeholder: 'Enter the file name'
+            },
+            {
+                id: 'folder', name: 'Folder path', placeholder: 'The destination path e.g. /website-assets'
+            }
+        ]
     })
     .use(ImageKitUppyPlugin, {
         id: 'ImageKit',
         authenticator,
         publicKey: NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY,
+        metaFields: [
+            "useUniqueFileName",
+            "tags",
+            "folder",
+            "isPrivateFile",
+            "customCoordinates",
+            "responseFields"
+        ],
         // The `urlEndpoint` is automatically derived from the publicKey.
     });
 
