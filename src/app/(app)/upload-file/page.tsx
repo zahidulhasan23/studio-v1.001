@@ -3,10 +3,12 @@
 import React, { useEffect } from 'react';
 import Uppy from '@uppy/core';
 import Dashboard from '@uppy/dashboard';
+import ProgressBar from '@uppy/progress-bar';
 import ImageKitUppyPlugin from 'imagekit-uppy-plugin';
 
 import '@uppy/core/dist/style.min.css';
 import '@uppy/dashboard/dist/style.min.css';
+import '@uppy/progress-bar/dist/style.min.css';
 
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,6 +76,10 @@ export default function UploadFilePage() {
             }
         ]
     })
+    .use(ProgressBar, {
+        target: '#uppy-progress-bar-container',
+        hideAfterFinish: false,
+      })
     .use(ImageKitUppyPlugin, {
         id: 'ImageKit',
         authenticator,
@@ -123,7 +129,10 @@ export default function UploadFilePage() {
                     </p>
                 </div>
             ) : (
-                <div id="uppy-dashboard-container" />
+                <div>
+                  <div id="uppy-progress-bar-container" className="pb-4" />
+                  <div id="uppy-dashboard-container" />
+                </div>
             )}
         </CardContent>
       </Card>
