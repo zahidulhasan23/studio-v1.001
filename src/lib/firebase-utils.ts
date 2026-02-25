@@ -14,12 +14,13 @@ export const createUserProfile = async (user: User) => {
 
   // If the user document doesn't exist, create it.
   if (!userDoc.exists()) {
-    const { displayName, email, photoURL } = user;
+    const { email, photoURL, displayName } = user;
+    const name = displayName || (email ? email.split('@')[0] : 'New User');
     try {
       await setDoc(userDocRef, {
-        name: displayName,
+        name: name,
         email: email,
-        avatarUrl: photoURL,
+        avatarUrl: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${name}`,
         role: 'Admin', // Default role
         organizationId: HARDCODED_ORGANIZATION_ID,
       });

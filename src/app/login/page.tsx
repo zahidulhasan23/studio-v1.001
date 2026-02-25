@@ -1,27 +1,40 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { Landmark } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useFirebaseApp } from '@/firebase';
-import { createUserProfile } from '@/lib/firebase-utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
   const app = useFirebaseApp();
   const router = useRouter();
+  const { toast } = useToast();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleGoogleSignIn = async () => {
+  const handleEmailPasswordSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!app) return;
+    setLoading(true);
     const auth = getAuth(app);
-    const provider = new GoogleAuthProvider();
     try {
-      const result = await signInWithPopup(auth, provider);
-      await createUserProfile(result.user);
+      await signInWithEmailAndPassword(auth, email, password);
       router.push('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Authentication failed:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Failed',
+        description: error.message || 'Please check your credentials and try again.',
+      });
+      setLoading(false);
     }
   };
 
@@ -38,9 +51,36 @@ export default function LoginPage() {
           <CardDescription>Sign in to manage your finances</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button className="w-full" onClick={handleGoogleSignIn}>
-            Sign In with Google
-          </Button>
+          <form onSubmit={handleEmailPasswordSignIn}>
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="m@example.com"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? 'Signing In...' : 'Sign In'}
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>
