@@ -218,11 +218,9 @@ export default function SettingsPage() {
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
                         <Button variant="outline" disabled>Manage Heading</Button>
-                        <Link href={`/settings/organizations/${org.id}/pages`} passHref>
-                          <Button asChild variant="outline">
-                            <a>Manage Pages</a>
-                          </Button>
-                        </Link>
+                        <Button asChild variant="outline">
+                          <Link href={`/settings/organizations/${org.id}/pages`}>Manage Pages</Link>
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
