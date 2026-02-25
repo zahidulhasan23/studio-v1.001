@@ -12,7 +12,7 @@ export default function AppLayout({
       <AppSidebar />
       <div className="flex flex-1 flex-col">
         <AppHeader />
-        <main className="grid flex-1 items-start gap-[50px] p-4 sm:px-6 sm:pt-6">
+        <main className="flex flex-1 flex-col gap-[50px] p-4 sm:px-6 sm:py-6">
           {children}
         </main>
       </div>
