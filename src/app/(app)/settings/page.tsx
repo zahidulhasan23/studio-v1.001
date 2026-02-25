@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -31,6 +32,7 @@ import {
   DollarSign,
   FileText,
   Shapes,
+  UploadCloud,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -82,6 +84,7 @@ const availablePageIds = [
     '/donations',
     '/reports',
     '/categories',
+    '/upload-file',
   ];
 
 const availablePages = [
@@ -91,6 +94,7 @@ const availablePages = [
   { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
   { id: '/reports', label: 'Reports', icon: FileText },
   { id: '/categories', label: 'Categories', icon: Shapes },
+  { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
 ];
 
 const pagesFormSchema = z.object({

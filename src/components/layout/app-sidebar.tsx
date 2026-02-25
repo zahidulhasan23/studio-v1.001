@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -16,6 +17,7 @@ import {
   LogOut,
   Users,
   ChevronDown,
+  UploadCloud,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -54,6 +56,7 @@ const navItems = [
   { href: '#', icon: SheetIcon, label: 'Balance Sheet', disabled: true },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
+  { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
 ];
 
 export default function AppSidebar() {
