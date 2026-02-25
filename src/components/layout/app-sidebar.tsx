@@ -42,6 +42,7 @@ import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useMemo } from 'react';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -104,6 +105,18 @@ export default function AppSidebar() {
       });
   };
 
+  const filteredNavItems = useMemo(() => {
+    // If no organization is selected or it has no specific page config, show all enabled pages
+    if (!currentOrganization || !currentOrganization.activePages) {
+      return navItems.filter(item => !item.disabled);
+    }
+    // Otherwise, show pages that are active for the org, plus any permanently disabled ones
+    return navItems.filter(item => 
+      item.disabled || (currentOrganization.activePages && currentOrganization.activePages.includes(item.href))
+    );
+  }, [currentOrganization]);
+
+
   const renderNavItem = (
     item: typeof navItems[0] & { disabled?: boolean }
   ) => {
@@ -131,7 +144,7 @@ export default function AppSidebar() {
       <SidebarHeader className="pt-[18px]">
         <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
           <Landmark className="shrink-0 size-6" />
-          <div className="flex flex-col leading-[1.2] group-data-[collapsible=icon]:hidden">
+          <div className="flex flex-col leading-[1.2]">
             <span className="font-semibold text-lg">GreenByte</span>
             <span className="font-semibold text-lg">Finance</span>
           </div>
@@ -168,13 +181,13 @@ export default function AppSidebar() {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarMenu>{navItems.map(renderNavItem)}</SidebarMenu>
+        <SidebarMenu>{filteredNavItems.map(renderNavItem)}</SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="w-full justify-start"
+              className="w-full justify-start pl-3"
               asChild
               tooltip={{ children: 'Profile', side: 'right' }}
               isActive={pathname === '/profile'}
@@ -187,7 +200,7 @@ export default function AppSidebar() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="w-full justify-start"
+              className="w-full justify-start pl-3"
               asChild
               tooltip={{ children: 'Users', side: 'right' }}
               isActive={pathname === '/users'}
@@ -200,7 +213,7 @@ export default function AppSidebar() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="w-full justify-start"
+              className="w-full justify-start pl-3"
               asChild
               tooltip={{ children: 'Settings', side: 'right' }}
               isActive={pathname === '/settings'}
@@ -213,7 +226,7 @@ export default function AppSidebar() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="w-full justify-start"
+              className="w-full justify-start pl-3"
               onClick={handleLogout}
               tooltip={{ children: 'Logout', side: 'right' }}
             >

@@ -48,6 +48,13 @@
         "logo": {
           "type": "string",
           "description": "Name of the lucide icon for the logo."
+        },
+        "activePages": {
+          "type": "array",
+          "description": "List of active page paths for the organization.",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

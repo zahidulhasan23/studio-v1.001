@@ -4,6 +4,7 @@ export type Organization = {
   id: string;
   name: string;
   logo: string; // Icon name from lucide-react
+  activePages?: string[];
 };
 
 export type Role = 'Admin' | 'Contributor' | 'Viewer';

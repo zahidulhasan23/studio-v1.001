@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -64,6 +65,15 @@ const orgFormSchema = z.object({
 
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 
+const availablePageIds = [
+    '/dashboard',
+    '/income',
+    '/expenses',
+    '/donations',
+    '/reports',
+    '/categories',
+  ];
+
 export default function SettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -114,7 +124,11 @@ export default function SettingsPage() {
     if (!firestore) return;
 
     if (dialogMode === 'add') {
-      const dataToSave = { name: values.name, logo: 'Landmark' };
+      const dataToSave = { 
+        name: values.name, 
+        logo: 'Landmark',
+        activePages: availablePageIds,
+     };
       addDoc(collection(firestore, 'organizations'), dataToSave)
         .then(() => {
           toast({ title: 'Organization added', description: `${values.name} has been created.` });
@@ -204,7 +218,11 @@ export default function SettingsPage() {
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
                         <Button variant="outline" disabled>Manage Heading</Button>
-                        <Button variant="outline" disabled>Manage Pages</Button>
+                        <Link href={`/settings/organizations/${org.id}/pages`} passHref>
+                          <Button asChild variant="outline">
+                            <a>Manage Pages</a>
+                          </Button>
+                        </Link>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
