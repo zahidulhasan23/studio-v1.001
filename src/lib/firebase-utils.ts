@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
-const HARDCODED_ORGANIZATION_ID = 'greenscape-solutions'; 
+const HARDCODED_ORGANIZATION_ID = 'GreenByte-Financial'; 
 
 export const createUserProfile = async (user: User) => {
   if (!user) return;

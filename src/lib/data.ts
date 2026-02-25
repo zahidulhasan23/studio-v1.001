@@ -1,11 +1,11 @@
 import type { Organization, User, Category, Transaction } from '@/lib/types';
-import { Briefcase, Leaf, HeartHandshake, Book, GraduationCap, Utensils, Home, Car, Shirt, Gamepad, Film, Plane, Gift, ShoppingCart } from 'lucide-react';
+import { Landmark, Briefcase, Leaf, HeartHandshake, Book, GraduationCap, Utensils, Home, Car, Shirt, Gamepad, Film, Plane, Gift, ShoppingCart } from 'lucide-react';
 
 // This file used to contain mock data. It is now fetched from Firestore.
 // The data below can be used to seed the database.
 
 export const organizations: Omit<Organization, 'id'>[] = [
-  { name: 'GreenScape Solutions', logo: 'Leaf' },
+  { name: 'GreenByte Financial', logo: 'Landmark' },
   { name: 'Community Builders Inc.', logo: 'Briefcase' },
 ];
 
