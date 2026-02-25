@@ -49,6 +49,8 @@ const navItems = [
   { href: '#', icon: SheetIcon, label: 'Balance Sheet', disabled: true },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
+  { href: '/users', icon: Users, label: 'Users' },
+  { href: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 export default function AppSidebar() {
@@ -115,14 +117,6 @@ export default function AppSidebar() {
             <DropdownMenuContent side="top" align="start" className="mb-2 w-[calc(var(--sidebar-width)_-_1rem)] ml-2">
                 <DropdownMenuLabel>{userData?.name || 'My Account'}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/settings')}>
-                    <Settings />
-                    <span>Settings</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/users')}>
-                    <Users />
-                    <span>Users</span>
-                </DropdownMenuItem>
                 <DropdownMenuItem>
                     <Building2 />
                     <span>Organizations</span>
