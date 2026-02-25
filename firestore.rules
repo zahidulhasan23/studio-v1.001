@@ -1,0 +1,25 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read and write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Organization data can be read by any authenticated user
+    match /organizations/{orgId} {
+      allow read: if request.auth != null;
+    }
+
+    // Helper function to check if the user belongs to the organization
+    function isUserInOrg(orgId) {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
+    }
+
+    // Categories and Transactions can be read/written by users in that organization
+    match /organizations/{orgId}/{document=**} {
+      allow read, write: if isUserInOrg(orgId);
+    }
+  }
+}

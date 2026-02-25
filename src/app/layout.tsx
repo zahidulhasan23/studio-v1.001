@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export const metadata: Metadata = {
   title: 'GreenByte Financials',
@@ -26,6 +27,7 @@ export default function RootLayout({
       <body className={cn('font-body antialiased')} suppressHydrationWarning={true}>
         {children}
         <Toaster />
+        <FirebaseErrorListener />
       </body>
     </html>
   );

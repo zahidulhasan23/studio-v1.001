@@ -19,10 +19,12 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
-import { transactions } from '@/lib/data';
 import type { Transaction } from '@/lib/types';
 import { TrendingUp, TrendingDown, DollarSign, Activity } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import { collection, query, limit, orderBy } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
 // Helper function to process data
 const getFinancials = (data: Transaction[]) => {
@@ -41,7 +43,8 @@ const getFinancials = (data: Transaction[]) => {
 const getChartData = (data: Transaction[]) => {
   const monthlyData: { [key: string]: { income: number; expense: number } } = {};
   data.forEach((t) => {
-    const month = new Date(t.date).toLocaleString('default', {
+    const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+    const month = date.toLocaleString('default', {
       month: 'short',
       year: '2-digit',
     });
@@ -57,34 +60,40 @@ const getChartData = (data: Transaction[]) => {
 
   return Object.entries(monthlyData)
     .map(([name, values]) => ({ name, ...values }))
-    .reverse(); // Show most recent months first
+    .sort((a, b) => new Date(a.name).getTime() - new Date(b.name).getTime()) // sort by date
+    .slice(-12); // last 12 months
 };
 
 export default function DashboardPage() {
-  const [totalIncome, setTotalIncome] = useState(0);
-  const [totalExpenses, setTotalExpenses] = useState(0);
-  const [netBalance, setNetBalance] = useState(0);
-  const [totalTransactions, setTotalTransactions] = useState(0);
-  const [chartData, setChartData] = useState<any[]>([]);
-  const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
+  const { userData } = useUser();
+  const firestore = useFirestore();
 
-  useEffect(() => {
-    const { 
-      totalIncome: newTotalIncome, 
-      totalExpenses: newTotalExpenses, 
-      netBalance: newNetBalance, 
-      totalTransactions: newTotalTransactions 
-    } = getFinancials(transactions);
-    
-    const newChartData = getChartData(transactions);
-    
-    setTotalIncome(newTotalIncome);
-    setTotalExpenses(newTotalExpenses);
-    setNetBalance(newNetBalance);
-    setTotalTransactions(newTotalTransactions);
-    setChartData(newChartData);
-    setRecentTransactions(transactions.slice(0, 5));
-  }, []);
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(
+      collection(firestore, `organizations/${userData.organizationId}/transactions`),
+      orderBy('date', 'desc')
+    );
+  }, [firestore, userData?.organizationId]);
+
+  const { data: transactions, loading } = useCollection<Transaction>(transactionsQuery);
+
+  const { totalIncome, totalExpenses, netBalance, totalTransactions } = getFinancials(transactions || []);
+  const chartData = getChartData(transactions || []);
+  const recentTransactions = transactions?.slice(0, 5) || [];
+
+
+  if (loading) {
+    return (
+        <>
+            <PageHeader
+                title="Dashboard"
+                description="Here's a summary of your financial activity."
+            />
+            <p>Loading your financial data...</p>
+        </>
+    )
+  }
 
   return (
     <>
@@ -195,31 +204,35 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {recentTransactions.map((transaction) => (
-                <div key={transaction.id} className="flex items-center">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                    {transaction.type === 'Income' ? (
-                      <TrendingUp className="h-5 w-5" />
-                    ) : (
-                      <TrendingDown className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="ml-4 space-y-1">
-                    <p className="text-sm font-medium leading-none">
-                      {transaction.description}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {transaction.category}
-                    </p>
-                  </div>
-                  <div className="ml-auto font-medium">
-                    {transaction.type === 'Expense' ? '-' : '+'}
-                    {formatCurrency(transaction.amount)}
-                  </div>
+            {recentTransactions.length > 0 ? (
+                <div className="space-y-4">
+                {recentTransactions.map((transaction) => (
+                    <div key={transaction.id} className="flex items-center">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                        {transaction.type === 'Income' ? (
+                        <TrendingUp className="h-5 w-5" />
+                        ) : (
+                        <TrendingDown className="h-5 w-5" />
+                        )}
+                    </div>
+                    <div className="ml-4 space-y-1">
+                        <p className="text-sm font-medium leading-none">
+                        {transaction.description}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                        {transaction.category}
+                        </p>
+                    </div>
+                    <div className="ml-auto font-medium">
+                        {transaction.type === 'Expense' ? '-' : '+'}
+                        {formatCurrency(transaction.amount)}
+                    </div>
+                    </div>
+                ))}
                 </div>
-              ))}
-            </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">No recent transactions. Add an income or expense to get started.</p>
+            )}
           </CardContent>
         </Card>
       </div>

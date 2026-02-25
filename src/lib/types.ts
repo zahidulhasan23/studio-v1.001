@@ -1,33 +1,37 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export type Organization = {
   id: string;
   name: string;
-  logo: React.ComponentType<{ className?: string }>;
+  logo: string; // Icon name from lucide-react
 };
 
 export type Role = 'Admin' | 'Contributor' | 'Viewer';
 
-export type User = {
+export type UserProfile = {
   id: string;
   name: string;
   email: string;
   avatarUrl: string;
   role: Role;
+  organizationId: string;
 };
 
 export type Transaction = {
   id: string;
   type: 'Income' | 'Expense';
   amount: number;
-  date: Date;
+  date: Timestamp | Date;
   description: string;
   category: string;
   organizationId: string;
+  userId: string;
 };
 
 export type Category = {
   id: string;
   name: string;
   type: 'Income' | 'Expense';
-  icon: React.ComponentType<{ className?: string }>;
+  icon: string; // Icon name from lucide-react
   organizationId: string;
 };

@@ -9,18 +9,10 @@ import {
   Package2,
   Search,
   Settings,
-  User,
+  User as UserIcon,
 } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,12 +24,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import Image from 'next/image';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useSidebar } from '@/components/ui/sidebar';
+import { useUser } from '@/firebase';
+import { getAuth, signOut } from 'firebase/auth';
 
 export default function AppHeader() {
   const { toggleSidebar } = useSidebar();
-  const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar-1');
+  const { user } = useUser();
+
+  const handleLogout = async () => {
+    const auth = getAuth();
+    await signOut(auth);
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -68,20 +66,19 @@ export default function AppHeader() {
             size="icon"
             className="overflow-hidden rounded-full"
           >
-            {userAvatar && (
+            {user?.photoURL ? (
               <Image
-                src={userAvatar.imageUrl}
+                src={user.photoURL}
                 width={36}
                 height={36}
-                alt={userAvatar.description}
+                alt={user.displayName || 'User avatar'}
                 className="overflow-hidden rounded-full"
-                data-ai-hint={userAvatar.imageHint}
               />
-            )}
+            ) : <UserIcon className="h-5 w-5" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuLabel>{user?.displayName || 'My Account'}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem>
             <Settings className="mr-2 h-4 w-4" />
@@ -92,8 +89,8 @@ export default function AppHeader() {
             <span>Organizations</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>
-            <Link href="#">Logout</Link>
+          <DropdownMenuItem onClick={handleLogout}>
+            Logout
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

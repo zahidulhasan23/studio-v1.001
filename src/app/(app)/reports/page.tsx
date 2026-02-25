@@ -6,19 +6,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Download, Printer } from 'lucide-react';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
   Tooltip,
+  ResponsiveContainer
 } from 'recharts';
-import { transactions, categories } from '@/lib/data';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import type { Transaction } from '@/lib/types';
+import { collection, query } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
-const getCategoryReport = (type: 'Income' | 'Expense') => {
+const getCategoryReport = (type: 'Income' | 'Expense', transactions: Transaction[]) => {
     const categoryTotals: { [key: string]: number } = {};
     transactions
         .filter(t => t.type === type)
@@ -37,8 +36,20 @@ const getCategoryReport = (type: 'Income' | 'Expense') => {
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 export default function ReportsPage() {
-  const incomeByCategory = getCategoryReport('Income');
-  const expenseByCategory = getCategoryReport('Expense');
+    const { userData } = useUser();
+    const firestore = useFirestore();
+  
+    const transactionsQuery = useMemoFirebase(() => {
+      if (!firestore || !userData?.organizationId) return null;
+      return query(
+        collection(firestore, `organizations/${userData.organizationId}/transactions`)
+      );
+    }, [firestore, userData?.organizationId]);
+  
+    const { data: transactions, loading } = useCollection<Transaction>(transactionsQuery);
+
+  const incomeByCategory = getCategoryReport('Income', transactions || []);
+  const expenseByCategory = getCategoryReport('Expense', transactions || []);
   
   return (
     <>
@@ -63,44 +74,46 @@ export default function ReportsPage() {
           <TabsTrigger value="custom">Custom Range</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Income by Category</CardTitle>
-                <CardDescription>A breakdown of your income sources.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie data={incomeByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
-                        {incomeByCategory.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Expenses by Category</CardTitle>
-                <CardDescription>A breakdown of where your money is going.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie data={expenseByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
-                        {expenseByCategory.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                    </Pie>
-                     <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </div>
+            { loading ? <p>Loading reports...</p> :
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Card>
+                    <CardHeader>
+                        <CardTitle>Income by Category</CardTitle>
+                        <CardDescription>A breakdown of your income sources.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ResponsiveContainer width="100%" height={300}>
+                        <PieChart>
+                            <Pie data={incomeByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
+                                {incomeByCategory.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                ))}
+                            </Pie>
+                            <Tooltip />
+                        </PieChart>
+                        </ResponsiveContainer>
+                    </CardContent>
+                    </Card>
+                    <Card>
+                    <CardHeader>
+                        <CardTitle>Expenses by Category</CardTitle>
+                        <CardDescription>A breakdown of where your money is going.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ResponsiveContainer width="100%" height={300}>
+                        <PieChart>
+                            <Pie data={expenseByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
+                                {expenseByCategory.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                ))}
+                            </Pie>
+                            <Tooltip />
+                        </PieChart>
+                        </ResponsiveContainer>
+                    </CardContent>
+                    </Card>
+                </div>
+            }
         </TabsContent>
         <TabsContent value="monthly" className="mt-4">
            <Card>

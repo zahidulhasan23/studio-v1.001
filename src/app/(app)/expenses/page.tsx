@@ -1,11 +1,8 @@
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { transactions } from '@/lib/data';
-import { Transaction } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
 
 export default function ExpensesPage() {
-  const expenseTransactions = transactions.filter(t => t.type === 'Expense');
 
   return (
     <>
@@ -16,10 +13,9 @@ export default function ExpensesPage() {
         </Button>
       </PageHeader>
 
-      {/* The DataTable component will be created in a later step */}
       <div className="p-6 bg-card rounded-lg shadow-sm">
         <p>Data table for expenses will be displayed here.</p>
-        <p>Total Expense Entries: {expenseTransactions.length}</p>
+        <p className="text-muted-foreground">No expenses recorded yet. Click "Add Expense" to get started.</p>
       </div>
     </>
   );
