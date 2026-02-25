@@ -61,6 +61,7 @@ export default function AppSidebar() {
           isActive={isActive}
           disabled={item.disabled}
           tooltip={item.label}
+          className="pl-3"
         >
           <Link href={item.href}>
             <item.icon />
@@ -78,9 +79,9 @@ export default function AppSidebar() {
             tooltip="GreenByte Finance" 
             className="text-[#1f613a] hover:bg-transparent [&>svg]:size-6">
             <Landmark />
-            <div className="flex flex-col">
-                <span className="font-semibold text-lg leading-tight">GreenByte</span>
-                <span className="font-semibold text-lg leading-tight">Finance</span>
+            <div className="flex flex-col leading-[1.2]">
+                <span className="font-semibold text-lg">GreenByte</span>
+                <span className="font-semibold text-lg">Finance</span>
             </div>
         </SidebarMenuButton>
       </SidebarHeader>
@@ -90,7 +91,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Profile", side: 'right' }}>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Profile", side: 'right' }} isActive={pathname === '/profile'}>
                     <Link href="/profile">
                         <CircleUser />
                         <span className="truncate">{userData?.name}</span>
@@ -98,7 +99,7 @@ export default function AppSidebar() {
                 </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Users", side: 'right'}}>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Users", side: 'right'}} isActive={pathname === '/users'}>
                     <Link href="/users">
                         <Users />
                         <span>Users</span>
@@ -106,7 +107,7 @@ export default function AppSidebar() {
                 </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Settings", side: 'right'}}>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Settings", side: 'right'}} isActive={pathname === '/settings'}>
                     <Link href="/settings">
                         <Settings />
                         <span>Settings</span>
