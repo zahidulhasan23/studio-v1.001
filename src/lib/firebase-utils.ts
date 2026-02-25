@@ -19,7 +19,7 @@ export const createUserProfile = async (user: User) => {
     const userProfileData = {
         name: name,
         email: email,
-        avatarUrl: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${name}`,
+        avatarUrl: photoURL || '',
         role: 'Admin', // Default role
         organizationId: HARDCODED_ORGANIZATION_ID,
       };
