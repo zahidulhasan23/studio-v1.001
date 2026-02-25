@@ -28,7 +28,6 @@ import {
 } from '@/components/ui/sidebar';
 import { useUser } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
-import Image from 'next/image';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -45,7 +44,7 @@ const navItems = [
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userData } = useUser();
+  const { userData } = useUser();
 
   const handleLogout = async () => {
     const auth = getAuth();
@@ -90,17 +89,7 @@ export default function AppSidebar() {
             <SidebarMenuItem>
                 <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Profile", side: 'right' }}>
                     <Link href="/profile">
-                        {userData?.avatarUrl ? (
-                        <Image
-                            src={userData.avatarUrl}
-                            width={24}
-                            height={24}
-                            alt={userData.name || 'User Avatar'}
-                            className="rounded-full"
-                        />
-                        ) : (
                         <CircleUser />
-                        )}
                         <span className="truncate">{userData?.name}</span>
                     </Link>
                 </SidebarMenuButton>

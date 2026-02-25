@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useCollection, useFirestore, useUser } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { collection, query, where } from 'firebase/firestore';
@@ -60,7 +60,6 @@ export default function UsersPage() {
                         <TableRow key={user.id}>
                             <TableCell>
                                 <Avatar>
-                                    <AvatarImage src={user.avatarUrl} alt={user.name} />
                                     <AvatarFallback>
                                         <CircleUser />
                                     </AvatarFallback>
