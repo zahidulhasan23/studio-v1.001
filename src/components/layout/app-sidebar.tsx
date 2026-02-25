@@ -12,7 +12,7 @@ import {
   Settings,
   DollarSign,
   ScrollText,
-  Sheet as SheetIcon,
+  Sheet,
   CircleUser,
   LogOut,
   Users,
@@ -51,9 +51,9 @@ const navItems = [
   { href: '/income', icon: TrendingUp, label: 'Income' },
   { href: '/expenses', icon: TrendingDown, label: 'Expenses' },
   { href: '/donations', icon: DollarSign, label: 'Monthly Donations' },
-  { href: '#', icon: Landmark, label: 'Bank Transactions', disabled: true },
-  { href: '#', icon: ScrollText, label: 'Liabilities', disabled: true },
-  { href: '#', icon: SheetIcon, label: 'Balance Sheet', disabled: true },
+  { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions' },
+  { href: '/liabilities', icon: ScrollText, label: 'Liabilities' },
+  { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
   { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
@@ -111,11 +111,11 @@ export default function AppSidebar() {
   const filteredNavItems = useMemo(() => {
     // If no organization is selected or it has no specific page config, show all enabled pages
     if (!currentOrganization || !currentOrganization.activePages) {
-      return navItems.filter(item => !item.disabled);
+      return navItems.filter(item => !(item as any).disabled);
     }
     // Otherwise, show pages that are active for the org, plus any permanently disabled ones
     return navItems.filter(item => 
-      item.disabled || (currentOrganization.activePages && currentOrganization.activePages.includes(item.href))
+      (item as any).disabled || (currentOrganization.activePages && currentOrganization.activePages.includes(item.href))
     );
   }, [currentOrganization]);
 

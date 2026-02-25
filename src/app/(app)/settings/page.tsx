@@ -33,6 +33,9 @@ import {
   FileText,
   Shapes,
   UploadCloud,
+  Landmark,
+  ScrollText,
+  Sheet,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -85,6 +88,9 @@ const availablePageIds = [
     '/reports',
     '/categories',
     '/upload-file',
+    '/bank-transactions',
+    '/liabilities',
+    '/balance-sheet',
   ];
 
 const availablePages = [
@@ -95,6 +101,9 @@ const availablePages = [
   { id: '/reports', label: 'Reports', icon: FileText },
   { id: '/categories', label: 'Categories', icon: Shapes },
   { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
+  { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
+  { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
+  { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
 ];
 
 const pagesFormSchema = z.object({
