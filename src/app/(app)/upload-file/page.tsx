@@ -62,6 +62,7 @@ export default function UploadFilePage() {
       },
     })
     .use(Dashboard, {
+        id: 'UppyDashboard',
         inline: true,
         target: '#uppy-dashboard-container',
         proudlyDisplayPoweredByUppy: false,
@@ -77,7 +78,7 @@ export default function UploadFilePage() {
         ]
     })
     .use(ProgressBar, {
-        target: '#uppy-progress-bar-container',
+        target: 'UppyDashboard',
         hideAfterFinish: false,
       })
     .use(ImageKitUppyPlugin, {
@@ -129,10 +130,7 @@ export default function UploadFilePage() {
                     </p>
                 </div>
             ) : (
-                <div>
-                  <div id="uppy-progress-bar-container" className="pb-4" />
-                  <div id="uppy-dashboard-container" />
-                </div>
+                <div id="uppy-dashboard-container" />
             )}
         </CardContent>
       </Card>
