@@ -12,7 +12,7 @@ import {
   DollarSign,
   ScrollText,
   Sheet as SheetIcon,
-  User as UserIcon,
+  CircleUser,
   LogOut,
   Users
 } from 'lucide-react';
@@ -99,7 +99,7 @@ export default function AppSidebar() {
                             className="rounded-full"
                         />
                         ) : (
-                        <UserIcon />
+                        <CircleUser />
                         )}
                         <span className="truncate">{userData?.name}</span>
                     </Link>
