@@ -75,15 +75,13 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pt-[18px]">
-        <SidebarMenuButton 
-            tooltip="GreenByte Finance" 
-            className="text-[#1f613a] hover:bg-transparent [&>svg]:size-6">
-            <Landmark />
+        <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
+            <Landmark className="shrink-0 size-6" />
             <div className="flex flex-col leading-[1.2]">
                 <span className="font-semibold text-lg">GreenByte</span>
                 <span className="font-semibold text-lg">Finance</span>
             </div>
-        </SidebarMenuButton>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>{navItems.map(renderNavItem)}</SidebarMenu>
