@@ -26,6 +26,10 @@
         },
         "organizationId": {
           "type": "string"
+        },
+        "phone": {
+          "type": "string",
+          "description": "The user's phone number."
         }
       },
       "required": [

@@ -19,6 +19,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email(),
+  phone: z.string().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -33,6 +34,7 @@ export default function SettingsPage() {
     defaultValues: {
       name: '',
       email: '',
+      phone: '',
     },
   });
 
@@ -41,6 +43,7 @@ export default function SettingsPage() {
       form.reset({
         name: userData.name || '',
         email: userData.email || '',
+        phone: userData.phone || '',
       });
     }
   }, [userData, form]);
@@ -49,8 +52,9 @@ export default function SettingsPage() {
     if (!firestore || !user) return;
 
     const userDocRef = doc(firestore, 'users', user.uid);
+    const dataToSave = { name: data.name, phone: data.phone };
     
-    setDoc(userDocRef, { name: data.name }, { merge: true })
+    setDoc(userDocRef, dataToSave, { merge: true })
         .then(() => {
             toast({
                 title: 'Profile Updated',
@@ -61,7 +65,7 @@ export default function SettingsPage() {
             const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'update',
-                requestResourceData: { name: data.name },
+                requestResourceData: dataToSave,
             });
             errorEmitter.emit('permission-error', permissionError);
         });
@@ -74,10 +78,9 @@ export default function SettingsPage() {
         description="Manage your account, organization, and user settings."
       />
       <Tabs defaultValue="profile">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="organization">Organization</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-4">
           <Card>
@@ -116,6 +119,19 @@ export default function SettingsPage() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Your phone number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <Button type="submit" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
                   </Button>
@@ -135,21 +151,6 @@ export default function SettingsPage() {
             <CardContent>
               <p className="text-muted-foreground">
                 Organization settings will be available here soon.
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        <TabsContent value="users" className="mt-4">
-        <Card>
-            <CardHeader>
-              <CardTitle>Users</CardTitle>
-              <CardDescription>
-                Manage user roles and permissions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">
-                For user management, please visit the dedicated Users page.
               </p>
             </CardContent>
           </Card>

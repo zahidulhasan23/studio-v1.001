@@ -40,8 +40,6 @@ const navItems = [
   { href: '#', icon: SheetIcon, label: 'Balance Sheet', disabled: true },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
-  { href: '/users', icon: Users, label: 'Users' },
-  { href: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 export default function AppSidebar() {
@@ -90,7 +88,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Settings", side: 'right' }}>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Profile", side: 'right' }}>
                     <Link href="/settings">
                         {userData?.avatarUrl ? (
                         <Image
@@ -104,6 +102,22 @@ export default function AppSidebar() {
                         <UserIcon />
                         )}
                         <span className="truncate">{userData?.name}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Users", side: 'right'}}>
+                    <Link href="/users">
+                        <Users />
+                        <span>Users</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{children: "Settings", side: 'right'}}>
+                    <Link href="/settings">
+                        <Settings />
+                        <span>Settings</span>
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>

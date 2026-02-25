@@ -15,6 +15,7 @@ export type UserProfile = {
   avatarUrl: string;
   role: Role;
   organizationId: string;
+  phone?: string;
 };
 
 export type Transaction = {
