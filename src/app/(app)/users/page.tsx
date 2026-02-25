@@ -9,7 +9,7 @@ import { useCollection, useFirestore, useUser } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, CircleUser } from 'lucide-react';
 
 export default function UsersPage() {
   const { userData } = useUser();
@@ -21,15 +21,6 @@ export default function UsersPage() {
   }, [firestore, userData?.organizationId]);
 
   const { data: users, loading } = useCollection<UserProfile>(usersQuery);
-
-  const getInitials = (name: string) => {
-    if (!name) return '';
-    const names = name.split(' ');
-    if (names.length > 1) {
-      return `${names[0][0]}${names[names.length - 1][0]}`;
-    }
-    return name.substring(0, 2);
-  };
   
   return (
     <>
@@ -70,7 +61,9 @@ export default function UsersPage() {
                             <TableCell>
                                 <Avatar>
                                     <AvatarImage src={user.avatarUrl} alt={user.name} />
-                                    <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                                    <AvatarFallback>
+                                        <CircleUser />
+                                    </AvatarFallback>
                                 </Avatar>
                             </TableCell>
                             <TableCell className="font-medium">{user.name}</TableCell>
