@@ -12,7 +12,6 @@ import {
   DollarSign,
   ScrollText,
   Sheet as SheetIcon,
-  Building2,
   User as UserIcon,
   LogOut,
   Users
@@ -30,14 +29,6 @@ import {
 import { useUser } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
 import Image from 'next/image';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -97,37 +88,32 @@ export default function AppSidebar() {
         <SidebarMenu>{navItems.map(renderNavItem)}</SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <SidebarMenuButton className="w-full justify-start" tooltip={{ children: userData?.name || 'Account', side: 'right' }}>
-                    {user?.photoURL ? (
-                    <Image
-                        src={user.photoURL}
-                        width={24}
-                        height={24}
-                        alt="User Avatar"
-                        className="rounded-full"
-                    />
-                    ) : (
-                    <UserIcon />
-                    )}
-                    <span className="truncate">{userData?.name}</span>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Settings", side: 'right' }}>
+                    <Link href="/settings">
+                        {userData?.avatarUrl ? (
+                        <Image
+                            src={userData.avatarUrl}
+                            width={24}
+                            height={24}
+                            alt={userData.name || 'User Avatar'}
+                            className="rounded-full"
+                        />
+                        ) : (
+                        <UserIcon />
+                        )}
+                        <span className="truncate">{userData?.name}</span>
+                    </Link>
                 </SidebarMenuButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="mb-2 w-[calc(var(--sidebar-width)_-_1rem)] ml-2">
-                <DropdownMenuLabel>{userData?.name || 'My Account'}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                    <Building2 />
-                    <span>Organizations</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <SidebarMenuButton className="w-full justify-start" onClick={handleLogout} tooltip={{ children: 'Logout', side: 'right' }}>
                     <LogOut />
                     <span>Logout</span>
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
