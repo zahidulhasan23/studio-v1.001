@@ -1,4 +1,4 @@
-import { useMemo, DependencyList } from 'react';
+import { useMemo, DependencyList, useRef } from 'react';
 import { isEqual } from 'lodash-es';
 
 // Custom hook for memoizing Firebase queries
@@ -7,7 +7,7 @@ export const useMemoFirebase = <T>(
   deps: DependencyList | undefined
 ): T => {
   // Use a ref to store the previous dependencies
-  const depsRef = React.useRef(deps);
+  const depsRef = useRef(deps);
 
   // Check if the dependencies have changed
   if (!isEqual(depsRef.current, deps)) {
