@@ -89,7 +89,7 @@ export default function AppSidebar() {
         <SidebarMenu>
             <SidebarMenuItem>
                 <SidebarMenuButton className="w-full justify-start" asChild tooltip={{ children: "Profile", side: 'right' }}>
-                    <Link href="/settings">
+                    <Link href="/profile">
                         {userData?.avatarUrl ? (
                         <Image
                             src={userData.avatarUrl}
