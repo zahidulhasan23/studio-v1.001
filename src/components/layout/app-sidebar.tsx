@@ -42,10 +42,10 @@ const secondaryNavItems = [
 export default function AppSidebar() {
   const pathname = usePathname();
 
-  const renderNavItem = (item: typeof navItems[0]) => {
+  const renderNavItem = (item: (typeof navItems[0] & {disabled?: boolean})) => {
     const isActive = pathname === item.href;
     return (
-      <TooltipProvider key={item.href} delayDuration={0}>
+      <TooltipProvider key={item.label} delayDuration={0}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Link href={item.href} passHref>
