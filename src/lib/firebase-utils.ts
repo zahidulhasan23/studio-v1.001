@@ -24,14 +24,16 @@ export const createUserProfile = async (user: User) => {
         organizationId: HARDCODED_ORGANIZATION_ID,
       };
 
-    setDoc(userDocRef, userProfileData)
-        .catch(async (serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: userDocRef.path,
-                operation: 'create',
-                requestResourceData: userProfileData,
-            });
-            errorEmitter.emit('permission-error', permissionError);
+    try {
+        await setDoc(userDocRef, userProfileData);
+    } catch(serverError) {
+        const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'create',
+            requestResourceData: userProfileData,
         });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
   }
 };

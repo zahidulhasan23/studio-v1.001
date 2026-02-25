@@ -22,9 +22,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!app) return;
     const auth = getAuth(app);
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        createUserProfile(user);
+        await createUserProfile(user);
       }
       setUser(user);
       setLoading(false);
