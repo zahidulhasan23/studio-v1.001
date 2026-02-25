@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -16,32 +17,31 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
-  LineChart,
-  Line,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
 import { transactions } from '@/lib/data';
+import type { Transaction } from '@/lib/types';
 import { TrendingUp, TrendingDown, DollarSign, Activity } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 
 // Helper function to process data
-const getFinancials = () => {
-  const totalIncome = transactions
+const getFinancials = (data: Transaction[]) => {
+  const totalIncome = data
     .filter((t) => t.type === 'Income')
     .reduce((acc, t) => acc + t.amount, 0);
-  const totalExpenses = transactions
+  const totalExpenses = data
     .filter((t) => t.type === 'Expense')
     .reduce((acc, t) => acc + t.amount, 0);
   const netBalance = totalIncome - totalExpenses;
-  const totalTransactions = transactions.length;
+  const totalTransactions = data.length;
 
   return { totalIncome, totalExpenses, netBalance, totalTransactions };
 };
 
-const getChartData = () => {
+const getChartData = (data: Transaction[]) => {
   const monthlyData: { [key: string]: { income: number; expense: number } } = {};
-  transactions.forEach((t) => {
-    const month = t.date.toLocaleString('default', {
+  data.forEach((t) => {
+    const month = new Date(t.date).toLocaleString('default', {
       month: 'short',
       year: '2-digit',
     });
@@ -61,9 +61,30 @@ const getChartData = () => {
 };
 
 export default function DashboardPage() {
-  const { totalIncome, totalExpenses, netBalance, totalTransactions } =
-    getFinancials();
-  const chartData = getChartData();
+  const [totalIncome, setTotalIncome] = useState(0);
+  const [totalExpenses, setTotalExpenses] = useState(0);
+  const [netBalance, setNetBalance] = useState(0);
+  const [totalTransactions, setTotalTransactions] = useState(0);
+  const [chartData, setChartData] = useState<any[]>([]);
+  const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
+
+  useEffect(() => {
+    const { 
+      totalIncome: newTotalIncome, 
+      totalExpenses: newTotalExpenses, 
+      netBalance: newNetBalance, 
+      totalTransactions: newTotalTransactions 
+    } = getFinancials(transactions);
+    
+    const newChartData = getChartData(transactions);
+    
+    setTotalIncome(newTotalIncome);
+    setTotalExpenses(newTotalExpenses);
+    setNetBalance(newNetBalance);
+    setTotalTransactions(newTotalTransactions);
+    setChartData(newChartData);
+    setRecentTransactions(transactions.slice(0, 5));
+  }, []);
 
   return (
     <>
@@ -175,7 +196,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {transactions.slice(0, 5).map((transaction) => (
+              {recentTransactions.map((transaction) => (
                 <div key={transaction.id} className="flex items-center">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                     {transaction.type === 'Income' ? (
