@@ -19,14 +19,6 @@ const AuthGuard = ({ children }: { children: React.ReactNode }) => {
       }
     }, [user, loading, pathname, router]);
   
-    if (loading || (!user && pathname !== '/login')) {
-      return (
-        <div className="flex h-screen w-full items-center justify-center">
-            <p>Loading...</p>
-        </div>
-      );
-    }
-  
     return <>{children}</>;
   };
 
@@ -42,15 +34,11 @@ export const FirebaseClientProvider = ({
     setFirebaseInstances(instances);
   }, []);
 
-  if (!firebaseInstances) {
-    return <div className="flex h-screen w-full items-center justify-center"><p>Initializing Firebase...</p></div>;
-  }
-
   return (
     <FirebaseProvider
-      firebaseApp={firebaseInstances.app}
-      auth={getAuth(firebaseInstances.app)}
-      firestore={firebaseInstances.firestore}
+      firebaseApp={firebaseInstances?.app || null}
+      auth={firebaseInstances?.auth || null}
+      firestore={firebaseInstances?.firestore || null}
     >
       <UserProvider>
         <AuthGuard>{children}</AuthGuard>

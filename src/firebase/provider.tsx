@@ -1,4 +1,3 @@
-// src/firebase/provider.tsx
 'use client';
 import { createContext, useContext } from 'react';
 import type { FirebaseApp } from 'firebase/app';
@@ -24,9 +23,9 @@ export const FirebaseProvider = ({
   firestore,
 }: {
   children: React.ReactNode;
-  firebaseApp: FirebaseApp;
-  auth: Auth;
-  firestore: Firestore;
+  firebaseApp: FirebaseApp | null;
+  auth: Auth | null;
+  firestore: Firestore | null;
 }) => {
   return (
     <FirebaseContext.Provider value={{ app: firebaseApp, auth, firestore }}>
