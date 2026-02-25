@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 
 const MOBILE_BREAKPOINT = 768
@@ -22,5 +24,11 @@ export function useIsMobile() {
     }
   }, [])
 
-  return isMobile
+  // To prevent hydration mismatch, we need to ensure that the server and client render the same thing initially.
+  const [hasMounted, setHasMounted] = React.useState(false);
+  React.useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  return hasMounted ? isMobile : false;
 }
