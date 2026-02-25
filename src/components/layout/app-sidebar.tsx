@@ -14,6 +14,8 @@ import {
   Sheet as SheetIcon,
   Building2,
   User as UserIcon,
+  LogOut,
+  Users
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -116,12 +118,19 @@ export default function AppSidebar() {
                     <Settings />
                     <span>Settings</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push('/users')}>
+                    <Users />
+                    <span>Users</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem>
                     <Building2 />
                     <span>Organizations</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut />
+                    <span>Logout</span>
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
       </SidebarFooter>
