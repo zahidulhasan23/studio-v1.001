@@ -1,45 +1,61 @@
 'use client';
 
 import { PageHeader } from '@/components/page-header';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { ChevronRight, Building } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const organizations = [
+  { name: 'GreenByte Financial' },
+  { name: 'Community Builders Inc.' },
+];
 
 export default function SettingsPage() {
   return (
     <>
       <PageHeader
-        title="Settings"
-        description="Manage your account and organization settings."
-      />
-      <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-4">
-              <Building className="h-8 w-8 text-muted-foreground" />
-              <div>
-                <CardTitle>Organization</CardTitle>
-                <CardDescription>
-                  Manage your organizations and their settings.
-                </CardDescription>
+        title="Manage Organizations"
+        description="Add, edit, and manage your organizations."
+      >
+        <Button>
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Add Organization
+        </Button>
+      </PageHeader>
+      <div className="space-y-4">
+        {organizations.map((org, index) => (
+          <Card key={index}>
+            <CardContent className="flex items-center justify-between p-6">
+              <div className="font-semibold text-lg">{org.name}</div>
+              <div className="flex items-center space-x-2">
+                <Button variant="outline">Manage Heading</Button>
+                <Button variant="outline">Manage Pages</Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button aria-haspopup="true" size="icon" variant="ghost">
+                      <MoreHorizontal className="h-4 w-4" />
+                      <span className="sr-only">Toggle menu</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuItem>Edit</DropdownMenuItem>
+                    <DropdownMenuItem className="text-destructive">
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Button asChild>
-              <Link href="/settings/organizations">
-                Manage Organizations <ChevronRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ))}
       </div>
     </>
   );
