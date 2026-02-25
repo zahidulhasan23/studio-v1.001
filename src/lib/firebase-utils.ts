@@ -1,9 +1,9 @@
 import { doc, setDoc, getDoc, getFirestore } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
-// This is a simplified example. In a real app, you'd want to handle this more robustly.
-// For example, you might have a dedicated "organizations" collection and assign users to it.
-const HARDCODED_ORGANIZATION_ID = 'YOUR_HARDCODED_ORGANIZATION_ID'; // Replace with a real org ID from your DB
+const HARDCODED_ORGANIZATION_ID = 'greenscape-solutions'; 
 
 export const createUserProfile = async (user: User) => {
   if (!user) return;
@@ -16,16 +16,22 @@ export const createUserProfile = async (user: User) => {
   if (!userDoc.exists()) {
     const { email, photoURL, displayName } = user;
     const name = displayName || (email ? email.split('@')[0] : 'New User');
-    try {
-      await setDoc(userDocRef, {
+    const userProfileData = {
         name: name,
         email: email,
         avatarUrl: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${name}`,
         role: 'Admin', // Default role
         organizationId: HARDCODED_ORGANIZATION_ID,
-      });
-    } catch (error) {
-      console.error('Error creating user profile:', error);
-    }
+      };
+
+    setDoc(userDocRef, userProfileData)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: userProfileData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
   }
 };

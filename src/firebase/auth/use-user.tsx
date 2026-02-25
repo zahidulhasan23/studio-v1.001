@@ -7,6 +7,7 @@ import { UserContext } from './user-context';
 import { doc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { createUserProfile } from '@/lib/firebase-utils';
 
 export const useUser = () => {
   return useContext(UserContext);
@@ -22,6 +23,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     if (!app) return;
     const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        createUserProfile(user);
+      }
       setUser(user);
       setLoading(false);
     });
