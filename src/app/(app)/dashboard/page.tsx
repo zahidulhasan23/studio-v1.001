@@ -101,140 +101,142 @@ export default function DashboardPage() {
         title="Dashboard"
         description="Here's a summary of your financial activity."
       />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatCurrency(totalIncome)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Across all transactions
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <TrendingDown className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-destructive">
-              {formatCurrency(totalExpenses)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Across all transactions
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Balance</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(netBalance)}</div>
-            <p className="text-xs text-muted-foreground">Income - Expenses</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Transactions
-            </CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalTransactions}</div>
-            <p className="text-xs text-muted-foreground">
-              Income and expense entries
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {formatCurrency(totalIncome)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Across all transactions
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-destructive">
+                {formatCurrency(totalExpenses)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Across all transactions
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Net Balance</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(netBalance)}</div>
+              <p className="text-xs text-muted-foreground">Income - Expenses</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Transactions
+              </CardTitle>
+              <Activity className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{totalTransactions}</div>
+              <p className="text-xs text-muted-foreground">
+                Income and expense entries
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="col-span-4">
-          <CardHeader>
-            <CardTitle>Overview</CardTitle>
-            <CardDescription>Monthly income vs. expenses.</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <ResponsiveContainer width="100%" height={350}>
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" stroke="#888888" fontSize={12} />
-                <YAxis
-                  stroke="#888888"
-                  fontSize={12}
-                  tickFormatter={(value) => `$${value / 1000}k`}
-                />
-                <Tooltip
-                  cursor={{ fill: 'hsl(var(--accent))' }}
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--background))',
-                    border: '1px solid hsl(var(--border))',
-                  }}
-                />
-                <Legend />
-                <Bar
-                  dataKey="income"
-                  fill="hsl(var(--primary))"
-                  name="Income"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="expense"
-                  fill="hsl(var(--destructive))"
-                  name="Expenses"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-        <Card className="col-span-4 lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>
-              A log of your most recent transactions.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentTransactions.length > 0 ? (
-                <div className="space-y-4">
-                {recentTransactions.map((transaction) => (
-                    <div key={transaction.id} className="flex items-center">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                        {transaction.type === 'Income' ? (
-                        <TrendingUp className="h-5 w-5" />
-                        ) : (
-                        <TrendingDown className="h-5 w-5" />
-                        )}
-                    </div>
-                    <div className="ml-4 space-y-1">
-                        <p className="text-sm font-medium leading-none">
-                        {transaction.description}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                        {transaction.category}
-                        </p>
-                    </div>
-                    <div className="ml-auto font-medium">
-                        {transaction.type === 'Expense' ? '-' : '+'}
-                        {formatCurrency(transaction.amount)}
-                    </div>
-                    </div>
-                ))}
-                </div>
-            ) : (
-                <p className="text-sm text-muted-foreground">No recent transactions. Add an income or expense to get started.</p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+          <Card className="col-span-4">
+            <CardHeader>
+              <CardTitle>Overview</CardTitle>
+              <CardDescription>Monthly income vs. expenses.</CardDescription>
+            </CardHeader>
+            <CardContent className="pl-2">
+              <ResponsiveContainer width="100%" height={350}>
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" stroke="#888888" fontSize={12} />
+                  <YAxis
+                    stroke="#888888"
+                    fontSize={12}
+                    tickFormatter={(value) => `$${value / 1000}k`}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'hsl(var(--accent))' }}
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--background))',
+                      border: '1px solid hsl(var(--border))',
+                    }}
+                  />
+                  <Legend />
+                  <Bar
+                    dataKey="income"
+                    fill="hsl(var(--primary))"
+                    name="Income"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    fill="hsl(var(--destructive))"
+                    name="Expenses"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          <Card className="col-span-4 lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>
+                A log of your most recent transactions.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {recentTransactions.length > 0 ? (
+                  <div className="space-y-4">
+                  {recentTransactions.map((transaction) => (
+                      <div key={transaction.id} className="flex items-center">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                          {transaction.type === 'Income' ? (
+                          <TrendingUp className="h-5 w-5" />
+                          ) : (
+                          <TrendingDown className="h-5 w-5" />
+                          )}
+                      </div>
+                      <div className="ml-4 space-y-1">
+                          <p className="text-sm font-medium leading-none">
+                          {transaction.description}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                          {transaction.category}
+                          </p>
+                      </div>
+                      <div className="ml-auto font-medium">
+                          {transaction.type === 'Expense' ? '-' : '+'}
+                          {formatCurrency(transaction.amount)}
+                      </div>
+                      </div>
+                  ))}
+                  </div>
+              ) : (
+                  <p className="text-sm text-muted-foreground">No recent transactions. Add an income or expense to get started.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </>
   );
