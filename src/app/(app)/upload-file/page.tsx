@@ -13,7 +13,7 @@ import '@uppy/progress-bar/dist/style.min.css';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-// IMPORTANT: You need to add these values to your .env.local file
+// IMPORTANT: You need to add these values to your .env file
 // You can find them in your ImageKit dashboard: https://imagekit.io/dashboard/developer/api-keys
 const NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
 const NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT;
@@ -49,7 +49,7 @@ export default function UploadFilePage() {
     if (uppyRef.current) return;
 
     if (!NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY || !NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT) {
-        console.error("ImageKit public key or URL endpoint is not configured. Please check your .env.local file.");
+        console.error("ImageKit public key or URL endpoint is not configured. Please check your .env file.");
         return;
     }
 
@@ -78,7 +78,7 @@ export default function UploadFilePage() {
         ]
     })
     .use(ProgressBar, {
-        target: 'UppyDashboard',
+        target: Dashboard,
         hideAfterFinish: false,
       })
     .use(ImageKitUppyPlugin, {
@@ -126,7 +126,7 @@ export default function UploadFilePage() {
                         ImageKit is not configured.
                     </p>
                     <p className="mt-2 text-muted-foreground">
-                        Please add your ImageKit Public Key and URL Endpoint to your <code>.env.local</code> file to enable uploads.
+                        Please add your ImageKit Public Key and URL Endpoint to your <code>.env</code> file to enable uploads.
                     </p>
                 </div>
             ) : (
