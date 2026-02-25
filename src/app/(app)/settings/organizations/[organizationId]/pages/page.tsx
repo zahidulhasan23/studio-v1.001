@@ -1,25 +1,88 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useDoc, useFirestore } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
-import type { Organization } from '@/lib/types';
-import { PageHeader } from '@/components/page-header';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useToast } from '@/hooks/use-toast';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  MoreHorizontal,
+  PlusCircle,
+  Home,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  FileText,
+  Shapes,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+  DialogClose,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useCollection, useFirestore } from '@/firebase';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import type { Organization } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useEffect } from 'react';
-import { Home, TrendingUp, TrendingDown, DollarSign, FileText, Shapes } from 'lucide-react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+
+const orgFormSchema = z.object({
+  name: z.string().min(2, 'Organization name must be at least 2 characters.'),
+});
+
+type OrgFormValues = z.infer<typeof orgFormSchema>;
+
+const availablePageIds = [
+    '/dashboard',
+    '/income',
+    '/expenses',
+    '/donations',
+    '/reports',
+    '/categories',
+  ];
 
 const availablePages = [
   { id: '/dashboard', label: 'Dashboard', icon: Home },
@@ -38,20 +101,18 @@ const pagesFormSchema = z.object({
 
 type PagesFormValues = z.infer<typeof pagesFormSchema>;
 
-export default function ManagePagesPage() {
-  const params = useParams();
-  const router = useRouter();
-  const { toast } = useToast();
+function ManagePagesDialog({
+  isOpen,
+  onOpenChange,
+  organization,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  organization: Organization | null;
+}) {
   const firestore = useFirestore();
-  const organizationId = params.organizationId as string;
+  const { toast } = useToast();
 
-  const orgDocRef = useMemoFirebase(() => {
-    if (!firestore || !organizationId) return null;
-    return doc(firestore, 'organizations', organizationId);
-  }, [firestore, organizationId]);
-
-  const { data: organization, loading } = useDoc<Organization>(orgDocRef);
-  
   const form = useForm<PagesFormValues>({
     resolver: zodResolver(pagesFormSchema),
     defaultValues: {
@@ -66,9 +127,10 @@ export default function ManagePagesPage() {
       });
     }
   }, [organization, form]);
-  
+
   const onSubmit = (data: PagesFormValues) => {
-    if (!orgDocRef) return;
+    if (!firestore || !organization) return;
+    const orgDocRef = doc(firestore, 'organizations', organization.id);
     
     const dataToSave = { activePages: data.pages };
 
@@ -78,7 +140,7 @@ export default function ManagePagesPage() {
                 title: 'Pages Updated',
                 description: `Active pages for ${organization?.name} have been saved.`,
             });
-            router.push('/settings');
+            onOpenChange(false);
         })
         .catch((serverError) => {
             const permissionError = new FirestorePermissionError({
@@ -90,98 +152,314 @@ export default function ManagePagesPage() {
         });
   };
 
-  if (loading) {
-    return (
-        <>
-            <PageHeader title="Manage Pages" description="Loading organization details..." />
-            <p>Loading...</p>
-        </>
-    );
-  }
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Manage Pages for {organization?.name}</DialogTitle>
+          <DialogDescription>
+            Select which pages are accessible for this organization.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <FormField
+              control={form.control}
+              name="pages"
+              render={({ field }) => (
+                <FormItem>
+                  <div className="space-y-2 max-h-80 overflow-y-auto">
+                    {availablePages.map((item) => (
+                      <FormItem
+                        key={item.id}
+                        className="flex flex-row items-center justify-between rounded-lg border p-4"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <item.icon className="h-5 w-5 text-muted-foreground" />
+                          <FormLabel className="font-normal !mt-0">
+                            {item.label}
+                          </FormLabel>
+                        </div>
+                        <FormControl>
+                          <Checkbox
+                            checked={field.value?.includes(item.id)}
+                            onCheckedChange={(checked) => {
+                              return checked
+                                ? field.onChange([...(field.value || []), item.id])
+                                : field.onChange(
+                                    (field.value || []).filter(
+                                      (value) => value !== item.id
+                                    )
+                                  )
+                            }}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    ))}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+               <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-  if (!organization) {
-    return (
-        <>
-            <PageHeader title="Manage Pages" description="Could not find organization." />
-             <Button asChild variant="outline" className="mt-4">
-                <Link href="/settings">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Settings
-                </Link>
-            </Button>
-            <p className="mt-4">Organization not found.</p>
-        </>
-    );
-  }
+export default function SettingsPage() {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
+  const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
+  const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
+  const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
+
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const organizationsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'organizations');
+  }, [firestore]);
+
+  const { data: organizations, loading } = useCollection<Organization>(organizationsQuery);
+
+  const form = useForm<OrgFormValues>({
+    resolver: zodResolver(orgFormSchema),
+    defaultValues: { name: '' },
+  });
+
+  useEffect(() => {
+    if (dialogMode === 'edit' && currentOrganization) {
+      form.reset({ name: currentOrganization.name });
+    } else {
+      form.reset({ name: '' });
+    }
+  }, [dialogMode, currentOrganization, form]);
+
+  const handleAddNew = () => {
+    setDialogMode('add');
+    setCurrentOrganization(null);
+    setDialogOpen(true);
+  };
+
+  const handleEdit = (org: Organization) => {
+    setDialogMode('edit');
+    setCurrentOrganization(org);
+    setDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = (org: Organization) => {
+    setCurrentOrganization(org);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleManagePages = (org: Organization) => {
+    setPagesDialogOrg(org);
+    setPagesDialogOpen(true);
+  };
+  
+  const onSubmit = (values: OrgFormValues) => {
+    if (!firestore) return;
+
+    if (dialogMode === 'add') {
+      const dataToSave = { 
+        name: values.name, 
+        logo: 'Landmark',
+        activePages: availablePageIds,
+     };
+      addDoc(collection(firestore, 'organizations'), dataToSave)
+        .then(() => {
+          toast({ title: 'Organization added', description: `${values.name} has been created.` });
+        })
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: 'organizations',
+            operation: 'create',
+            requestResourceData: dataToSave,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+    } else if (currentOrganization) {
+      const docRef = doc(firestore, 'organizations', currentOrganization.id);
+      const dataToSave = { name: values.name };
+      updateDoc(docRef, dataToSave)
+        .then(() => {
+          toast({ title: 'Organization updated', description: 'Your changes have been saved.' });
+        })
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'update',
+            requestResourceData: dataToSave,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+    }
+    setDialogOpen(false);
+  };
+
+  const handleDelete = () => {
+    if (!firestore || !currentOrganization) return;
+    const docRef = doc(firestore, 'organizations', currentOrganization.id);
+    deleteDoc(docRef)
+      .then(() => {
+        toast({ title: 'Organization deleted', description: `${currentOrganization.name} has been removed.`, variant: 'destructive' });
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+    setDeleteDialogOpen(false);
+  };
 
   return (
     <>
       <PageHeader
-        title={`Manage Pages for ${organization.name}`}
-        description="Select which pages are accessible for this organization."
-      >
-        <Button asChild variant="outline">
-            <Link href="/settings">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Settings
-            </Link>
-        </Button>
-      </PageHeader>
+        title="Settings"
+        description="Manage your account and organization settings."
+      />
       <Card>
         <CardHeader>
-          <CardTitle>Available Pages</CardTitle>
-          <CardDescription>
-            Choose the pages that members of this organization can see and use.
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Manage Organizations</CardTitle>
+              <CardDescription>
+                Add, edit, and manage your organizations.
+              </CardDescription>
+            </div>
+            <Button onClick={handleAddNew}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add Organization
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Organization Name</TableHead>
+                <TableHead className="text-right w-[400px]">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={2}>Loading organizations...</TableCell>
+                </TableRow>
+              ) : (
+                organizations?.map((org) => (
+                  <TableRow key={org.id}>
+                    <TableCell className="font-semibold">{org.name}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center space-x-2">
+                        <Button variant="outline" disabled>Manage Heading</Button>
+                        <Button variant="outline" onClick={() => handleManagePages(org)}>
+                          Manage Pages
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              aria-haspopup="true"
+                              size="icon"
+                              variant="ghost"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Toggle menu</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onSelect={() => handleEdit(org)}>
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onSelect={() => handleDeleteConfirm(org)}
+                            >
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="pages"
+                name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <div className="space-y-2">
-                      {availablePages.map((item) => (
-                        <FormItem
-                          key={item.id}
-                          className="flex flex-row items-center justify-between rounded-lg border p-4"
-                        >
-                          <div className="flex items-center space-x-3">
-                            <item.icon className="h-5 w-5 text-muted-foreground" />
-                            <FormLabel className="font-normal !mt-0">
-                              {item.label}
-                            </FormLabel>
-                          </div>
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value?.includes(item.id)}
-                              onCheckedChange={(checked) => {
-                                return checked
-                                  ? field.onChange([...(field.value || []), item.id])
-                                  : field.onChange(
-                                      (field.value || []).filter(
-                                        (value) => value !== item.id
-                                      )
-                                    )
-                              }}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      ))}
-                    </div>
+                    <FormLabel>Organization Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. GreenByte Financial" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-              </Button>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
+                </Button>
+              </DialogFooter>
             </form>
           </Form>
-        </CardContent>
-      </Card>
+        </DialogContent>
+      </Dialog>
+      
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <ManagePagesDialog 
+        isOpen={pagesDialogOpen}
+        onOpenChange={setPagesDialogOpen}
+        organization={pagesDialogOrg}
+      />
     </>
   );
 }

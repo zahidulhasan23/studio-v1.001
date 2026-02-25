@@ -22,7 +22,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import {
+  MoreHorizontal,
+  PlusCircle,
+  Home,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  FileText,
+  Shapes,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,6 +60,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
@@ -74,12 +84,146 @@ const availablePageIds = [
     '/categories',
   ];
 
+const availablePages = [
+  { id: '/dashboard', label: 'Dashboard', icon: Home },
+  { id: '/income', label: 'Income', icon: TrendingUp },
+  { id: '/expenses', label: 'Expenses', icon: TrendingDown },
+  { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
+  { id: '/reports', label: 'Reports', icon: FileText },
+  { id: '/categories', label: 'Categories', icon: Shapes },
+];
+
+const pagesFormSchema = z.object({
+  pages: z.array(z.string()).refine((value) => value.length > 0, {
+    message: 'You have to select at least one page.',
+  }),
+});
+
+type PagesFormValues = z.infer<typeof pagesFormSchema>;
+
+function ManagePagesDialog({
+  isOpen,
+  onOpenChange,
+  organization,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  organization: Organization | null;
+}) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const form = useForm<PagesFormValues>({
+    resolver: zodResolver(pagesFormSchema),
+    defaultValues: {
+      pages: [],
+    },
+  });
+
+  useEffect(() => {
+    if (organization) {
+      form.reset({
+        pages: organization.activePages || availablePages.map(p => p.id)
+      });
+    }
+  }, [organization, form]);
+
+  const onSubmit = (data: PagesFormValues) => {
+    if (!firestore || !organization) return;
+    const orgDocRef = doc(firestore, 'organizations', organization.id);
+    
+    const dataToSave = { activePages: data.pages };
+
+    updateDoc(orgDocRef, dataToSave)
+        .then(() => {
+            toast({
+                title: 'Pages Updated',
+                description: `Active pages for ${organization?.name} have been saved.`,
+            });
+            onOpenChange(false);
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: orgDocRef.path,
+                operation: 'update',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Manage Pages for {organization?.name}</DialogTitle>
+          <DialogDescription>
+            Select which pages are accessible for this organization.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <FormField
+              control={form.control}
+              name="pages"
+              render={({ field }) => (
+                <FormItem>
+                  <div className="space-y-2 max-h-80 overflow-y-auto">
+                    {availablePages.map((item) => (
+                      <FormItem
+                        key={item.id}
+                        className="flex flex-row items-center justify-between rounded-lg border p-4"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <item.icon className="h-5 w-5 text-muted-foreground" />
+                          <FormLabel className="font-normal !mt-0">
+                            {item.label}
+                          </FormLabel>
+                        </div>
+                        <FormControl>
+                          <Checkbox
+                            checked={field.value?.includes(item.id)}
+                            onCheckedChange={(checked) => {
+                              return checked
+                                ? field.onChange([...(field.value || []), item.id])
+                                : field.onChange(
+                                    (field.value || []).filter(
+                                      (value) => value !== item.id
+                                    )
+                                  )
+                            }}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    ))}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+               <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function SettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
-  
+  const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
+  const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
+
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -118,6 +262,11 @@ export default function SettingsPage() {
   const handleDeleteConfirm = (org: Organization) => {
     setCurrentOrganization(org);
     setDeleteDialogOpen(true);
+  };
+
+  const handleManagePages = (org: Organization) => {
+    setPagesDialogOrg(org);
+    setPagesDialogOpen(true);
   };
   
   const onSubmit = (values: OrgFormValues) => {
@@ -218,8 +367,8 @@ export default function SettingsPage() {
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
                         <Button variant="outline" disabled>Manage Heading</Button>
-                        <Button asChild variant="outline">
-                          <Link href={`/settings/organizations/${org.id}/pages`}>Manage Pages</Link>
+                        <Button variant="outline" onClick={() => handleManagePages(org)}>
+                          Manage Pages
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -305,6 +454,12 @@ export default function SettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ManagePagesDialog 
+        isOpen={pagesDialogOpen}
+        onOpenChange={setPagesDialogOpen}
+        organization={pagesDialogOrg}
+      />
     </>
   );
 }
