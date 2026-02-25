@@ -2,24 +2,31 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users can read and write their own profile
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    // Helper function to check for global admin
+    function isGlobalAdmin() {
+      return request.auth != null && request.auth.token.email == 'zahidulhasan23@gmail.com';
     }
 
-    // Organization data can be read by any authenticated user
+    // Users can read and write their own profile, global admin can read/write any profile
+    match /users/{userId} {
+      allow read, write: if (request.auth != null && request.auth.uid == userId) || isGlobalAdmin();
+    }
+
+    // Organization data can be read by any authenticated user, written by global admin
     match /organizations/{orgId} {
       allow read: if request.auth != null;
+      allow write: if isGlobalAdmin();
     }
 
     // Helper function to check if the user belongs to the organization
     function isUserInOrg(orgId) {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
     }
 
-    // Categories and Transactions can be read/written by users in that organization
+    // Categories and Transactions can be read/written by users in that organization or by global admin
     match /organizations/{orgId}/{document=**} {
-      allow read, write: if isUserInOrg(orgId);
+      allow read, write: if isUserInOrg(orgId) || isGlobalAdmin();
     }
   }
 }
