@@ -73,11 +73,14 @@ export default function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenuButton asChild tooltip="GreenByte Financials" isActive={pathname.startsWith('/dashboard')}>
+      <SidebarHeader className="pt-[18px]">
+        <SidebarMenuButton asChild tooltip="GreenByte Finance" isActive={pathname.startsWith('/dashboard')}>
             <Link href="/dashboard">
                 <Landmark />
-                <span className="font-semibold text-lg">GreenByte</span>
+                <div className="flex flex-col">
+                    <span className="font-semibold text-sm leading-none">GreenByte</span>
+                    <span className="font-semibold text-sm leading-none">Finance</span>
+                </div>
             </Link>
         </SidebarMenuButton>
       </SidebarHeader>

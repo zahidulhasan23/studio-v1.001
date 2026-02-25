@@ -6,7 +6,7 @@ import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
-  title: 'GreenByte Financials',
+  title: 'GreenByte Finance',
   description: 'Modern financial management for your organization.',
 };
 
