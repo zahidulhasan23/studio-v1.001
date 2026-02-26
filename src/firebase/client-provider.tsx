@@ -1,48 +1,26 @@
 'use client';
 
-import { initializeFirebase, FirebaseProvider } from '@/firebase';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { UserProvider, useUser } from './auth/use-user';
-import { getAuth } from 'firebase/auth';
+import React, { useMemo, type ReactNode } from 'react';
+import { FirebaseProvider } from '@/firebase/provider';
+import { initializeFirebase } from '@/firebase';
 
-const AuthGuard = ({ children }: { children: React.ReactNode }) => {
-    const { user, loading } = useUser();
-    const router = useRouter();
-    const pathname = usePathname();
-  
-    useEffect(() => {
-      if (!loading) {
-        if (!user && pathname !== '/login') {
-          router.replace('/login');
-        }
-      }
-    }, [user, loading, pathname, router]);
-  
-    return <>{children}</>;
-  };
+interface FirebaseClientProviderProps {
+  children: ReactNode;
+}
 
-export const FirebaseClientProvider = ({
-  children,
-}: {
-  children: React.ReactNode;
-}) => {
-  const [firebaseInstances, setFirebaseInstances] = useState<any>(null);
-
-  useEffect(() => {
-    const instances = initializeFirebase();
-    setFirebaseInstances(instances);
-  }, []);
+export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
+  const firebaseServices = useMemo(() => {
+    // Initialize Firebase on the client side, once per component mount.
+    return initializeFirebase();
+  }, []); // Empty dependency array ensures this runs only once on mount
 
   return (
     <FirebaseProvider
-      firebaseApp={firebaseInstances?.app || null}
-      auth={firebaseInstances?.auth || null}
-      firestore={firebaseInstances?.firestore || null}
+      firebaseApp={firebaseServices.firebaseApp}
+      auth={firebaseServices.auth}
+      firestore={firebaseServices.firestore}
     >
-      <UserProvider>
-        <AuthGuard>{children}</AuthGuard>
-      </UserProvider>
+      {children}
     </FirebaseProvider>
   );
-};
+}

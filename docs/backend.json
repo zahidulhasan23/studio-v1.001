@@ -1,181 +1,639 @@
-
 {
   "entities": {
-    "UserProfile": {
-      "title": "User Profile",
-      "description": "Represents a user's profile in the system.",
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
       "type": "object",
+      "description": "Represents a user of the GreenByte Financials application, managing access and profile information across organizations.",
       "properties": {
-        "name": {
-          "type": "string"
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
         },
         "email": {
           "type": "string",
+          "description": "The user's email address, used for login and notifications.",
           "format": "email"
         },
-        "avatarUrl": {
+        "firstName": {
           "type": "string",
-          "format": "uri"
+          "description": "The first name of the user."
         },
-        "role": {
+        "lastName": {
           "type": "string",
-          "enum": [
-            "Admin",
-            "Contributor",
-            "Viewer"
-          ]
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "The currently active organization ID."
-        },
-        "organizationIds": {
-          "type": "array",
-          "description": "List of organizations the user belongs to.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "phone": {
-          "type": "string",
-          "description": "The user's phone number."
+          "description": "The last name of the user."
         }
       },
       "required": [
-        "name",
+        "id",
         "email",
-        "organizationIds"
+        "firstName",
+        "lastName"
       ]
     },
     "Organization": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Organization",
       "type": "object",
+      "description": "Represents a financial entity (e.g., a company, non-profit) whose financial data is managed within the application.",
       "properties": {
-        "name": {
-          "type": "string"
-        },
-        "logo": {
+        "id": {
           "type": "string",
-          "description": "Name of the lucide icon for the logo."
+          "description": "Unique identifier for the Organization entity."
         },
-        "activePages": {
-          "type": "array",
-          "description": "List of active page paths for the organization.",
+        "name": {
+          "type": "string",
+          "description": "The official name of the organization."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the organization."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "UserOrganizationRole": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserOrganizationRole",
+      "type": "object",
+      "description": "Links a User to an Organization and assigns a specific role, defining their permissions within that organization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserOrganizationRole entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User associated with this role. (Relationship: User 1:N UserOrganizationRole)"
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization for which this role applies. (Relationship: Organization 1:N UserOrganizationRole)"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role assigned to the user within the organization (e.g., 'admin', 'contributor', 'viewer').",
           "items": {
             "type": "string"
           }
         }
       },
       "required": [
-        "name"
+        "id",
+        "userId",
+        "organizationId",
+        "role"
       ]
     },
     "Category": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Category",
       "type": "object",
+      "description": "A user-defined classification for financial transactions (income or expense) within an organization.",
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Category entity."
+        },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the category (e.g., 'Salaries', 'Rent', 'Donations')."
         },
         "type": {
           "type": "string",
-          "enum": [
-            "Income",
-            "Expense",
-            "Liability"
-          ]
-        },
-        "icon": {
-          "type": "string",
-          "description": "Name of the lucide icon."
+          "description": "The type of financial transaction this category applies to (income or expense).",
+          "items": {
+            "type": "string"
+          }
         },
         "organizationId": {
-          "type": "string"
+          "type": "string",
+          "description": "Reference to the Organization this category belongs to. (Relationship: Organization 1:N Category)"
         }
       },
       "required": [
+        "id",
         "name",
         "type",
         "organizationId"
       ]
     },
-    "Transaction": {
-      "title": "Transaction",
+    "BankAccount": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BankAccount",
       "type": "object",
+      "description": "Represents a financial account (e.g., checking, savings) owned by an organization.",
       "properties": {
-        "type": {
+        "id": {
           "type": "string",
-          "enum": [
-            "Income",
-            "Expense",
-            "Liability"
-          ]
-        },
-        "amount": {
-          "type": "number"
-        },
-        "date": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "description": {
-          "type": "string"
-        },
-        "category": {
-          "type": "string"
+          "description": "Unique identifier for the BankAccount entity."
         },
         "organizationId": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "proofUrl": {
           "type": "string",
-          "format": "uri",
-          "description": "A link to an image or document as proof of the transaction."
+          "description": "Reference to the Organization that owns this bank account. (Relationship: Organization 1:N BankAccount)"
+        },
+        "accountName": {
+          "type": "string",
+          "description": "A user-friendly name for the bank account (e.g., 'Main Checking', 'Savings Fund')."
+        },
+        "bankName": {
+          "type": "string",
+          "description": "The name of the financial institution where the account is held."
+        },
+        "lastFourDigits": {
+          "type": "string",
+          "description": "The last four digits of the bank account number for identification purposes. Full account numbers are not stored for security reasons."
+        },
+        "currentBalance": {
+          "type": "number",
+          "description": "The current balance of the bank account."
         }
       },
       "required": [
-        "type",
-        "amount",
-        "date",
-        "description",
-        "category",
+        "id",
         "organizationId",
-        "userId"
+        "accountName",
+        "bankName",
+        "lastFourDigits",
+        "currentBalance"
+      ]
+    },
+    "Income": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Income",
+      "type": "object",
+      "description": "Represents an individual income transaction for an organization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Income entity."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization that received this income. (Relationship: Organization 1:N Income)"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Reference to the Category that classifies this income. (Relationship: Category 1:N Income)"
+        },
+        "bankAccountId": {
+          "type": "string",
+          "description": "Reference to the BankAccount where this income was deposited. (Relationship: BankAccount 1:N Income)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of income received."
+        },
+        "transactionDate": {
+          "type": "string",
+          "description": "The date and time the income was received.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the income source or purpose."
+        },
+        "source": {
+          "type": "string",
+          "description": "The entity or individual from whom the income was received (e.g., 'Client A', 'Grant Foundation')."
+        },
+        "recurringDonationPledgeId": {
+          "type": "string",
+          "description": "Optional: Reference to a RecurringDonationPledge if this income is part of a recurring donation. (Relationship: RecurringDonationPledge 1:N Income)"
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "categoryId",
+        "bankAccountId",
+        "amount",
+        "transactionDate",
+        "description",
+        "source"
+      ]
+    },
+    "Expense": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Expense",
+      "type": "object",
+      "description": "Represents an individual expense transaction for an organization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Expense entity."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization that incurred this expense. (Relationship: Organization 1:N Expense)"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Reference to the Category that classifies this expense. (Relationship: Category 1:N Expense)"
+        },
+        "bankAccountId": {
+          "type": "string",
+          "description": "Reference to the BankAccount from which this expense was paid. (Relationship: BankAccount 1:N Expense)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the expense incurred."
+        },
+        "transactionDate": {
+          "type": "string",
+          "description": "The date and time the expense was incurred.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the expense or its purpose."
+        },
+        "vendor": {
+          "type": "string",
+          "description": "The vendor or recipient of the expense payment."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "categoryId",
+        "bankAccountId",
+        "amount",
+        "transactionDate",
+        "description",
+        "vendor"
+      ]
+    },
+    "Donor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Donor",
+      "type": "object",
+      "description": "Represents an individual or entity that provides donations to an organization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Donor entity."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization this donor contributes to. (Relationship: Organization 1:N Donor)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name or organization name of the donor."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the donor for communication.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "The phone number of the donor."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "name"
+      ]
+    },
+    "RecurringDonationPledge": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RecurringDonationPledge",
+      "type": "object",
+      "description": "Represents a commitment from a donor to make recurring donations.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the RecurringDonationPledge entity."
+        },
+        "donorId": {
+          "type": "string",
+          "description": "Reference to the Donor making this pledge. (Relationship: Donor 1:N RecurringDonationPledge)"
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization receiving this pledge. (Relationship: Organization 1:N RecurringDonationPledge)"
+        },
+        "amountPerPeriod": {
+          "type": "number",
+          "description": "The amount pledged for each recurring period."
+        },
+        "frequency": {
+          "type": "string",
+          "description": "The frequency of the recurring donation (e.g., 'monthly', 'quarterly', 'yearly').",
+          "items": {
+            "type": "string"
+          }
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The date when the recurring donations are expected to start.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Optional: The date when the recurring donations are expected to end.",
+          "format": "date-time"
+        },
+        "nextPaymentDate": {
+          "type": "string",
+          "description": "The next scheduled date for a donation payment from this pledge.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "donorId",
+        "organizationId",
+        "amountPerPeriod",
+        "frequency",
+        "startDate",
+        "nextPaymentDate"
+      ]
+    },
+    "Liability": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Liability",
+      "type": "object",
+      "description": "Represents a financial obligation or debt owed by an organization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Liability entity."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization that holds this liability. (Relationship: Organization 1:N Liability)"
+        },
+        "personOrOrganizationName": {
+          "type": "string",
+          "description": "The name of the person or organization to whom the liability is owed."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the liability (e.g., 'Loan from Bank X', 'Outstanding Invoice')."
+        },
+        "originalAmount": {
+          "type": "number",
+          "description": "The initial or original amount of the liability."
+        },
+        "currentBalance": {
+          "type": "number",
+          "description": "The current outstanding balance of the liability."
+        },
+        "issueDate": {
+          "type": "string",
+          "description": "The date when the liability was incurred or issued.",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The date by which the liability is due.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "personOrOrganizationName",
+        "description",
+        "originalAmount",
+        "currentBalance",
+        "issueDate",
+        "dueDate"
+      ]
+    },
+    "LiabilityPayment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LiabilityPayment",
+      "type": "object",
+      "description": "Records an individual payment made towards a specific liability.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LiabilityPayment entity."
+        },
+        "liabilityId": {
+          "type": "string",
+          "description": "Reference to the Liability this payment is for. (Relationship: Liability 1:N LiabilityPayment)"
+        },
+        "bankAccountId": {
+          "type": "string",
+          "description": "Reference to the BankAccount from which this payment was made. (Relationship: BankAccount 1:N LiabilityPayment)"
+        },
+        "paymentDate": {
+          "type": "string",
+          "description": "The date and time the payment was made.",
+          "format": "date-time"
+        },
+        "amountPaid": {
+          "type": "number",
+          "description": "The amount paid towards the liability in this transaction."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description or memo for the payment."
+        }
+      },
+      "required": [
+        "id",
+        "liabilityId",
+        "bankAccountId",
+        "paymentDate",
+        "amountPaid"
+      ]
+    },
+    "BankTransaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BankTransaction",
+      "type": "object",
+      "description": "Represents a raw transaction imported from a bank statement, which can be linked to internal financial records.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the BankTransaction entity."
+        },
+        "bankAccountId": {
+          "type": "string",
+          "description": "Reference to the BankAccount this transaction belongs to. (Relationship: BankAccount 1:N BankTransaction)"
+        },
+        "transactionDate": {
+          "type": "string",
+          "description": "The date and time the transaction occurred according to the bank.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "The description of the transaction provided by the bank."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the transaction. Positive for credits (deposits), negative for debits (withdrawals/payments)."
+        },
+        "transactionType": {
+          "type": "string",
+          "description": "The type of transaction (e.g., 'debit', 'credit').",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relatedIncomeId": {
+          "type": "string",
+          "description": "Optional: Reference to an Income entry if this bank transaction corresponds to a recorded income. (Relationship: Income 1:1 BankTransaction)"
+        },
+        "relatedExpenseId": {
+          "type": "string",
+          "description": "Optional: Reference to an Expense entry if this bank transaction corresponds to a recorded expense. (Relationship: Expense 1:1 BankTransaction)"
+        },
+        "relatedLiabilityPaymentId": {
+          "type": "string",
+          "description": "Optional: Reference to a LiabilityPayment entry if this bank transaction corresponds to a liability payment. (Relationship: LiabilityPayment 1:1 BankTransaction)"
+        }
+      },
+      "required": [
+        "id",
+        "bankAccountId",
+        "transactionDate",
+        "description",
+        "amount",
+        "transactionType"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password"
+      "password",
+      "anonymous"
     ]
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Access is private to the user themselves (owner-based access)."
+        }
       },
-      "description": "Stores user profile information."
-    },
-    "/organizations/{organizationId}": {
-      "schema": {
-        "$ref": "#/entities/Organization"
+      {
+        "path": "/organizations/{organizationId}",
+        "definition": {
+          "entityName": "Organization",
+          "schema": {
+            "$ref": "#/backend/entities/Organization"
+          },
+          "description": "Stores organization-specific details. Includes a denormalized 'members' map (e.g., {uid: 'role'}) for authorization independence, managed by Cloud Functions reacting to UserOrganizationRole changes. This map defines who has access to the organization and its subcollections."
+        }
       },
-      "description": "Stores organization details."
-    },
-    "/organizations/{organizationId}/categories/{categoryId}": {
-      "schema": {
-        "$ref": "#/entities/Category"
+      {
+        "path": "/organizations/{organizationId}/userOrganizationRoles/{userOrganizationRoleId}",
+        "definition": {
+          "entityName": "UserOrganizationRole",
+          "schema": {
+            "$ref": "#/backend/entities/UserOrganizationRole"
+          },
+          "description": "Defines a user's role within a specific organization. Changes to this collection trigger updates to the 'members' map in the parent Organization document."
+        }
       },
-      "description": "Stores categories for an organization."
-    },
-    "/organizations/{organizationId}/transactions/{transactionId}": {
-      "schema": {
-        "$ref": "#/entities/Transaction"
+      {
+        "path": "/organizations/{organizationId}/categories/{categoryId}",
+        "definition": {
+          "entityName": "Category",
+          "schema": {
+            "$ref": "#/backend/entities/Category"
+          },
+          "description": "User-defined financial categories for income or expenses, scoped to an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
       },
-      "description": "Stores transactions for an organization."
-    }
+      {
+        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}",
+        "definition": {
+          "entityName": "BankAccount",
+          "schema": {
+            "$ref": "#/backend/entities/BankAccount"
+          },
+          "description": "Bank account details for an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/income/{incomeId}",
+        "definition": {
+          "entityName": "Income",
+          "schema": {
+            "$ref": "#/backend/entities/Income"
+          },
+          "description": "Records individual income transactions for an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/expenses/{expenseId}",
+        "definition": {
+          "entityName": "Expense",
+          "schema": {
+            "$ref": "#/backend/entities/Expense"
+          },
+          "description": "Records individual expense transactions for an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/donors/{donorId}",
+        "definition": {
+          "entityName": "Donor",
+          "schema": {
+            "$ref": "#/backend/entities/Donor"
+          },
+          "description": "Records donors contributing to an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/recurringDonationPledges/{recurringDonationPledgeId}",
+        "definition": {
+          "entityName": "RecurringDonationPledge",
+          "schema": {
+            "$ref": "#/backend/entities/RecurringDonationPledge"
+          },
+          "description": "Records recurring donation pledges made to an organization. Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/liabilities/{liabilityId}",
+        "definition": {
+          "entityName": "Liability",
+          "schema": {
+            "$ref": "#/backend/entities/Liability"
+          },
+          "description": "Records financial obligations or debts of an organization. Modified as per user request (removed category, added person/organization name). Includes denormalized 'organizationId' for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/liabilities/{liabilityId}/payments/{liabilityPaymentId}",
+        "definition": {
+          "entityName": "LiabilityPayment",
+          "schema": {
+            "$ref": "#/backend/entities/LiabilityPayment"
+          },
+          "description": "Records individual payments made towards a specific liability. Includes denormalized 'organizationId' (from its parent Liability) for authorization independence."
+        }
+      },
+      {
+        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}/transactions/{bankTransactionId}",
+        "definition": {
+          "entityName": "BankTransaction",
+          "schema": {
+            "$ref": "#/backend/entities/BankTransaction"
+          },
+          "description": "Stores raw bank transaction data linked to a specific bank account. Includes denormalized 'organizationId' (from its parent BankAccount) for authorization independence."
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be highly secure, scalable, and debuggable, adhering strictly to the core design principles. The primary pattern organizes all financial data under specific organizations, reflecting the multi-organization nature of GreenByte Financials.\n\n**Authorization Independence (CRITICAL):**\n1.  **Organization Membership Denormalization:** Each `Organization` document (`/organizations/{organizationId}`) will contain a denormalized `members` map (e.g., `members: { 'uid1': 'admin', 'uid2': 'viewer' }`). This map is maintained by Cloud Functions that listen to changes in the `userOrganizationRoles` subcollection. This allows security rules to check membership and roles directly on the `Organization` document using a single `get()` operation per request for the organization's ACL, rather than querying multiple `UserOrganizationRole` documents or relying on complex hierarchical `get()` calls for every data access within the organization.\n2.  **`organizationId` Denormalization:** All documents belonging to an organization's financial data (e.g., `Category`, `BankAccount`, `Income`, `Expense`, `Donor`, `RecurringDonationPledge`, `Liability`, `LiabilityPayment`, `BankTransaction`) explicitly include their respective `organizationId` field. This denormalization ensures that any document's authorization can be determined by matching `request.auth.uid` against the `members` map of the identified `organizationId`, without needing to retrieve parent documents (like `BankAccount` for a `BankTransaction`, or `Liability` for a `LiabilityPayment`) to ascertain the organizational context. This enables robust atomic operations and simplifies rule logic considerably.\n\n**QAPs (Rules are not Filters):**\n*   The structure directly supports secure `list` operations by enforcing clear data ownership. For any collection within an organization (e.g., `/organizations/{organizationId}/income`), security rules can apply a single, clear check: `allow read: if request.auth.uid in get(/databases/$(database)/documents/organizations/$(organizationId)).data.members;`. Since the `organizationId` is part of the path, queries are naturally scoped to a specific organization. The denormalized `organizationId` within each document (e.g., in `Income`, `Expense`, `LiabilityPayment`, `BankTransaction`) also allows for efficient and secure collection group queries (if enabled), where client-side queries can filter by `organizationId`, and rules can then confirm access without needing to `get()` parent documents.\n\n**Structural Segregation:**\n*   Data is segregated by its security posture. `users/{userId}` is private to the user. All other business-related data is scoped under `organizations/{organizationId}/...`, ensuring that all documents within these subcollections share common access requirements (membership in the specific organization), with roles defining granular permissions. This prevents mixing data with different access needs in the same collection, simplifying security rules.\n\n**User Request Implementations:**\n*   The `Liability` entity has been modified to remove `categoryId` and include `personOrOrganizationName` as requested.\n*   The new `LiabilityPayment` functionality is implemented as a subcollection `/organizations/{organizationId}/liabilities/{liabilityId}/payments/{liabilityPaymentId}`, providing a clear hierarchy for managing payments against specific liabilities. Each `LiabilityPayment` document will also include `organizationId` for authorization independence.\n*   `BankTransaction` also includes `organizationId` for direct organizational context, similar to `LiabilityPayment`.\n\nThis design ensures that security rules are straightforward, explicit, and performant, avoiding complex chained `get()` operations and supporting transactional integrity."
   }
 }

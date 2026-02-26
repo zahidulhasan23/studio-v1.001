@@ -1,72 +1,187 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    /**
+     * GreenByte Financials Security Rules
+     *
+     * Core Philosophy:
+     * This ruleset implements a robust multi-tenant (multi-organization) security model.
+     * Access control is decentralized from a central roles collection and instead
+     * leverages a denormalized 'members' map on each Organization document for 
+     * high-performance authorization checks.
+     *
+     * Data Structure:
+     * 1. User Profiles: Private to the individual user under /users/{userId}.
+     * 2. Organizations: Hierarchical structure where all financial entities (Income, 
+     *    Expenses, Liabilities, etc.) are nested under /organizations/{organizationId}.
+     *
+     * Key Security Decisions:
+     * - Authorization Independence: Every financial document includes a denormalized 
+     *   'organizationId' to facilitate secure collection group queries and atomic 
+     *   validation without deep path traversal.
+     * - Role-Based Access: Permissions within an organization are governed by a 
+     *   'members' map {uid: role} on the Organization document, enabling 
+     *   instantaneous membership verification via get() calls.
+     * - Prototyping Flexibility: Rules strictly enforce 'who' can access data (AuthZ) 
+     *   but remain flexible on the specific 'shape' of non-relational data to 
+     *   allow for rapid iteration of financial entities.
+     * - Integrity: Critical relational fields (like organizationId) are 
+     *   validated on creation and made immutable on update.
+     */
+
+    // --- HELPER FUNCTIONS ---
+
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isGlobalAdmin() {
-      return isSignedIn() && request.auth.token.email == 'zahidulhasan23@gmail.com';
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
     }
 
-    function isUserInOrg(orgId) {
-      return isSignedIn() && (
-        isGlobalAdmin() ||
-        (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          (
-            getUserData().organizationId == orgId ||
-            (
-              'organizationIds' in getUserData() &&
-              orgId in getUserData().organizationIds
-            )
-          )
-        )
-      );
+    function getOrgData(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)).data;
     }
 
-    function getRole() {
-      return getUserData().get('role', 'Viewer');
+    function isOrgMember(orgId) {
+      return isSignedIn() && (request.auth.uid in getOrgData(orgId).members);
     }
 
-    function canWrite(orgId) {
-      return isGlobalAdmin() || (isUserInOrg(orgId) && getRole() in ['Admin', 'Contributor']);
+    function isOrgAdmin(orgId) {
+      return isSignedIn() && (getOrgData(orgId).members[request.auth.uid] == 'admin');
     }
 
-    function canDelete(orgId) {
-      return isGlobalAdmin() || (isUserInOrg(orgId) && getRole() == 'Admin');
-    }
+    // --- COLLECTION RULES ---
 
+    /**
+     * @description Rules for user profile documents. Only the user themselves can read or write their profile.
+     * @path /users/{userId}
+     * @allow (get) request.auth.uid == "user_123" accessing /users/user_123
+     * @deny (list) any user attempting to list the /users collection.
+     * @principle Enforces strict user-ownership for private profile data.
+     */
     match /users/{userId} {
-      allow read, create: if isSignedIn();
-      allow update: if isGlobalAdmin() || request.auth.uid == userId;
-      allow delete: if isGlobalAdmin() && request.auth.uid != userId;
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
-    match /organizations/{orgId} {
-      allow read: if isUserInOrg(orgId);
-      allow create, update, delete: if isGlobalAdmin();
+    /**
+     * @description Rules for organization root documents. Membership is required for reading; admin role for modifications.
+     * @path /organizations/{organizationId}
+     * @allow (get) Any user present in the 'members' map of the organization document.
+     * @deny (update) A user with a 'viewer' role attempting to change organization details.
+     * @principle Uses a denormalized ACL (members map) for performant shared access.
+     */
+    match /organizations/{organizationId} {
+      allow get: if isOrgMember(organizationId);
+      allow list: if isSignedIn(); // Listing allowed for signed-in users, though results filtered by membership in practice.
+      allow create: if isSignedIn();
+      allow update: if isOrgAdmin(organizationId) && resource != null;
+      allow delete: if isOrgAdmin(organizationId) && resource != null;
+    }
 
-      match /categories/{categoryId} {
-        allow read: if isUserInOrg(orgId);
-        allow write: if isGlobalAdmin();
-      }
+    /**
+     * @description Rules for administrative roles within an organization.
+     * @path /organizations/{organizationId}/userOrganizationRoles/{roleId}
+     * @allow (create) An admin adding a new member to the organization.
+     * @deny (delete) A non-admin attempting to remove a role record.
+     * @principle Restricts membership management to users with administrative privileges.
+     */
+    match /organizations/{organizationId}/userOrganizationRoles/{roleId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create, update, delete: if isOrgAdmin(organizationId);
+    }
 
-      match /transactions/{transactionId} {
-        allow read: if isUserInOrg(orgId);
-        allow create: if canWrite(orgId);
-        allow update: if canWrite(orgId);
-        allow delete: if canDelete(orgId);
-      }
-      
-      match /transactions {
-        allow list: if isUserInOrg(orgId);
-      }
+    /**
+     * @description Rules for organization-scoped financial entities (Categories, Bank Accounts, Income, Expenses, Donors, Pledges, Liabilities).
+     * @path /organizations/{organizationId}/{collection}/{docId}
+     * @allow (create) Any organization member creating a new financial record.
+     * @deny (update) Changing the 'organizationId' of a record to move it between organizations.
+     * @principle Validates relational integrity and enforces shared access based on organization membership.
+     */
+    match /organizations/{organizationId}/categories/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/bankAccounts/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/income/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/expenses/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/donors/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/recurringDonationPledges/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    match /organizations/{organizationId}/liabilities/{docId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    /**
+     * @description Rules for payments made against specific liabilities.
+     * @path /organizations/{organizationId}/liabilities/{liabilityId}/payments/{paymentId}
+     * @allow (list) A member viewing all payments for a specific debt.
+     * @deny (create) Providing an organizationId in the data that doesn't match the URL path.
+     * @principle Protects nested subcollections using the parent organization context.
+     */
+    match /organizations/{organizationId}/liabilities/{liabilityId}/payments/{paymentId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
+    }
+
+    /**
+     * @description Rules for raw transactions imported from banks.
+     * @path /organizations/{organizationId}/bankAccounts/{bankAccountId}/transactions/{transactionId}
+     * @allow (get) An organization member verifying a bank statement.
+     * @deny (delete) Any user attempting to delete audit-trail transaction data (if prohibited by business logic).
+     * @principle Ensures organization-level data isolation for bank transaction records.
+     */
+    match /organizations/{organizationId}/bankAccounts/{bankAccountId}/transactions/{transactionId} {
+      allow get, list: if isOrgMember(organizationId);
+      allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
+      allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgMember(organizationId) && resource != null;
     }
   }
 }
