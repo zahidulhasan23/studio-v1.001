@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,20 +23,14 @@ import {
   Trash2,
   Pencil,
   Eye,
-  Link as LinkIcon,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
   Search,
   CreditCard,
-  Calendar as CalendarIcon,
-  ExternalLink,
+  Label,
 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -59,7 +53,6 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import {
@@ -78,6 +71,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const liabilityFormSchema = z.object({
   personOrOrganizationName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -91,37 +85,6 @@ const liabilityFormSchema = z.object({
 });
 
 type LiabilityFormValues = z.infer<typeof liabilityFormSchema>;
-
-type ProofViewerHandle = { zoomIn: () => void; zoomOut: () => void; reset: () => void; };
-
-const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref) => {
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
-  const isPdf = url.toLowerCase().includes('.pdf');
-
-  useImperativeHandle(ref, () => ({ zoomIn: () => setScale(s => Math.min(s + 0.2, 5)), zoomOut: () => setScale(s => Math.max(s - 0.2, 0.5)), reset: () => { setScale(1); setOffset({ x: 0, y: 0 }); } }));
-
-  const handleMouseDown = (e: React.MouseEvent) => { if (isPdf) return; setIsDragging(true); setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y }); };
-  const handleMouseMove = (e: React.MouseEvent) => { if (!isDragging || isPdf) return; setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y }); };
-  const handleMouseUp = () => setIsDragging(false);
-
-  if (isPdf) {
-    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
-    return <div className="w-full h-full bg-muted"><iframe src={viewerUrl} className="w-full h-full border-none" title="Liability Proof PDF" /></div>;
-  }
-
-  return (
-    <div ref={containerRef} className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted" onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
-      <div style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transition: isDragging ? 'none' : 'transform 0.1s ease-out' }} className="flex items-center justify-center w-full h-full">
-        <img src={url} alt="Proof" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
-      </div>
-    </div>
-  );
-});
-ProofViewer.displayName = 'ProofViewer';
 
 export default function LiabilitiesPage() {
   const { user, userData } = useUser();
@@ -139,7 +102,6 @@ export default function LiabilitiesPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-  const viewerRef = useRef<ProofViewerHandle>(null);
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
 
@@ -203,8 +165,8 @@ export default function LiabilitiesPage() {
             <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
               <div className="relative w-full md:w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
               <div className="flex gap-2 w-full md:w-auto">
-                <div className="w-full md:w-[130px]"><Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Sort By</Label><Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}><SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Sort" /></SelectTrigger><SelectContent><SelectItem value="date">Date</SelectItem><SelectItem value="name">Name</SelectItem></SelectContent></Select></div>
-                <div className="w-full md:w-[130px]"><Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Order</Label><Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}><SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Order" /></SelectTrigger><SelectContent><SelectItem value="desc">Desc</SelectItem><SelectItem value="asc">Asc</SelectItem></SelectContent></Select></div>
+                <div className="w-full md:w-[130px]"><Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}><SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Sort" /></SelectTrigger><SelectContent><SelectItem value="date">Date</SelectItem><SelectItem value="name">Name</SelectItem></SelectContent></Select></div>
+                <div className="w-full md:w-[130px]"><Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}><SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Order" /></SelectTrigger><SelectContent><SelectItem value="desc">Desc</SelectItem><SelectItem value="asc">Asc</SelectItem></SelectContent></Select></div>
               </div>
             </div>
           </div>
@@ -233,7 +195,7 @@ export default function LiabilitiesPage() {
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedLiability(l); const dStr = (l.date as any).toDate ? (l.date as any).toDate().toISOString().split('T')[0] : new Date(l.date).toISOString().split('T')[0]; let duStr = ''; if (l.dueDate) duStr = (l.dueDate as any).toDate ? (l.dueDate as any).toDate().toISOString().split('T')[0] : new Date(l.dueDate).toISOString().split('T')[0]; form.reset({ personOrOrganizationName: l.personOrOrganizationName, originalAmount: l.originalAmount.toString(), date: dStr, dueDate: duStr, description: l.description, proofUrl: l.proofUrl || '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(l.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
@@ -266,16 +228,11 @@ export default function LiabilitiesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
-          <DialogHeader className="p-4 border-b"><DialogTitle>View Proof</DialogTitle></DialogHeader>
-          <div className="flex-1 overflow-hidden bg-muted">{viewingLiability?.proofUrl && <ProofViewer ref={viewerRef} url={viewingLiability.proofUrl} />}</div>
-          <div className="p-4 border-t flex justify-between bg-background">
-            <Button variant="outline" onClick={() => window.open(viewingLiability?.proofUrl, '_blank')}><ExternalLink className="mr-2 h-4 w-4" /> New Tab</Button>
-            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ProofViewerDialog
+        isOpen={isProofViewOpen}
+        onOpenChange={setIsProofViewOpen}
+        url={viewingLiability?.proofUrl}
+      />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>

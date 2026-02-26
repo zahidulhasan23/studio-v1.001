@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,23 +23,16 @@ import {
 import {
   PlusCircle,
   MoreHorizontal,
-  Sparkles,
   Loader2,
   Trash2,
   Pencil,
   Eye,
-  Link as LinkIcon,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
   Search,
-  ExternalLink,
 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -66,7 +59,6 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
@@ -76,7 +68,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import {
@@ -93,9 +84,9 @@ import {
 import type { Expense, Category } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { suggestCategory } from '@/app/actions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const expenseFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -109,84 +100,6 @@ const expenseFormSchema = z.object({
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
-type ProofViewerHandle = {
-  zoomIn: () => void;
-  zoomOut: () => void;
-  reset: () => void;
-};
-
-const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref) => {
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const isPdf = url.toLowerCase().includes('.pdf');
-
-  useImperativeHandle(ref, () => ({
-    zoomIn: () => setScale((s) => Math.min(s + 0.2, 5)),
-    zoomOut: () => setScale((s) => Math.max(s - 0.2, 0.5)),
-    reset: () => {
-      setScale(1);
-      setOffset({ x: 0, y: 0 });
-    },
-  }));
-
-  const handleWheel = (e: React.WheelEvent) => {
-    if (isPdf) return;
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (isPdf) return;
-    setIsDragging(true);
-    setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || isPdf) return;
-    setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y });
-  };
-
-  const handleMouseUp = () => setIsDragging(false);
-
-  if (isPdf) {
-    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
-    return (
-      <div className="w-full h-full bg-muted">
-        <iframe src={viewerUrl} className="w-full h-full border-none" title="Expense Proof PDF" />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={containerRef}
-      className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted"
-      onWheel={handleWheel}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-    >
-      <div
-        style={{
-          transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
-        }}
-        className="flex items-center justify-center w-full h-full"
-      >
-        <img src={url} alt="Proof" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
-      </div>
-    </div>
-  );
-});
-
-ProofViewer.displayName = 'ProofViewer';
-
 export default function ExpensesPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
@@ -195,7 +108,6 @@ export default function ExpensesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
-  const [isAiLoading, setIsAiLoading] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState<'date' | 'category'>('date');
@@ -205,8 +117,6 @@ export default function ExpensesPage() {
   const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-
-  const viewerRef = useRef<ProofViewerHandle>(null);
 
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
@@ -372,16 +282,11 @@ export default function ExpensesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
-          <DialogHeader className="p-4 border-b"><DialogTitle>View Proof</DialogTitle></DialogHeader>
-          <div className="flex-1 overflow-hidden bg-muted">{viewingExpense?.proofUrl && <ProofViewer ref={viewerRef} url={viewingExpense.proofUrl} />}</div>
-          <div className="p-4 border-t flex justify-between bg-background">
-            <Button variant="outline" onClick={() => window.open(viewingExpense?.proofUrl, '_blank')}><ExternalLink className="mr-2 h-4 w-4" /> New Tab</Button>
-            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ProofViewerDialog
+        isOpen={isProofViewOpen}
+        onOpenChange={setIsProofViewOpen}
+        url={viewingExpense?.proofUrl}
+      />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>

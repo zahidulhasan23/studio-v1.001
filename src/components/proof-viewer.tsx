@@ -1,0 +1,118 @@
+'use client';
+
+import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ExternalLink, X } from 'lucide-react';
+
+export type ProofViewerHandle = {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  reset: () => void;
+};
+
+interface ProofViewerProps {
+  url: string;
+}
+
+export const ProofViewer = forwardRef<ProofViewerHandle, ProofViewerProps>(({ url }, ref) => {
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const isPdf = url.toLowerCase().includes('.pdf');
+
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => setScale((s) => Math.min(s + 0.2, 5)),
+    zoomOut: () => setScale((s) => Math.max(s - 0.2, 0.5)),
+    reset: () => {
+      setScale(1);
+      setOffset({ x: 0, y: 0 });
+    },
+  }));
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (isPdf) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (isPdf) return;
+    setIsDragging(true);
+    setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || isPdf) return;
+    setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y });
+  };
+
+  const handleMouseUp = () => setIsDragging(false);
+
+  if (isPdf) {
+    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
+    return (
+      <div className="w-full h-full bg-muted">
+        <iframe src={viewerUrl} className="w-full h-full border-none" title="Proof PDF" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted"
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
+      <div
+        style={{
+          transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+        }}
+        className="flex items-center justify-center w-full h-full"
+      >
+        <img src={url} alt="Proof" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
+      </div>
+    </div>
+  );
+});
+
+ProofViewer.displayName = 'ProofViewer';
+
+interface ProofViewerDialogProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  url?: string;
+  title?: string;
+}
+
+export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Proof" }: ProofViewerDialogProps) {
+  if (!url) return null;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
+        <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 overflow-hidden bg-muted">
+          <ProofViewer url={url} />
+        </div>
+        <div className="p-4 border-t flex justify-between bg-background">
+          <Button variant="outline" onClick={() => window.open(url, '_blank')}>
+            <ExternalLink className="mr-2 h-4 w-4" /> New Tab
+          </Button>
+          <Button onClick={() => onOpenChange(false)}>Close</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
