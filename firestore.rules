@@ -2,31 +2,42 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Helper function to check if the user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     // Helper function to check for global admin
+    // This MUST be checked first in logical OR operations to avoid get() failures on missing docs
     function isGlobalAdmin() {
-      return request.auth != null && request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
-    }
-
-    // Users can read and write their own profile, global admin can read/write any profile
-    match /users/{userId} {
-      allow read, write: if (request.auth != null && request.auth.uid == userId) || isGlobalAdmin();
-    }
-
-    // Organization data can be read by any authenticated user
-    match /organizations/{orgId} {
-      allow read: if request.auth != null;
-      allow write: if isGlobalAdmin();
+      return isSignedIn() && 
+             request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
     }
 
     // Helper function to check if the user belongs to the organization
     function isUserInOrg(orgId) {
-      return request.auth != null &&
+      return isSignedIn() &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
     }
 
-    // Categories and Transactions can be read/written by users in that organization or by global admin
-    match /organizations/{orgId}/{document=**} {
-      allow read, write: if isUserInOrg(orgId) || isGlobalAdmin();
+    // Users can read and write their own profile
+    match /users/{userId} {
+      allow read, write: if (isSignedIn() && request.auth.uid == userId) || isGlobalAdmin();
+    }
+
+    // Organization data and its subcollections
+    match /organizations/{orgId} {
+      // Any signed-in user can read organization metadata
+      allow read: if isSignedIn();
+      // Only global admin can create/delete organizations
+      allow write: if isGlobalAdmin();
+
+      // Categories and Transactions subcollections
+      match /{allSubcollections=**} {
+        // CRITICAL: isGlobalAdmin() comes first to prevent short-circuiting evaluation failures 
+        // when the user profile document doesn't exist yet.
+        allow read, write: if isGlobalAdmin() || isUserInOrg(orgId);
+      }
     }
   }
 }
