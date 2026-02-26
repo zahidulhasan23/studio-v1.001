@@ -11,7 +11,7 @@ service cloud.firestore {
     // Helper function to check for global admin
     function isGlobalAdmin() {
       return isSignedIn() && 
-             request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
+             (request.auth.token.get('email', '').lower() == 'zahidulhasan23@gmail.com');
     }
 
     // Helper function to check if the user belongs to the organization
@@ -19,23 +19,20 @@ service cloud.firestore {
       if (!isSignedIn()) return false;
       if (isGlobalAdmin()) return true;
       
-      // Use exists() to avoid failures on non-existent user docs
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
       if (!exists(userPath)) return false;
       
       let userData = get(userPath).data;
-      return userData.get('organizationId', '') == orgId || 
+      return (userData.get('organizationId', '') == orgId) || 
              (orgId in userData.get('organizationIds', []));
     }
 
-    // Users can read profiles in their own organization
-    // Global Admin can read and write ALL profiles
+    // Users can manage their own profiles
+    // Global Admin can manage ALL profiles
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn();
-      // Only the global admin can manage other admins or change roles
-      allow update, delete: if isGlobalAdmin() || 
-        (isSignedIn() && request.auth.uid == userId && userId != 'zahidulhasan23@gmail.com');
+      allow update, delete: if isGlobalAdmin() || (isSignedIn() && request.auth.uid == userId && userId != 'zahidulhasan23@gmail.com');
     }
 
     // Organization data

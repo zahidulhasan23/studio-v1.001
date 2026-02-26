@@ -68,7 +68,6 @@ export default function AppSidebar() {
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  // Mounted state to handle hydration safely
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -119,7 +118,6 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    // Show everything if not yet mounted or no org restrictions
     if (!mounted || !currentOrganization || !currentOrganization.activePages) return navItems;
     return navItems.filter(item => currentOrganization.activePages?.includes(item.href));
   }, [currentOrganization, mounted]);
@@ -127,16 +125,14 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pt-[18px]">
-        {/* Static Branding (Matches Server and Client) */}
-        <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
+        <div className="flex items-center gap-2 p-2 text-primary cursor-default">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2]">
-            <span className="font-semibold text-lg text-primary">GreenByte</span>
-            <span className="font-semibold text-lg text-primary">Finance</span>
+            <span className="font-semibold text-lg">GreenByte</span>
+            <span className="font-semibold text-lg">Finance</span>
           </div>
         </div>
 
-        {/* Dynamic Org Switcher (Client-side Only to avoid hydration mismatch) */}
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden h-10">
           {mounted && userData ? (
             <DropdownMenu>
@@ -166,7 +162,6 @@ export default function AppSidebar() {
 
       <SidebarContent>
         <SidebarMenu>
-          {/* Dynamic Nav Items */}
           {mounted ? (
             filteredNavItems.map((item) => (
               <SidebarMenuItem key={item.label}>
@@ -176,7 +171,6 @@ export default function AppSidebar() {
               </SidebarMenuItem>
             ))
           ) : (
-            // Placeholder/Skeleton for Server/Initial Render
             [1, 2, 3, 4, 5].map((i) => (
               <SidebarMenuItem key={i}>
                 <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md ml-3" />

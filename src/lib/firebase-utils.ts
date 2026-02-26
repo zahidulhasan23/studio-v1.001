@@ -19,15 +19,12 @@ export const createUserProfile = async (user: User) => {
     const userDoc = await getDoc(userDocRef);
 
     if (!userDoc.exists()) {
-      console.log('User profile not found, initializing...');
-      
       const orgsRef = collection(firestore, 'organizations');
       const q = query(orgsRef, where('name', '==', DEFAULT_ORGANIZATION_NAME));
       const querySnapshot = await getDocs(q);
       
       let orgId;
       if (querySnapshot.empty) {
-        console.log('Creating default organization...');
         const newOrg = await addDoc(orgsRef, {
           name: DEFAULT_ORGANIZATION_NAME,
           logo: 'Landmark',
@@ -51,7 +48,6 @@ export const createUserProfile = async (user: User) => {
 
       const { email, photoURL, displayName } = user;
       const name = displayName || (email ? email.split('@')[0] : 'New User');
-      const isGlobalAdmin = email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
       
       const userProfileData = {
           name: name,
@@ -63,9 +59,7 @@ export const createUserProfile = async (user: User) => {
         };
 
       await setDoc(userDocRef, userProfileData);
-      console.log('User profile created successfully with org:', orgId);
     } else {
-      // Migrate legacy users or ensure data consistency
       const currentData = userDoc.data();
       const updates: any = {};
       
