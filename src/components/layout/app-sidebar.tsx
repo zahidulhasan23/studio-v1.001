@@ -113,7 +113,6 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    // During SSR and initial hydration, return all items or a stable subset
     if (!mounted || !currentOrganization || !currentOrganization.activePages) {
       return navItems;
     }
@@ -122,24 +121,22 @@ export default function AppSidebar() {
     );
   }, [currentOrganization, mounted]);
 
-  const renderNavItem = (item: typeof navItems[0]) => {
-    const isActive = pathname === item.href;
+  if (!mounted) {
     return (
-      <SidebarMenuItem key={item.label}>
-        <SidebarMenuButton
-          asChild
-          isActive={isActive}
-          tooltip={item.label}
-          className="pl-3"
-        >
-          <Link href={item.href}>
-            <item.icon />
-            <span>{item.label}</span>
-          </Link>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="pt-[18px]">
+          <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
+            <Landmark className="shrink-0 size-6" />
+            <div className="flex flex-col leading-[1.2]">
+              <span className="font-semibold text-lg text-primary">GreenByte</span>
+              <span className="font-semibold text-lg text-primary">Finance</span>
+            </div>
+          </div>
+        </SidebarHeader>
+        <SidebarContent />
+      </Sidebar>
     );
-  };
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -152,42 +149,57 @@ export default function AppSidebar() {
           </div>
         </div>
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden">
-          {mounted ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-between items-center text-sm h-8 border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                >
-                  <span className="truncate pr-2">
-                    {currentOrganization?.name ?? 'Select Org...'}
-                  </span>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4"
-                side="bottom"
-                align="start"
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                className="w-full justify-between items-center text-sm h-8 border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               >
-                {organizations?.map((org) => (
-                  <DropdownMenuItem
-                    key={org.id}
-                    onSelect={() => handleOrgChange(org.id)}
-                    disabled={org.id === currentOrganization?.id}
-                  >
-                    {org.name}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <div className="h-8 w-full border rounded-md bg-muted animate-pulse" />
-          )}
+                <span className="truncate pr-2">
+                  {currentOrganization?.name ?? 'Select Org...'}
+                </span>
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4"
+              side="bottom"
+              align="start"
+            >
+              {organizations?.map((org) => (
+                <DropdownMenuItem
+                  key={org.id}
+                  onSelect={() => handleOrgChange(org.id)}
+                  disabled={org.id === currentOrganization?.id}
+                >
+                  {org.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarMenu>{filteredNavItems.map(renderNavItem)}</SidebarMenu>
+        <SidebarMenu>
+          {filteredNavItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <SidebarMenuItem key={item.label}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActive}
+                  tooltip={item.label}
+                  className="pl-3"
+                >
+                  <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -200,7 +212,7 @@ export default function AppSidebar() {
             >
               <Link href="/profile">
                 <CircleUser />
-                <span className="truncate">{mounted ? userData?.name : 'Loading...'}</span>
+                <span className="truncate">{userData?.name || 'Profile'}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

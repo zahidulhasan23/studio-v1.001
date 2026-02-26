@@ -19,7 +19,6 @@ export const createUserProfile = async (user: User) => {
     if (!userDoc.exists()) {
       console.log('User profile not found, initializing...');
       
-      // First, find or create a default organization
       const orgsRef = collection(firestore, 'organizations');
       const q = query(orgsRef, where('name', '==', DEFAULT_ORGANIZATION_NAME));
       const querySnapshot = await getDocs(q);
@@ -61,9 +60,17 @@ export const createUserProfile = async (user: User) => {
 
       await setDoc(userDocRef, userProfileData);
       console.log('User profile created successfully with org:', orgId);
+    } else {
+      // Ensure existing user has a role and orgId, if missing for some reason
+      const currentData = userDoc.data();
+      if (!currentData.role || !currentData.organizationId) {
+        await setDoc(userDocRef, { 
+          role: currentData.role || 'Admin', 
+          organizationId: currentData.organizationId || 'missing-org' 
+        }, { merge: true });
+      }
     }
   } catch (error: any) {
-    // We log but don't throw to prevent auth loops, though rules should now allow this
     console.error('Profile initialization failed:', error.message);
   }
 };
