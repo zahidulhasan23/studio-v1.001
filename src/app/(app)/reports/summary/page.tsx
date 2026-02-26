@@ -79,7 +79,7 @@ export default function SummaryReportPage() {
             <CardTitle className="text-base font-medium">Total Income</CardTitle>
             <TrendingUp className="h-4 w-4 text-primary" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-sm">
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold">{formatCurrency(stats.totalIncome)}</div>}
           </CardContent>
         </Card>
@@ -88,7 +88,7 @@ export default function SummaryReportPage() {
             <CardTitle className="text-base font-medium">Total Expenses</CardTitle>
             <TrendingDown className="h-4 w-4 text-destructive" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-sm">
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold text-destructive">{formatCurrency(stats.totalExpenses)}</div>}
           </CardContent>
         </Card>
@@ -97,7 +97,7 @@ export default function SummaryReportPage() {
             <CardTitle className="text-base font-medium">Net Cash Flow</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-sm">
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
               <div className={`text-xl font-bold ${stats.netCashFlow >= 0 ? 'text-primary' : 'text-destructive'}`}>
                 {formatCurrency(stats.netCashFlow)}
@@ -110,7 +110,7 @@ export default function SummaryReportPage() {
             <CardTitle className="text-base font-medium">Total Debt</CardTitle>
             <AlertCircle className="h-4 w-4 text-orange-500" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-sm">
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold text-orange-600">{formatCurrency(stats.totalDebt)}</div>}
           </CardContent>
         </Card>
@@ -132,7 +132,7 @@ export default function SummaryReportPage() {
             <CardTitle>Financial Position Details</CardTitle>
             <CardDescription>Breakdown of current organizational standing.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-sm">
             <div className="space-y-4">
               <div className="flex justify-between items-center py-2 border-b">
                 <span className="text-muted-foreground">Operating Margin</span>

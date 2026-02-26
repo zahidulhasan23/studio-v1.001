@@ -406,18 +406,18 @@ export default function ExpensesPage() {
             <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
               <div className="relative w-full md:w-[250px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search..." className="pl-9 h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
               </div>
               <div className="flex gap-2">
                 <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                  <SelectTrigger className="h-9 w-[130px]"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="date">Date</SelectItem>
                     <SelectItem value="category">Category</SelectItem>
                   </SelectContent>
                 </Select>
                 <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
-                  <SelectTrigger className="h-9 w-[130px]"><SelectValue placeholder="Order" /></SelectTrigger>
+                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="desc">Desc</SelectItem>
                     <SelectItem value="asc">Asc</SelectItem>
@@ -427,7 +427,7 @@ export default function ExpensesPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="text-sm">
           {expenseLoading ? (
             <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>
           ) : (
@@ -521,8 +521,8 @@ export default function ExpensesPage() {
 
       <Dialog open={isAddProofOpen} onOpenChange={setIsAddProofOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add Proof</DialogTitle></DialogHeader>
-          <div className="py-4"><Label>URL</Label><Input value={proofUrlInput} onChange={(e) => setProofUrlInput(e.target.value)} /></div>
+          <DialogHeader><DialogTitle>Add Proof Link</DialogTitle></DialogHeader>
+          <div className="py-4"><Label className="text-sm">URL</Label><Input className="text-sm" value={proofUrlInput} onChange={(e) => setProofUrlInput(e.target.value)} /></div>
           <DialogFooter><Button onClick={saveProofUrl}>Save</Button></DialogFooter>
         </DialogContent>
       </Dialog>

@@ -49,7 +49,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -60,13 +59,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
@@ -385,14 +377,7 @@ export default function LiabilitiesPage() {
       <PageHeader
         title="Liabilities"
         description="Manage your organization's debts and obligations."
-      >
-        {canEdit && (
-          <Button onClick={handleOpenAdd}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add Liability
-          </Button>
-        )}
-      </PageHeader>
+      />
 
       <Card>
         <CardHeader>
@@ -403,7 +388,7 @@ export default function LiabilitiesPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search name or description..." 
-                  className="pl-9 h-9"
+                  className="pl-9 h-9 text-sm"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -412,7 +397,7 @@ export default function LiabilitiesPage() {
                 <div className="w-full md:w-[130px]">
                   <Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Sort By</Label>
                   <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                    <SelectTrigger className="h-9">
+                    <SelectTrigger className="h-9 text-sm">
                       <SelectValue placeholder="Sort By" />
                     </SelectTrigger>
                     <SelectContent>
@@ -424,7 +409,7 @@ export default function LiabilitiesPage() {
                 <div className="w-full md:w-[130px]">
                   <Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Order</Label>
                   <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
-                    <SelectTrigger className="h-9">
+                    <SelectTrigger className="h-9 text-sm">
                       <SelectValue placeholder="Order" />
                     </SelectTrigger>
                     <SelectContent>
@@ -437,7 +422,7 @@ export default function LiabilitiesPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="text-sm">
           {liabilitiesLoading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -584,7 +569,7 @@ export default function LiabilitiesPage() {
                       <FormLabel className="flex items-center gap-2">
                         Due Date (Optional)
                         <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-                      </Label>
+                      </FormLabel>
                       <FormControl><Input type="date" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
@@ -628,8 +613,8 @@ export default function LiabilitiesPage() {
             <DialogTitle>Add Proof Link</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <Label>URL</Label>
-            <Input placeholder="https://..." value={proofUrlInput} onChange={(e) => setProofUrlInput(e.target.value)} />
+            <Label className="text-sm">URL</Label>
+            <Input className="text-sm" placeholder="https://..." value={proofUrlInput} onChange={(e) => setProofUrlInput(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsAddProofOpen(false)}>Cancel</Button>
