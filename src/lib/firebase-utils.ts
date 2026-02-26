@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
-const HARDCODED_ORGANIZATION_ID = 'GreenByte-Financial'; 
+const DEFAULT_ORGANIZATION_ID = 'default-org'; 
 
 export const createUserProfile = async (user: User) => {
   if (!user) return;
@@ -16,12 +16,36 @@ export const createUserProfile = async (user: User) => {
   if (!userDoc.exists()) {
     const { email, photoURL, displayName } = user;
     const name = displayName || (email ? email.split('@')[0] : 'New User');
+    
+    // Ensure the default organization exists
+    const orgRef = doc(firestore, 'organizations', DEFAULT_ORGANIZATION_ID);
+    const orgDoc = await getDoc(orgRef);
+    
+    if (!orgDoc.exists()) {
+      await setDoc(orgRef, {
+        name: 'My First Organization',
+        logo: 'Landmark',
+        activePages: [
+          '/dashboard',
+          '/income',
+          '/expenses',
+          '/donations',
+          '/reports',
+          '/categories',
+          '/upload-file',
+          '/bank-transactions',
+          '/liabilities',
+          '/balance-sheet',
+        ]
+      });
+    }
+
     const userProfileData = {
         name: name,
         email: email,
         avatarUrl: photoURL || '',
         role: 'Admin', // Default role
-        organizationId: HARDCODED_ORGANIZATION_ID,
+        organizationId: DEFAULT_ORGANIZATION_ID,
       };
 
     try {

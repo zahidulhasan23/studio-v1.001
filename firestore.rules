@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Helper function to check for global admin
     function isGlobalAdmin() {
-      return request.auth != null && request.auth.token.email == 'zahidulhasan23@gmail.com';
+      return request.auth != null && request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
     }
 
     // Users can read and write their own profile, global admin can read/write any profile
@@ -12,7 +12,7 @@ service cloud.firestore {
       allow read, write: if (request.auth != null && request.auth.uid == userId) || isGlobalAdmin();
     }
 
-    // Organization data can be read by any authenticated user, written by global admin
+    // Organization data can be read by any authenticated user
     match /organizations/{orgId} {
       allow read: if request.auth != null;
       allow write: if isGlobalAdmin();
@@ -20,7 +20,7 @@ service cloud.firestore {
 
     // Helper function to check if the user belongs to the organization
     function isUserInOrg(orgId) {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+      return request.auth != null &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
     }
 
