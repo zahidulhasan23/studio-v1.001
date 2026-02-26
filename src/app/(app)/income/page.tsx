@@ -34,7 +34,6 @@ import {
   RotateCcw,
   Search,
   ExternalLink,
-  FileText,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -146,15 +145,12 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
 
   if (isPdf) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-muted">
-        <embed
+      <div className="w-full h-full bg-muted">
+        <iframe
           src={url}
-          type="application/pdf"
-          className="w-full h-full"
+          className="w-full h-full border-none"
+          title="Income Proof PDF"
         />
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-background/80 px-4 py-2 rounded-full border shadow-sm text-xs text-muted-foreground pointer-events-none">
-          If the preview is blocked, use the "New Tab" button below.
-        </div>
       </div>
     );
   }
@@ -569,7 +565,7 @@ export default function IncomePage() {
       </Dialog>
 
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[90vw] max-h-[90vh] w-full h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] flex flex-col p-0 overflow-hidden">
           <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
             <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
           </DialogHeader>
