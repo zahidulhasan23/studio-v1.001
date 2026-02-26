@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -32,6 +32,7 @@ import {
   MinusCircle,
   Eye,
   Link as LinkIcon,
+  ExternalLink,
 } from 'lucide-react';
 import {
   Dialog,
@@ -118,6 +119,84 @@ const months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
 
+type ProofViewerHandle = {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  reset: () => void;
+};
+
+const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref) => {
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const isPdf = url.toLowerCase().includes('.pdf');
+
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => setScale((s) => Math.min(s + 0.2, 5)),
+    zoomOut: () => setScale((s) => Math.max(s - 0.2, 0.5)),
+    reset: () => {
+      setScale(1);
+      setOffset({ x: 0, y: 0 });
+    },
+  }));
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (isPdf) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (isPdf) return;
+    setIsDragging(true);
+    setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || isPdf) return;
+    setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y });
+  };
+
+  const handleMouseUp = () => setIsDragging(false);
+
+  if (isPdf) {
+    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
+    return (
+      <div className="w-full h-full bg-muted">
+        <iframe src={viewerUrl} className="w-full h-full border-none" title="Payment Proof PDF" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted"
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
+      <div
+        style={{
+          transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+        }}
+        className="flex items-center justify-center w-full h-full"
+      >
+        <img src={url} alt="Proof" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
+      </div>
+    </div>
+  );
+});
+
+ProofViewer.displayName = 'ProofViewer';
+
 export default function DonationsPage() {
   const { userData, user } = useUser();
   const firestore = useFirestore();
@@ -128,6 +207,7 @@ export default function DonationsPage() {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [isViewPaymentOpen, setIsViewPaymentOpen] = useState(false);
+  const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
@@ -140,6 +220,8 @@ export default function DonationsPage() {
   
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
+
+  const viewerRef = useRef<ProofViewerHandle>(null);
 
   const donorForm = useForm<DonorFormValues>({
     resolver: zodResolver(donorFormSchema),
@@ -174,7 +256,7 @@ export default function DonationsPage() {
     return allDonors.filter(d => d.activeYears?.includes(selectedYear));
   }, [allDonors, selectedYear]);
 
-  // Fetch all income to match donor payments client-side (more robust than composite indexing for MVP)
+  // Fetch all income to match donor payments client-side
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
@@ -258,13 +340,6 @@ export default function DonationsPage() {
         .then(() => {
           toast({ title: 'Donor added' });
           setIsDonorDialogOpen(false);
-        })
-        .catch((err) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: `organizations/${userData.organizationId}/donors`,
-            operation: 'create',
-            requestResourceData: donorData,
-          }));
         });
     } else if (selectedDonor) {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedDonor.id);
@@ -272,13 +347,6 @@ export default function DonationsPage() {
         .then(() => {
           toast({ title: 'Donor updated' });
           setIsDonorDialogOpen(false);
-        })
-        .catch((err) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: docRef.path,
-            operation: 'update',
-            requestResourceData: donorData,
-          }));
         });
     }
   };
@@ -293,9 +361,7 @@ export default function DonationsPage() {
 
     if (deleteTarget.type === 'donor') {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, deleteTarget.id);
-      deleteDoc(docRef)
-        .then(() => toast({ title: 'Donor deleted' }))
-        .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })));
+      deleteDoc(docRef).then(() => toast({ title: 'Donor deleted' }));
     } else {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
       deleteDoc(docRef)
@@ -308,8 +374,7 @@ export default function DonationsPage() {
           }
           toast({ title: 'Payment removed' });
           setIsViewPaymentOpen(false);
-        })
-        .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })));
+        });
     }
     setIsDeleteDialogOpen(false);
   };
@@ -515,7 +580,7 @@ export default function DonationsPage() {
               </div>
               <div className="space-y-1"><span className="text-muted-foreground text-xs uppercase font-semibold">Memo</span><p className="bg-muted/50 p-2 rounded-md">{viewingPayment.description}</p></div>
               {viewingPayment.proofUrl && (
-                <Button variant="outline" className="w-full" asChild><a href={viewingPayment.proofUrl} target="_blank" rel="noreferrer"><Eye className="mr-2 h-4 w-4" /> View Proof</a></Button>
+                <Button variant="outline" className="w-full" onClick={() => { setIsViewPaymentOpen(false); setIsProofViewOpen(true); }}><Eye className="mr-2 h-4 w-4" /> View Proof</Button>
               )}
               <div className="grid grid-cols-2 gap-2 pt-4">
                 <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
@@ -523,6 +588,20 @@ export default function DonationsPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Proof Viewer Dialog */}
+      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
+          <DialogHeader className="p-4 border-b"><DialogTitle>View Proof</DialogTitle></DialogHeader>
+          <div className="flex-1 overflow-hidden bg-muted">
+            {viewingPayment?.proofUrl && <ProofViewer ref={viewerRef} url={viewingPayment.proofUrl} />}
+          </div>
+          <div className="p-4 border-t flex justify-between bg-background">
+            <Button variant="outline" onClick={() => window.open(viewingPayment?.proofUrl, '_blank')}><ExternalLink className="mr-2 h-4 w-4" /> New Tab</Button>
+            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+          </div>
         </DialogContent>
       </Dialog>
 
