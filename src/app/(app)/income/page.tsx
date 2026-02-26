@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -32,6 +32,7 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  Search,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -222,6 +223,11 @@ export default function IncomePage() {
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
+  // Filter and Search States
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortBy, setSortBy] = useState<'date' | 'category'>('date');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
   // States for Proof handling
   const [isAddProofOpen, setIsAddProofOpen] = useState(false);
   const [targetTxForProof, setTargetTxForProof] = useState<Transaction | null>(null);
@@ -268,6 +274,39 @@ export default function IncomePage() {
   }, [firestore, userData?.organizationId]);
 
   const { data: categories } = useCollection<Category>(categoriesQuery);
+
+  // Client-side filtering and sorting
+  const filteredAndSortedTransactions = useMemo(() => {
+    if (!transactions) return [];
+
+    let result = [...transactions];
+
+    // Search filter
+    if (searchTerm) {
+      const lowerSearch = searchTerm.toLowerCase();
+      result = result.filter(t =>
+        t.description.toLowerCase().includes(lowerSearch) ||
+        t.category.toLowerCase().includes(lowerSearch)
+      );
+    }
+
+    // Sort logic
+    result.sort((a, b) => {
+      if (sortBy === 'date') {
+        const dateA = (a.date as any).toDate ? (a.date as any).toDate().getTime() : new Date(a.date).getTime();
+        const dateB = (b.date as any).toDate ? (b.date as any).toDate().getTime() : new Date(b.date).getTime();
+        return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
+      } else {
+        const valA = a.category.toLowerCase();
+        const valB = b.category.toLowerCase();
+        if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+        if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+        return 0;
+      }
+    });
+
+    return result;
+  }, [transactions, searchTerm, sortBy, sortOrder]);
 
   const handleOpenAdd = () => {
     setDialogMode('add');
@@ -445,7 +484,55 @@ export default function IncomePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Income Log</CardTitle>
+          <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
+            <CardTitle>Income Log</CardTitle>
+            <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
+              <div className="relative w-full md:w-[250px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search income..." 
+                  className="pl-9 h-9"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2 w-full md:w-auto">
+                <div className="w-full md:w-[130px]">
+                  <Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Sort By</Label>
+                  <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Sort By" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="date">Date</SelectItem>
+                      <SelectItem value="category">Category</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-full md:w-[130px]">
+                  <Label className="text-[10px] uppercase text-muted-foreground mb-1 block">Order</Label>
+                  <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Order" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sortBy === 'date' ? (
+                        <>
+                          <SelectItem value="desc">Latest First</SelectItem>
+                          <SelectItem value="asc">Oldest First</SelectItem>
+                        </>
+                      ) : (
+                        <>
+                          <SelectItem value="asc">A to Z</SelectItem>
+                          <SelectItem value="desc">Z to A</SelectItem>
+                        </>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {transactionsLoading ? (
@@ -456,12 +543,16 @@ export default function IncomePage() {
             <p className="text-center py-10 text-muted-foreground">
               No income recorded yet.
             </p>
+          ) : filteredAndSortedTransactions.length === 0 ? (
+            <p className="text-center py-10 text-muted-foreground">
+              No results found for your search.
+            </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[140px]">Date</TableHead>
-                  <TableHead className="w-[140px]">Category</TableHead>
+                  <TableHead className="w-[110px]">Date</TableHead>
+                  <TableHead className="w-[120px]">Category</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right w-[120px]">Amount</TableHead>
                   <TableHead className="text-center w-[80px]">Proof</TableHead>
@@ -469,40 +560,42 @@ export default function IncomePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactions.map((t) => {
+                {filteredAndSortedTransactions.map((t) => {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="whitespace-nowrap">{t.category}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.category}</TableCell>
                       <TableCell className="font-medium">{t.description}</TableCell>
                       <TableCell className="text-right text-primary font-semibold">
                         {formatCurrency(t.amount)}
                       </TableCell>
                       <TableCell className="text-center">
-                        {t.proofUrl ? (
-                          <Button 
-                            variant="outline" 
-                            size="icon" 
-                            className="h-8 w-8"
-                            onClick={() => viewProof(t.proofUrl!)}
-                            title="View Proof"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          canAddEdit && (
+                        <div className="flex justify-center">
+                          {t.proofUrl ? (
                             <Button 
-                              variant="ghost" 
-                              size="icon"
+                              variant="outline" 
+                              size="icon" 
                               className="h-8 w-8"
-                              onClick={() => openAddProof(t)}
-                              title="Add Proof"
+                              onClick={() => viewProof(t.proofUrl!)}
+                              title="View Proof"
                             >
-                              <LinkIcon className="h-4 w-4" />
+                              <Eye className="h-4 w-4" />
                             </Button>
-                          )
-                        )}
+                          ) : (
+                            canAddEdit && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => openAddProof(t)}
+                                title="Add Proof"
+                              >
+                                <LinkIcon className="h-4 w-4" />
+                              </Button>
+                            )
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         {(canAddEdit || canDelete) && (
