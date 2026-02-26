@@ -39,6 +39,7 @@ export type Income = {
   organizationId: string;
   userId: string;
   proofUrl?: string;
+  donorId?: string; // Link to donor for monthly donations
 };
 
 export type Expense = {
@@ -83,4 +84,14 @@ export type Category = {
   type: 'Income' | 'Expense';
   icon: string; // Icon name from lucide-react
   organizationId: string;
+};
+
+export type Donor = {
+  id: string;
+  organizationId: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  monthlyAmount: number;
+  status: 'Active' | 'Inactive';
 };
