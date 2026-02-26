@@ -15,27 +15,27 @@ service cloud.firestore {
 
     // Helper function to check if the user belongs to the organization
     function isUserInOrg(orgId) {
-      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return isSignedIn() && exists(userDocPath) && get(userDocPath).data.organizationId == orgId;
+      return isSignedIn() && (
+        isGlobalAdmin() || 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId)
+      );
     }
 
     // Users can read profiles in their own organization
-    // They can only write their own profile
+    // Global Admin can read and write ALL profiles
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow write: if (isSignedIn() && request.auth.uid == userId) || isGlobalAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if isGlobalAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
 
     // Organization data
     match /organizations/{orgId} {
-      // Allow reading organization metadata if signed in
       allow read: if isSignedIn();
-      // Allow any signed-in user to create an organization (first-time setup)
       allow create: if isSignedIn();
-      // Only global admin or members can update/delete the org itself
       allow update, delete: if isGlobalAdmin() || isUserInOrg(orgId);
 
-      // Categories and Transactions subcollections
       match /categories/{categoryId} {
         allow read, write: if isGlobalAdmin() || isUserInOrg(orgId);
       }
