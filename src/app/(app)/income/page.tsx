@@ -33,6 +33,7 @@ import {
   ZoomOut,
   RotateCcw,
   Search,
+  ExternalLink,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -560,11 +561,16 @@ export default function IncomePage() {
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
+              {canEdit && (
+                <Button variant="destructive" size="icon" onClick={handleDeleteProof}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </div>
             <div className="flex gap-2">
-              {canEdit && (
-                <Button variant="destructive" onClick={handleDeleteProof}>
-                  <Trash2 className="mr-2 h-4 w-4" /> Delete Proof
+              {viewingIncome?.proofUrl && (
+                <Button variant="outline" onClick={() => window.open(viewingIncome.proofUrl, '_blank')}>
+                  <ExternalLink className="mr-2 h-4 w-4" /> New Tab
                 </Button>
               )}
               <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
