@@ -70,7 +70,7 @@ export type Transaction = (Income | Expense | Liability) & { type: 'Income' | 'E
 export type Category = {
   id: string;
   name: string;
-  type: 'Income' | 'Expense' | 'Liability';
+  type: 'Income' | 'Expense';
   icon: string; // Icon name from lucide-react
   organizationId: string;
 };

@@ -27,7 +27,7 @@ import {
   PlusCircle,
   Loader2,
   Trash2,
-  MoreHorizontal,
+  History,
 } from 'lucide-react';
 import {
   Dialog,
@@ -35,7 +35,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -166,9 +165,9 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
     <>
       <PageHeader
         title={`Payments: ${liability?.personOrOrganizationName || '...'}`}
-        description={`Manage payments for this debt. Total Balance: ${liability ? formatCurrency(liability.currentBalance) : '...'}`}
+        description={`Manage payments for this debt. Balance: ${liability ? formatCurrency(liability.currentBalance) : '...'}`}
       >
-        <Button variant="outline" onClick={() => router.back()}>
+        <Button variant="outline" onClick={() => router.push('/liabilities')}>
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Liabilities
         </Button>
@@ -180,8 +179,11 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
 
       <Card>
         <CardHeader>
-          <CardTitle>Payment History</CardTitle>
-          <CardDescription>All records of payments made against this liability.</CardDescription>
+          <div className="flex items-center gap-2">
+            <History className="h-5 w-5 text-muted-foreground" />
+            <CardTitle>Payment History</CardTitle>
+          </div>
+          <CardDescription>Track all repayments made against this specific liability.</CardDescription>
         </CardHeader>
         <CardContent>
           {paymentsLoading ? (
@@ -204,12 +206,12 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="text-xs">{formatDate(dateObj)}</TableCell>
-                      <TableCell>{p.description}</TableCell>
+                      <TableCell className="text-sm">{p.description}</TableCell>
                       <TableCell className="text-right font-medium text-primary">
                         {formatCurrency(p.amount)}
                       </TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDelete(p)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(p)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -264,7 +266,7 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
               />
               <DialogFooter>
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                <Button type="submit">Record</Button>
+                <Button type="submit">Record Payment</Button>
               </DialogFooter>
             </form>
           </Form>

@@ -57,7 +57,6 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
@@ -73,7 +72,6 @@ import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import {
   collection,
   query,
-  where,
   orderBy,
   addDoc,
   updateDoc,
@@ -322,7 +320,7 @@ export default function LiabilitiesPage() {
     
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: 'Liability deleted', description: 'The entry has been removed.' });
+        toast({ title: 'Liability deleted' });
       })
       .catch((err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -338,7 +336,7 @@ export default function LiabilitiesPage() {
     const liabilityData = {
       personOrOrganizationName: values.personOrOrganizationName,
       originalAmount: Number(values.originalAmount),
-      currentBalance: dialogMode === 'add' ? Number(values.originalAmount) : Number(values.originalAmount), // For now, keep it simple
+      currentBalance: dialogMode === 'add' ? Number(values.originalAmount) : (selectedLiability?.currentBalance || Number(values.originalAmount)),
       date: Timestamp.fromDate(new Date(values.date)),
       description: values.description,
       proofUrl: values.proofUrl || '',
@@ -349,7 +347,7 @@ export default function LiabilitiesPage() {
     if (dialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/liabilities`), liabilityData)
         .then(() => {
-          toast({ title: 'Liability added', description: 'Successfully recorded.' });
+          toast({ title: 'Liability recorded' });
           setIsDialogOpen(false);
         })
         .catch((err) => {
@@ -363,7 +361,7 @@ export default function LiabilitiesPage() {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, selectedLiability.id);
       updateDoc(docRef, liabilityData)
         .then(() => {
-          toast({ title: 'Liability updated', description: 'Changes saved.' });
+          toast({ title: 'Liability updated' });
           setIsDialogOpen(false);
         })
         .catch((err) => {
@@ -388,7 +386,7 @@ export default function LiabilitiesPage() {
     const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, targetTxForProof.id);
     updateDoc(docRef, { proofUrl: proofUrlInput })
       .then(() => {
-        toast({ title: 'Proof updated' });
+        toast({ title: 'Proof saved' });
         setIsAddProofOpen(false);
       })
       .catch((err) => {
@@ -453,8 +451,8 @@ export default function LiabilitiesPage() {
                       <SelectValue placeholder="Order" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="desc">{sortBy === 'date' ? 'Latest' : 'Z to A'}</SelectItem>
-                      <SelectItem value="asc">{sortBy === 'date' ? 'Oldest' : 'A to Z'}</SelectItem>
+                      <SelectItem value="desc">Desc</SelectItem>
+                      <SelectItem value="asc">Asc</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -467,21 +465,17 @@ export default function LiabilitiesPage() {
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : filteredAndSortedLiabilities.length === 0 ? (
-            <p className="text-center py-10 text-muted-foreground">
-              No liabilities found.
-            </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[110px]">Date</TableHead>
-                  <TableHead className="w-[150px]">Lender Name</TableHead>
+                  <TableHead className="w-[180px]">Person / Organization</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right w-[120px]">Original</TableHead>
                   <TableHead className="text-right w-[120px]">Balance</TableHead>
                   <TableHead className="text-center w-[80px]">Proof</TableHead>
-                  <TableHead className="w-[100px]"></TableHead>
+                  <TableHead className="w-[110px]"></TableHead>
                   <TableHead className="w-[60px]"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -492,8 +486,8 @@ export default function LiabilitiesPage() {
                     <TableRow key={l.id}>
                       <TableCell className="whitespace-nowrap text-xs">{formatDate(dateObj)}</TableCell>
                       <TableCell className="font-medium">{l.personOrOrganizationName}</TableCell>
-                      <TableCell className="text-muted-foreground">{l.description}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(l.originalAmount)}</TableCell>
+                      <TableCell className="text-muted-foreground text-xs">{l.description}</TableCell>
+                      <TableCell className="text-right text-xs">{formatCurrency(l.originalAmount)}</TableCell>
                       <TableCell className="text-right font-semibold text-destructive">
                         {formatCurrency(l.currentBalance)}
                       </TableCell>
@@ -513,7 +507,7 @@ export default function LiabilitiesPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Button variant="outline" size="sm" asChild>
+                        <Button variant="outline" size="sm" asChild className="h-8">
                           <Link href={`/liabilities/${l.id}/payments`}>
                             <CreditCard className="mr-2 h-3 w-3" />
                             Payments
@@ -529,7 +523,6 @@ export default function LiabilitiesPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
                               {canAddEdit && (
                                 <DropdownMenuItem onClick={() => handleOpenEdit(l)}>
                                   <Pencil className="mr-2 h-4 w-4" /> Edit
@@ -557,7 +550,6 @@ export default function LiabilitiesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add Liability' : 'Edit Liability'}</DialogTitle>
-            <DialogDescription>Record debt details.</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -566,8 +558,8 @@ export default function LiabilitiesPage() {
                 name="personOrOrganizationName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lender Name</FormLabel>
-                    <FormControl><Input placeholder="Bank, Person, etc." {...field} /></FormControl>
+                    <FormLabel>Person / Organization Name</FormLabel>
+                    <FormControl><Input placeholder="Bank, Individual, etc." {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -589,7 +581,7 @@ export default function LiabilitiesPage() {
                   name="date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Date Incurred</FormLabel>
+                      <FormLabel>Date</FormLabel>
                       <FormControl><Input type="date" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
@@ -602,7 +594,7 @@ export default function LiabilitiesPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Description</FormLabel>
-                    <FormControl><Input placeholder="e.g. 5-year business loan" {...field} /></FormControl>
+                    <FormControl><Input placeholder="e.g. Loan for equipment" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
