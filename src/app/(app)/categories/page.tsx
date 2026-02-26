@@ -149,8 +149,12 @@ export default function CategoriesPage() {
 
   const { data: categories, loading } = useCollection<Category>(categoriesQuery);
 
-  const incomeCategories = categories?.filter((c) => c.type === 'Income') || [];
-  const expenseCategories = categories?.filter((c) => c.type === 'Expense') || [];
+  const incomeCategories = (categories?.filter((c) => c.type === 'Income') || []).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+  const expenseCategories = (categories?.filter((c) => c.type === 'Expense') || []).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
 
   const handleOpenAdd = () => {
     setDialogMode('add');
