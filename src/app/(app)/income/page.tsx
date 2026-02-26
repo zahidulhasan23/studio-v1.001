@@ -487,10 +487,10 @@ export default function IncomePage() {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="text-sm">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
-                      <TableCell className="font-medium">{t.description}</TableCell>
-                      <TableCell className="text-right text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
+                      <TableCell className="text-base">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="text-base text-muted-foreground">{t.category}</TableCell>
+                      <TableCell className="text-base font-medium">{t.description}</TableCell>
+                      <TableCell className="text-right text-base text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex justify-center">
                           {t.proofUrl ? (
@@ -543,6 +543,14 @@ export default function IncomePage() {
                     <FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl>
                     <SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="proofUrl" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Proof URL (Optional)</FormLabel>
+                  <FormControl><Input placeholder="https://..." {...field} /></FormControl>
+                  <FormDescription>Link to an image or PDF of the transaction proof.</FormDescription>
+                  <FormMessage />
                 </FormItem>
               )} />
               <DialogFooter><Button type="submit">{dialogMode === 'add' ? 'Add' : 'Save'}</Button></DialogFooter>
