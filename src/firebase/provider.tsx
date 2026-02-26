@@ -17,6 +17,7 @@ import { useFirestore } from './firestore';
 import { User } from '@/lib/types';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { firebaseConfig } from './config';
+import { createUserProfile } from '@/lib/firebase-utils';
 
 // Initialize Firebase
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -45,9 +46,12 @@ export function FirebaseProvider({ children }: FirebaseProviderProps) {
 
   useEffect(() => {
     const auth = getAuth(app);
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
-      if (!user) {
+      if (user) {
+        // Ensure profile exists when user is signed in
+        await createUserProfile(user);
+      } else {
         setUserData(null);
         setIsLoading(false);
       }

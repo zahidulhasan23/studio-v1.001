@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { Landmark } from 'lucide-react';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { Landmark, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useFirebaseApp } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -18,20 +18,31 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(false);
 
-  const handleEmailPasswordSignIn = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!app) return;
+    
     setLoading(true);
     const auth = getAuth(app);
+    
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      if (isSignUp) {
+        await createUserWithEmailAndPassword(auth, email, password);
+        toast({
+          title: 'Account Created',
+          description: 'Welcome to GreenByte Financials!',
+        });
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Authentication failed:', error);
       toast({
         variant: 'destructive',
-        title: 'Authentication Failed',
+        title: isSignUp ? 'Registration Failed' : 'Authentication Failed',
         description: error.message || 'Please check your credentials and try again.',
       });
       setLoading(false);
@@ -47,18 +58,24 @@ export default function LoginPage() {
               <Landmark className="h-8 w-8 text-primary-foreground" />
             </div>
           </div>
-          <CardTitle className="text-2xl">Welcome to GreenByte</CardTitle>
-          <CardDescription>Sign in to manage your finances</CardDescription>
+          <CardTitle className="text-2xl">
+            {isSignUp ? 'Create an Account' : 'Welcome back'}
+          </CardTitle>
+          <CardDescription>
+            {isSignUp 
+              ? 'Join GreenByte to manage your organization\'s finances.' 
+              : 'Sign in to your account to continue.'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleEmailPasswordSignIn}>
+          <form onSubmit={handleAuth}>
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  placeholder="name@example.com"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -77,11 +94,25 @@ export default function LoginPage() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Signing In...' : 'Sign In'}
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isSignUp ? 'Sign Up' : 'Sign In'}
               </Button>
             </div>
           </form>
         </CardContent>
+        <CardFooter className="flex flex-col gap-2 text-center text-sm">
+          <p className="text-muted-foreground">
+            {isSignUp ? 'Already have an account?' : 'Don\'t have an account?'}
+          </p>
+          <Button 
+            variant="link" 
+            className="p-0 h-auto font-semibold" 
+            onClick={() => setIsSignUp(!isSignUp)}
+            disabled={loading}
+          >
+            {isSignUp ? 'Sign In' : 'Create an Account'}
+          </Button>
+        </CardFooter>
       </Card>
     </div>
   );
