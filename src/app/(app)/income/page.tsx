@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -100,10 +100,16 @@ const incomeFormSchema = z.object({
 
 type IncomeFormValues = z.infer<typeof incomeFormSchema>;
 
+type ProofViewerHandle = {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  reset: () => void;
+};
+
 /**
  * Interactive Proof Viewer with Zoom and Pan
  */
-function ProofViewer({ url }: { url: string }) {
+const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref) => {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -111,10 +117,14 @@ function ProofViewer({ url }: { url: string }) {
   const [touchDist, setTouchDist] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const reset = () => {
-    setScale(1);
-    setOffset({ x: 0, y: 0 });
-  };
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => setScale((s) => Math.min(s + 0.2, 5)),
+    zoomOut: () => setScale((s) => Math.max(s - 0.2, 0.5)),
+    reset: () => {
+      setScale(1);
+      setOffset({ x: 0, y: 0 });
+    },
+  }));
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -196,21 +206,11 @@ function ProofViewer({ url }: { url: string }) {
           }}
         />
       </div>
-
-      <div className="absolute bottom-6 right-6 flex gap-2">
-        <Button size="icon" variant="secondary" onClick={() => setScale((s) => Math.min(s + 0.2, 5))}>
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <Button size="icon" variant="secondary" onClick={() => setScale((s) => Math.max(s - 0.2, 0.5))}>
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-        <Button size="icon" variant="secondary" onClick={reset}>
-          <RotateCcw className="h-4 w-4" />
-        </Button>
-      </div>
     </div>
   );
-}
+});
+
+ProofViewer.displayName = 'ProofViewer';
 
 export default function IncomePage() {
   const { user, userData } = useUser();
@@ -228,6 +228,8 @@ export default function IncomePage() {
   const [proofUrlInput, setProofUrlInput] = useState('');
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [viewingProofUrl, setViewingProofUrl] = useState('');
+
+  const viewerRef = useRef<ProofViewerHandle>(null);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
   const canAddEdit = isGlobalAdmin || (userData?.role === 'Admin' || userData?.role === 'Contributor');
@@ -694,16 +696,29 @@ export default function IncomePage() {
             <DialogTitle>View Proof</DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-hidden relative">
-            <ProofViewer url={viewingProofUrl} />
+            <ProofViewer ref={viewerRef} url={viewingProofUrl} />
           </div>
-          <DialogFooter className="p-4 border-t flex flex-row justify-end gap-2 bg-background">
-            <Button variant="outline" asChild>
-              <a href={viewingProofUrl} target="_blank" rel="noopener noreferrer">
-                <LinkIcon className="mr-2 h-4 w-4" />
-                Open Original
-              </a>
-            </Button>
-            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+          <DialogFooter className="p-4 border-t flex flex-row justify-between items-center bg-background">
+            <div className="flex gap-2">
+              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()} title="Zoom In">
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()} title="Zoom Out">
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()} title="Reset View">
+                <RotateCcw className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex flex-row justify-end gap-2">
+              <Button variant="outline" asChild>
+                <a href={viewingProofUrl} target="_blank" rel="noopener noreferrer">
+                  <LinkIcon className="mr-2 h-4 w-4" />
+                  Open Original
+                </a>
+              </Button>
+              <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
