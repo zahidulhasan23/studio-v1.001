@@ -47,7 +47,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -86,8 +85,6 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { suggestCategory } from '@/app/actions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const expenseFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -142,35 +139,6 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
 
   const handleMouseUp = () => setIsDragging(false);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      setIsDragging(true);
-      setStartPos({ x: e.touches[0].clientX - offset.x, y: e.touches[0].clientY - offset.y });
-    } else if (e.touches.length === 2) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      setTouchDist(dist);
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 1 && isDragging) {
-      setOffset({ x: e.touches[0].clientX - startPos.x, y: e.touches[0].clientY - startPos.y });
-    } else if (e.touches.length === 2) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      if (touchDist > 0) {
-        const delta = (dist - touchDist) / 100;
-        setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
-      }
-      setTouchDist(dist);
-    }
-  };
-
   return (
     <div
       ref={containerRef}
@@ -180,12 +148,6 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={() => {
-        setIsDragging(false);
-        setTouchDist(0);
-      }}
     >
       <div
         style={{
@@ -232,9 +194,8 @@ export default function ExpensesPage() {
 
   const viewerRef = useRef<ProofViewerHandle>(null);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const canAddEdit = isGlobalAdmin || (userData?.role === 'Admin' || userData?.role === 'Contributor');
-  const canDelete = isGlobalAdmin || (userData?.role === 'Admin');
+  const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
+  const canDelete = userData?.role === 'Admin';
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
@@ -432,7 +393,7 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title="Expenses" description="Manage your organization's expenses.">
-        {canAddEdit && (
+        {canEdit && (
           <Button onClick={handleOpenAdd}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Expense
           </Button>
@@ -496,16 +457,16 @@ export default function ExpensesPage() {
                           {t.proofUrl ? (
                             <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => viewProof(t.proofUrl!)}><Eye className="h-4 w-4" /></Button>
                           ) : (
-                            canAddEdit && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openAddProof(t)}><LinkIcon className="h-4 w-4" /></Button>
+                            canEdit && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openAddProof(t)}><LinkIcon className="h-4 w-4" /></Button>
                           )}
                         </div>
                       </TableCell>
                       <TableCell>
-                        {(canAddEdit || canDelete) && (
+                        {(canEdit || canDelete) && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {canAddEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                              {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
                               {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -568,17 +529,21 @@ export default function ExpensesPage() {
       </Dialog>
 
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-full flex flex-col p-0">
-          <DialogHeader className="p-4 border-b"><DialogTitle>View Proof</DialogTitle></DialogHeader>
-          <div className="flex-1 relative"><ProofViewer ref={viewerRef} url={viewingProofUrl} /></div>
-          <DialogFooter className="p-4 border-t flex justify-between">
+        <DialogContent className="max-w-[98vw] max-h-[98vh] w-full h-full flex flex-col p-0">
+          <div className="p-4 border-b flex justify-between items-center">
+            <h3 className="text-lg font-semibold">View Proof</h3>
+          </div>
+          <div className="flex-1 relative">
+            <ProofViewer ref={viewerRef} url={viewingProofUrl} />
+          </div>
+          <div className="p-4 border-t flex justify-between bg-background">
             <div className="flex gap-2">
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
             </div>
             <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </>
