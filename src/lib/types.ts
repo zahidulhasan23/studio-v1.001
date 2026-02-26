@@ -30,6 +30,7 @@ export type Transaction = {
   category: string;
   organizationId: string;
   userId: string;
+  proofUrl?: string;
 };
 
 export type Category = {

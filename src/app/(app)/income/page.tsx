@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +29,9 @@ import {
   Loader2,
   Trash2,
   Pencil,
+  FileText,
+  Eye,
+  Link as LinkIcon,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -89,6 +93,7 @@ const incomeFormSchema = z.object({
   date: z.string(),
   description: z.string().min(2, 'Description must be at least 2 characters.'),
   category: z.string().min(1, 'Please select a category.'),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
 });
 
 type IncomeFormValues = z.infer<typeof incomeFormSchema>;
@@ -103,6 +108,13 @@ export default function IncomePage() {
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
+  // States for Proof handling
+  const [isAddProofOpen, setIsAddProofOpen] = useState(false);
+  const [targetTxForProof, setTargetTxForProof] = useState<Transaction | null>(null);
+  const [proofUrlInput, setProofUrlInput] = useState('');
+  const [isProofViewOpen, setIsProofViewOpen] = useState(false);
+  const [viewingProofUrl, setViewingProofUrl] = useState('');
+
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
   const canAddEdit = isGlobalAdmin || (userData?.role === 'Admin' || userData?.role === 'Contributor');
   const canDelete = isGlobalAdmin || (userData?.role === 'Admin');
@@ -114,6 +126,7 @@ export default function IncomePage() {
       date: new Date().toISOString().split('T')[0],
       description: '',
       category: '',
+      proofUrl: '',
     },
   });
 
@@ -148,6 +161,7 @@ export default function IncomePage() {
       date: new Date().toISOString().split('T')[0],
       description: '',
       category: '',
+      proofUrl: '',
     });
     setIsDialogOpen(true);
   };
@@ -164,6 +178,7 @@ export default function IncomePage() {
       date: dateStr,
       description: transaction.description,
       category: transaction.category,
+      proofUrl: transaction.proofUrl || '',
     });
     setIsDialogOpen(true);
   };
@@ -194,6 +209,7 @@ export default function IncomePage() {
       date: Timestamp.fromDate(new Date(values.date)),
       description: values.description,
       category: values.category,
+      proofUrl: values.proofUrl || '',
       organizationId: userData.organizationId,
       userId: user.uid,
     };
@@ -267,6 +283,36 @@ export default function IncomePage() {
     }
   };
 
+  // Proof Handlers
+  const openAddProof = (tx: Transaction) => {
+    setTargetTxForProof(tx);
+    setProofUrlInput(tx.proofUrl || '');
+    setIsAddProofOpen(true);
+  };
+
+  const saveProofUrl = () => {
+    if (!firestore || !userData?.organizationId || !targetTxForProof) return;
+    
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/transactions`, targetTxForProof.id);
+    updateDoc(docRef, { proofUrl: proofUrlInput })
+      .then(() => {
+        toast({ title: 'Proof updated', description: 'The proof link has been saved.' });
+        setIsAddProofOpen(false);
+      })
+      .catch((err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: { proofUrl: proofUrlInput },
+        }));
+      });
+  };
+
+  const viewProof = (url: string) => {
+    setViewingProofUrl(url);
+    setIsProofViewOpen(true);
+  };
+
   return (
     <>
       <PageHeader
@@ -302,6 +348,7 @@ export default function IncomePage() {
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Proof</TableHead>
                   <TableHead className="w-[100px]"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -315,6 +362,21 @@ export default function IncomePage() {
                       <TableCell>{t.category}</TableCell>
                       <TableCell className="text-right text-primary font-semibold">
                         {formatCurrency(t.amount)}
+                      </TableCell>
+                      <TableCell>
+                        {t.proofUrl ? (
+                          <Button variant="outline" size="sm" onClick={() => viewProof(t.proofUrl!)}>
+                            <Eye className="mr-1 h-3 w-3" />
+                            View Proof
+                          </Button>
+                        ) : (
+                          canAddEdit && (
+                            <Button variant="ghost" size="sm" onClick={() => openAddProof(t)}>
+                              <LinkIcon className="mr-1 h-3 w-3" />
+                              Add Proof
+                            </Button>
+                          )
+                        )}
                       </TableCell>
                       <TableCell>
                         {(canAddEdit || canDelete) && (
@@ -352,6 +414,7 @@ export default function IncomePage() {
         </CardContent>
       </Card>
 
+      {/* Add/Edit Income Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -446,6 +509,20 @@ export default function IncomePage() {
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="proofUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Proof URL (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="https://..." {...field} />
+                    </FormControl>
+                    <FormDescription>Link to a receipt or image.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <DialogFooter>
                 <Button
                   variant="outline"
@@ -463,6 +540,64 @@ export default function IncomePage() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Proof Dialog */}
+      <Dialog open={isAddProofOpen} onOpenChange={setIsAddProofOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Proof Link</DialogTitle>
+            <DialogDescription>
+              Enter the URL for the proof document or image.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <FormLabel>Proof URL</FormLabel>
+              <Input
+                placeholder="https://example.com/proof.jpg"
+                value={proofUrlInput}
+                onChange={(e) => setProofUrlInput(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddProofOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={saveProofUrl}>
+              Save Proof
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Proof Dialog */}
+      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Transaction Proof</DialogTitle>
+          </DialogHeader>
+          <div className="flex justify-center p-4 bg-muted rounded-lg overflow-hidden min-h-[300px] relative">
+            <img
+              src={viewingProofUrl}
+              alt="Transaction Proof"
+              className="max-w-full h-auto object-contain rounded-md"
+              onError={(e) => {
+                e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" asChild>
+              <a href={viewingProofUrl} target="_blank" rel="noopener noreferrer">
+                <LinkIcon className="mr-2 h-4 w-4" />
+                Open Original
+              </a>
+            </Button>
+            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

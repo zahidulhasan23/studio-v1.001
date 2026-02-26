@@ -127,6 +127,11 @@
         },
         "userId": {
           "type": "string"
+        },
+        "proofUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "A link to an image or document as proof of the transaction."
         }
       },
       "required": [
