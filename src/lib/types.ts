@@ -21,6 +21,15 @@ export type UserProfile = {
   phone?: string;
 };
 
+export type BankAccount = {
+  id: string;
+  organizationId: string;
+  accountName: string;
+  bankName: string;
+  lastFourDigits: string;
+  currentBalance: number;
+};
+
 export type Income = {
   id: string;
   amount: number;
@@ -66,7 +75,7 @@ export type LiabilityPayment = {
   userId: string;
 };
 
-export type Transaction = (Income | Expense | Liability) & { type: 'Income' | 'Expense' | 'Liability' };
+export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
 
 export type Category = {
   id: string;
