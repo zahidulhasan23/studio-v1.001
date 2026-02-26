@@ -698,7 +698,7 @@ export default function IncomePage() {
           <div className="flex-1 overflow-hidden relative">
             <ProofViewer ref={viewerRef} url={viewingProofUrl} />
           </div>
-          <DialogFooter className="p-4 border-t flex flex-row justify-between items-center bg-background">
+          <DialogFooter className="p-4 border-t flex flex-row justify-between items-center bg-background sm:justify-between">
             <div className="flex gap-2">
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()} title="Zoom In">
                 <ZoomIn className="h-4 w-4" />
