@@ -110,7 +110,6 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
-  const [touchDist, setTouchDist] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(ref, () => ({
@@ -641,9 +640,9 @@ export default function LiabilitiesPage() {
 
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
         <DialogContent className="max-w-[98vw] max-h-[98vh] w-full h-full flex flex-col p-0">
-          <div className="p-4 border-b flex justify-between items-center">
-            <h3 className="text-lg font-semibold">View Proof</h3>
-          </div>
+          <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
+            <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
+          </DialogHeader>
           <div className="flex-1 overflow-hidden relative">
             <ProofViewer ref={viewerRef} url={viewingProofUrl} />
           </div>
