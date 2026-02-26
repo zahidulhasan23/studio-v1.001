@@ -18,6 +18,7 @@ import {
   Users,
   ChevronDown,
   UploadCloud,
+  PieChart,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -56,6 +57,7 @@ const navItems = [
   { href: '/liabilities', icon: ScrollText, label: 'Liabilities' },
   { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
   { href: '/reports', icon: FileText, label: 'Reports' },
+  { href: '/reports/summary', icon: PieChart, label: 'Summary Report' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
   { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
 ];
@@ -137,6 +139,7 @@ export default function AppSidebar() {
         '/liabilities', 
         '/balance-sheet', 
         '/reports',
+        '/reports/summary',
         '/profile'
       ];
 

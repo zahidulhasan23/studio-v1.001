@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -36,6 +35,7 @@ import {
   Landmark,
   ScrollText,
   Sheet,
+  PieChart,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -86,6 +86,7 @@ const availablePageIds = [
     '/expenses',
     '/donations',
     '/reports',
+    '/reports/summary',
     '/categories',
     '/upload-file',
     '/bank-transactions',
@@ -99,6 +100,7 @@ const availablePages = [
   { id: '/expenses', label: 'Expenses', icon: TrendingDown },
   { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
   { id: '/reports', label: 'Reports', icon: FileText },
+  { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
   { id: '/categories', label: 'Categories', icon: Shapes },
   { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
   { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },

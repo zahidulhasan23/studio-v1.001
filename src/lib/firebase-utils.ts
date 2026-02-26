@@ -1,4 +1,3 @@
-
 import { doc, setDoc, getDoc, getFirestore, collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
@@ -34,6 +33,7 @@ export const createUserProfile = async (user: User) => {
             '/expenses',
             '/donations',
             '/reports',
+            '/reports/summary',
             '/categories',
             '/upload-file',
             '/bank-transactions',
