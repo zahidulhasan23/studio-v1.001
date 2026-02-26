@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -38,12 +39,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { collection, doc, setDoc } from 'firebase/firestore';
+import { collection, doc, updateDoc } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -75,9 +78,17 @@ export default function AppSidebar() {
     return collection(firestore, 'organizations');
   }, [firestore]);
 
-  const { data: organizations } = useCollection<Organization>(organizationsQuery);
+  const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
 
-  const currentOrganization = organizations?.find(
+  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+
+  const accessibleOrganizations = useMemo(() => {
+    if (!allOrganizations) return [];
+    if (isGlobalAdmin) return allOrganizations;
+    return allOrganizations.filter(org => userData?.organizationIds?.includes(org.id));
+  }, [allOrganizations, userData, isGlobalAdmin]);
+
+  const currentOrganization = allOrganizations?.find(
     (org) => org.id === userData?.organizationId
   );
 
@@ -91,52 +102,26 @@ export default function AppSidebar() {
     if (!firestore || !user) return;
 
     const userDocRef = doc(firestore, 'users', user.uid);
-    const dataToSave = { organizationId: orgId };
-
-    setDoc(userDocRef, dataToSave, { merge: true })
+    updateDoc(userDocRef, { organizationId: orgId })
       .then(() => {
-        const orgName =
-          organizations?.find((o) => o.id === orgId)?.name || 'the new';
-        toast({
-          title: 'Organization Switched',
-          description: `You are now viewing ${orgName} organization.`,
-        });
+        const orgName = allOrganizations?.find((o) => o.id === orgId)?.name || 'Selected';
+        toast({ title: 'Organization Switched', description: `Switched to ${orgName}.` });
       })
       .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: userDocRef.path,
           operation: 'update',
-          requestResourceData: dataToSave,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+          requestResourceData: { organizationId: orgId },
+        }));
       });
   };
 
   const filteredNavItems = useMemo(() => {
-    if (!mounted || !currentOrganization || !currentOrganization.activePages) {
-      return navItems;
-    }
-    return navItems.filter(item => 
-      currentOrganization.activePages && currentOrganization.activePages.includes(item.href)
-    );
+    if (!mounted || !currentOrganization || !currentOrganization.activePages) return navItems;
+    return navItems.filter(item => currentOrganization.activePages?.includes(item.href));
   }, [currentOrganization, mounted]);
 
-  if (!mounted) {
-    return (
-      <Sidebar collapsible="icon">
-        <SidebarHeader className="pt-[18px]">
-          <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
-            <Landmark className="shrink-0 size-6" />
-            <div className="flex flex-col leading-[1.2]">
-              <span className="font-semibold text-lg text-primary">GreenByte</span>
-              <span className="font-semibold text-lg text-primary">Finance</span>
-            </div>
-          </div>
-        </SidebarHeader>
-        <SidebarContent />
-      </Sidebar>
-    );
-  }
+  if (!mounted) return <Sidebar collapsible="icon"><SidebarHeader className="pt-[18px]" /></Sidebar>;
 
   return (
     <Sidebar collapsible="icon">
@@ -149,108 +134,61 @@ export default function AppSidebar() {
           </div>
         </div>
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="w-full justify-between items-center text-sm h-8 border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <span className="truncate pr-2">
-                  {currentOrganization?.name ?? 'Select Org...'}
-                </span>
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4"
-              side="bottom"
-              align="start"
-            >
-              {organizations?.map((org) => (
-                <DropdownMenuItem
-                  key={org.id}
-                  onSelect={() => handleOrgChange(org.id)}
-                  disabled={org.id === currentOrganization?.id}
-                >
-                  {org.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {userData ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full justify-between items-center text-sm h-8">
+                  <span className="truncate pr-2">{currentOrganization?.name ?? 'Select Org...'}</span>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4">
+                {accessibleOrganizations.map((org) => (
+                  <DropdownMenuItem
+                    key={org.id}
+                    onSelect={() => handleOrgChange(org.id)}
+                    disabled={org.id === currentOrganization?.id}
+                  >
+                    {org.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="h-8 w-full border rounded-md bg-muted animate-pulse" />
+          )}
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {filteredNavItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <SidebarMenuItem key={item.label}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isActive}
-                  tooltip={item.label}
-                  className="pl-3"
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            );
-          })}
+          {filteredNavItems.map((item) => (
+            <SidebarMenuItem key={item.label}>
+              <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label} className="pl-3">
+                <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="w-full justify-start pl-3"
-              asChild
-              tooltip={{ children: 'Profile', side: 'right' }}
-              isActive={pathname === '/profile'}
-            >
-              <Link href="/profile">
-                <CircleUser />
-                <span className="truncate">{userData?.name || 'Profile'}</span>
-              </Link>
+            <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'} className="pl-3">
+              <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="w-full justify-start pl-3"
-              asChild
-              tooltip={{ children: 'Users', side: 'right' }}
-              isActive={pathname === '/users'}
-            >
-              <Link href="/users">
-                <Users />
-                <span>Users</span>
-              </Link>
+            <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'} className="pl-3">
+              <Link href="/users"><Users /><span>Users</span></Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="w-full justify-start pl-3"
-              asChild
-              tooltip={{ children: 'Settings', side: 'right' }}
-              isActive={pathname === '/settings'}
-            >
-              <Link href="/settings">
-                <Settings />
-                <span>Settings</span>
-              </Link>
+            <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'} className="pl-3">
+              <Link href="/settings"><Settings /><span>Settings</span></Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="w-full justify-start pl-3"
-              onClick={handleLogout}
-              tooltip={{ children: 'Logout', side: 'right' }}
-            >
-              <LogOut />
-              <span>Logout</span>
-            </SidebarMenuButton>
+            <SidebarMenuButton onClick={handleLogout} tooltip="Logout" className="pl-3"><LogOut /><span>Logout</span></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

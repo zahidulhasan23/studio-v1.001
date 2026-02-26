@@ -1,7 +1,9 @@
+
 import { doc, setDoc, getDoc, getFirestore, collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
 const DEFAULT_ORGANIZATION_NAME = 'My First Organization'; 
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 /**
  * Ensures a user profile exists in Firestore and has a valid organization.
@@ -56,6 +58,7 @@ export const createUserProfile = async (user: User) => {
           avatarUrl: photoURL || '',
           role: 'Admin',
           organizationId: orgId,
+          organizationIds: [orgId],
         };
 
       await setDoc(userDocRef, userProfileData);
@@ -63,10 +66,11 @@ export const createUserProfile = async (user: User) => {
     } else {
       // Ensure existing user has a role and orgId, if missing for some reason
       const currentData = userDoc.data();
-      if (!currentData.role || !currentData.organizationId) {
+      if (!currentData.role || !currentData.organizationIds) {
         await setDoc(userDocRef, { 
           role: currentData.role || 'Admin', 
-          organizationId: currentData.organizationId || 'missing-org' 
+          organizationId: currentData.organizationId || (currentData.organizationIds ? currentData.organizationIds[0] : 'missing-org'),
+          organizationIds: currentData.organizationIds || [currentData.organizationId || 'missing-org']
         }, { merge: true });
       }
     }

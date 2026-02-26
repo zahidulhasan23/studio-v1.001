@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -25,7 +26,15 @@
           ]
         },
         "organizationId": {
-          "type": "string"
+          "type": "string",
+          "description": "The currently active organization ID."
+        },
+        "organizationIds": {
+          "type": "array",
+          "description": "List of organizations the user belongs to.",
+          "items": {
+            "type": "string"
+          }
         },
         "phone": {
           "type": "string",
@@ -35,7 +44,7 @@
       "required": [
         "name",
         "email",
-        "organizationId"
+        "organizationIds"
       ]
     },
     "Organization": {

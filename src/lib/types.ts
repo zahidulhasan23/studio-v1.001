@@ -1,3 +1,4 @@
+
 import type { Timestamp } from 'firebase/firestore';
 
 export type Organization = {
@@ -15,7 +16,8 @@ export type UserProfile = {
   email: string;
   avatarUrl: string;
   role: Role;
-  organizationId: string;
+  organizationId: string; // Active organization
+  organizationIds: string[]; // List of organizations member belongs to
   phone?: string;
 };
 
