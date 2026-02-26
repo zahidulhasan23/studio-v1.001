@@ -174,15 +174,16 @@ export default function DonationsPage() {
     return allDonors.filter(d => d.activeYears?.includes(selectedYear));
   }, [allDonors, selectedYear]);
 
+  // Fetch all income to match donor payments client-side (more robust than composite indexing for MVP)
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
-      where('donorId', '!=', '')
+      orderBy('date', 'desc')
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: donations, loading: donationsLoading } = useCollection<Income>(donationsQuery);
+  const { data: allIncome, loading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -201,16 +202,17 @@ export default function DonationsPage() {
       .map((donor) => {
         const row: any = { donor, months: Array(12).fill(null), total: 0 };
         
-        const donorDonations = donations?.filter((d) => 
-          d.donorId === donor.id && d.description?.includes(`(${selectedYear})`)
-        ) || [];
+        // Filter income records for this donor
+        const donorDonations = allIncome?.filter((d) => d.donorId === donor.id) || [];
 
         donorDonations.forEach((donation) => {
-          const match = donation.description.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s\d{4}\)/);
+          // Robust matching for (Month Year) pattern in description
+          const match = donation.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
           if (match) {
             const mStr = match[1];
+            const yStr = match[2];
             const mIdx = months.indexOf(mStr);
-            if (mIdx !== -1) {
+            if (mIdx !== -1 && Number(yStr) === selectedYear) {
               row.months[mIdx] = donation;
               row.total += donation.amount;
             }
@@ -219,7 +221,7 @@ export default function DonationsPage() {
 
         return row;
       });
-  }, [activeDonors, donations, searchTerm, selectedYear]);
+  }, [activeDonors, allIncome, searchTerm, selectedYear]);
 
   const handleOpenAddDonor = () => {
     setDialogMode('add');
@@ -417,7 +419,7 @@ export default function DonationsPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <CardTitle className="text-lg">Donation Matrix - {selectedYear}</CardTitle>
-              <CardDescription>Blue checkmarks indicate paid months.</CardDescription>
+              <CardDescription>Blue checkmarks indicate paid months. Font: 0.875rem.</CardDescription>
             </div>
             <div className="relative w-full md:w-[300px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -486,6 +488,13 @@ export default function DonationsPage() {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {donationMatrix.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
+                        No donors tracked for {selectedYear}. Use "Import" or "Add Donor" to get started.
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             )}
@@ -573,13 +582,16 @@ export default function DonationsPage() {
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Import Donors to {selectedYear}</DialogTitle></DialogHeader>
-          <div className="max-h-[400px] overflow-y-auto space-y-2 py-4">
+          <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
             {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).map(donor => (
               <div key={donor.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
                 <Checkbox id={donor.id} checked={selectedImportIds.includes(donor.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, donor.id] : prev.filter(id => id !== donor.id))} />
                 <label htmlFor={donor.id} className="flex-1 cursor-pointer"><strong>{donor.name}</strong> • {formatCurrency(donor.monthlyAmount)}/mo</label>
               </div>
             ))}
+            {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).length === 0 && (
+              <p className="text-center py-4 text-muted-foreground italic">No donors available to import.</p>
+            )}
           </div>
           <DialogFooter><Button onClick={handleImport} disabled={selectedImportIds.length === 0}>Import ({selectedImportIds.length})</Button></DialogFooter>
         </DialogContent>
@@ -590,7 +602,7 @@ export default function DonationsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'donor' ? 'donor and all their history' : 'payment record'}.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'donor' ? 'donor and all their history' : 'payment record'}. This action cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
