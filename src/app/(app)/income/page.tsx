@@ -112,6 +112,8 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const isPdf = url.toLowerCase().includes('.pdf');
+
   useImperativeHandle(ref, () => ({
     zoomIn: () => setScale((s) => Math.min(s + 0.2, 5)),
     zoomOut: () => setScale((s) => Math.max(s - 0.2, 0.5)),
@@ -122,22 +124,36 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
   }));
 
   const handleWheel = (e: React.WheelEvent) => {
+    if (isPdf) return;
     e.preventDefault();
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (isPdf) return;
     setIsDragging(true);
     setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
+    if (!isDragging || isPdf) return;
     setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y });
   };
 
   const handleMouseUp = () => setIsDragging(false);
+
+  if (isPdf) {
+    return (
+      <div className="w-full h-full bg-muted">
+        <iframe
+          src={url}
+          className="w-full h-full border-none"
+          title="PDF Proof"
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -558,9 +574,13 @@ export default function IncomePage() {
           </div>
           <div className="p-4 border-t flex justify-between bg-background">
             <div className="flex gap-2">
-              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
-              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
-              <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
+              {!viewingIncome?.proofUrl?.toLowerCase().includes('.pdf') && (
+                <>
+                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
+                </>
+              )}
               {canEdit && (
                 <Button variant="destructive" size="icon" onClick={handleDeleteProof}>
                   <Trash2 className="h-4 w-4" />
