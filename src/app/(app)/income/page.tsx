@@ -153,12 +153,12 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
           transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
           transition: isDragging ? 'none' : 'transform 0.1s ease-out',
         }}
-        className="flex items-center justify-center"
+        className="flex items-center justify-center w-full h-full"
       >
         <img
           src={url}
           alt="Proof"
-          className="max-w-none pointer-events-none"
+          className="max-w-full max-h-full object-contain pointer-events-none"
           draggable={false}
           onError={(e) => {
             e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
