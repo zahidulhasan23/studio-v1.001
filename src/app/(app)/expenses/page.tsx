@@ -487,8 +487,8 @@ export default function ExpensesPage() {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="text-xs">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{t.category}</TableCell>
+                      <TableCell className="text-sm">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
                       <TableCell className="font-medium">{t.description}</TableCell>
                       <TableCell className="text-right text-destructive font-semibold">{formatCurrency(t.amount)}</TableCell>
                       <TableCell className="text-center">

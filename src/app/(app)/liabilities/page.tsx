@@ -507,14 +507,14 @@ export default function LiabilitiesPage() {
 
                   return (
                     <TableRow key={l.id}>
-                      <TableCell className="whitespace-nowrap text-[11px]">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="font-medium text-xs">{l.personOrOrganizationName}</TableCell>
-                      <TableCell className="text-muted-foreground text-[11px]">{l.description}</TableCell>
-                      <TableCell className="whitespace-nowrap text-[11px] text-muted-foreground">
+                      <TableCell className="whitespace-nowrap text-sm">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="font-medium text-sm">{l.personOrOrganizationName}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{l.description}</TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                         {dueDateDisplay}
                       </TableCell>
-                      <TableCell className="text-right text-[11px]">{formatCurrency(l.originalAmount)}</TableCell>
-                      <TableCell className="text-right font-semibold text-destructive text-xs">
+                      <TableCell className="text-right text-sm">{formatCurrency(l.originalAmount)}</TableCell>
+                      <TableCell className="text-right font-semibold text-destructive text-sm">
                         {formatCurrency(l.currentBalance)}
                       </TableCell>
                       <TableCell className="text-center">
