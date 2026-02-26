@@ -124,23 +124,23 @@ export default function AppSidebar() {
       // Global Admin sees everything
       if (isGlobalAdmin) return true;
 
-      // Restricted Categories, Users, Settings
-      const adminOnly = ['/categories', '/users', '/settings'];
-      if (adminOnly.includes(item.href)) return false;
+      // Strictly allowed pages for org members
+      const allowedPages = [
+        '/dashboard', 
+        '/income', 
+        '/expenses', 
+        '/donations', 
+        '/bank-transactions', 
+        '/liabilities', 
+        '/balance-sheet', 
+        '/profile'
+      ];
 
-      // Upload File restricted to Admin/Contributor
       if (item.href === '/upload-file') {
         return role === 'Admin' || role === 'Contributor';
       }
 
-      // Viewer items
-      const commonPages = [
-        '/dashboard', '/income', '/expenses', '/donations', 
-        '/bank-transactions', '/liabilities', '/balance-sheet', 
-        '/reports', '/profile'
-      ];
-      
-      return commonPages.includes(item.href);
+      return allowedPages.includes(item.href);
     });
   }, [userData, mounted, isGlobalAdmin]);
 

@@ -574,21 +574,23 @@ export default function IncomePage() {
 
       {/* View Proof Dialog */}
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="p-6 pb-0">
             <DialogTitle>Transaction Proof</DialogTitle>
           </DialogHeader>
-          <div className="flex justify-center p-4 bg-muted rounded-lg overflow-hidden min-h-[300px] relative">
-            <img
-              src={viewingProofUrl}
-              alt="Transaction Proof"
-              className="max-w-full h-auto object-contain rounded-md"
-              onError={(e) => {
-                e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
-              }}
-            />
+          <div className="flex-1 overflow-auto p-6">
+            <div className="flex justify-center items-center bg-muted rounded-lg p-4 min-h-[400px]">
+              <img
+                src={viewingProofUrl}
+                alt="Transaction Proof"
+                className="max-w-full h-auto max-h-[60vh] object-contain rounded-md shadow-lg"
+                onError={(e) => {
+                  e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
+                }}
+              />
+            </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="p-6 pt-0 flex flex-row justify-end space-x-2">
             <Button variant="outline" asChild>
               <a href={viewingProofUrl} target="_blank" rel="noopener noreferrer">
                 <LinkIcon className="mr-2 h-4 w-4" />
