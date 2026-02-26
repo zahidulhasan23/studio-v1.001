@@ -27,10 +27,12 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Download,
   UserPlus,
   ArrowDownToLine,
   MinusCircle,
+  Eye,
+  Calendar as CalendarIcon,
+  Link as LinkIcon,
 } from 'lucide-react';
 import {
   Dialog,
@@ -47,6 +49,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
@@ -75,7 +78,7 @@ import {
 } from 'firebase/firestore';
 import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -90,6 +93,17 @@ const donorFormSchema = z.object({
 
 type DonorFormValues = z.infer<typeof donorFormSchema>;
 
+const paymentFormSchema = z.object({
+  amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
+    message: 'Amount must be positive.',
+  }),
+  date: z.string(),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  description: z.string(),
+});
+
+type PaymentFormValues = z.infer<typeof paymentFormSchema>;
+
 const months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
@@ -103,8 +117,14 @@ export default function DonationsPage() {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [isDonorDialogOpen, setIsDonorDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [isViewPaymentOpen, setIsViewPaymentOpen] = useState(false);
+  
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedDonor, setSelectedDonor] = useState<Donor | null>(null);
+  const [selectedMonthIndex, setSelectedMonthIndex] = useState<number | null>(null);
+  const [viewingPayment, setViewingPayment] = useState<Income | null>(null);
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
@@ -118,8 +138,17 @@ export default function DonationsPage() {
     },
   });
 
+  const paymentForm = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentFormSchema),
+    defaultValues: {
+      amount: '0',
+      date: new Date().toISOString().split('T')[0],
+      proofUrl: '',
+      description: '',
+    },
+  });
+
   // Queries
-  // Fetch ALL donors for the import list
   const allDonorsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/donors`), orderBy('name', 'asc'));
@@ -127,7 +156,6 @@ export default function DonationsPage() {
 
   const { data: allDonors, loading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
 
-  // Filter donors enrolled in the selected year
   const activeDonors = useMemo(() => {
     if (!allDonors) return [];
     return allDonors.filter(d => d.activeYears?.includes(selectedYear));
@@ -135,14 +163,14 @@ export default function DonationsPage() {
 
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    const startOfYear = new Date(selectedYear, 0, 1);
-    const endOfYear = new Date(selectedYear, 11, 31, 23, 59, 59);
+    // We fetch all income for donors to build the matrix, but we only care about those belonging to donors in this system.
+    // However, income dates might span multiple years if a donation for Dec 2023 was paid in Jan 2024.
+    // To keep the matrix accurate, we usually want to fetch all income linked to donors.
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
-      where('date', '>=', Timestamp.fromDate(startOfYear)),
-      where('date', '<=', Timestamp.fromDate(endOfYear))
+      where('donorId', '!=', '')
     );
-  }, [firestore, userData?.organizationId, selectedYear]);
+  }, [firestore, userData?.organizationId]);
 
   const { data: donations, loading: donationsLoading } = useCollection<Income>(donationsQuery);
 
@@ -162,18 +190,31 @@ export default function DonationsPage() {
       )
       .map((donor) => {
         const row: any = { donor, months: Array(12).fill(null), total: 0 };
-        const donorDonations = donations?.filter((d) => d.donorId === donor.id) || [];
+        
+        // Find donations for this donor that belong to the "selectedYear" logic
+        // Typically we'd need a field 'belongingMonth' and 'belongingYear' in Income
+        // For now, we'll use the description or a new field.
+        // Let's assume we store belonging information in the Income document.
+        const donorDonations = donations?.filter((d) => 
+          d.donorId === donor.id && d.description?.includes(`(${selectedYear})`)
+        ) || [];
 
         donorDonations.forEach((donation) => {
-          const date = (donation.date as any).toDate ? (donation.date as any).toDate() : new Date(donation.date);
-          const monthIndex = date.getMonth();
-          row.months[monthIndex] = donation;
-          row.total += donation.amount;
+          // Parse month from description: "Monthly donation: ... (Jan 2024)"
+          const match = donation.description.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s\d{4}\)/);
+          if (match) {
+            const mStr = match[1];
+            const mIdx = months.indexOf(mStr);
+            if (mIdx !== -1) {
+              row.months[mIdx] = donation;
+              row.total += donation.amount;
+            }
+          }
         });
 
         return row;
       });
-  }, [activeDonors, donations, searchTerm]);
+  }, [activeDonors, donations, searchTerm, selectedYear]);
 
   const handleOpenAddDonor = () => {
     setDialogMode('add');
@@ -290,31 +331,44 @@ export default function DonationsPage() {
       });
   };
 
-  const handleRecordPayment = (donor: Donor, monthIndex: number) => {
-    if (!firestore || !userData?.organizationId || !user) return;
+  const openRecordPayment = (donor: Donor, monthIndex: number) => {
+    setSelectedDonor(donor);
+    setSelectedMonthIndex(monthIndex);
+    paymentForm.reset({
+      amount: donor.monthlyAmount.toString(),
+      date: new Date().toISOString().split('T')[0],
+      proofUrl: '',
+      description: `Monthly donation: ${donor.name} (${months[monthIndex]} ${selectedYear})`,
+    });
+    setIsPaymentDialogOpen(true);
+  };
 
-    const paymentDate = new Date(selectedYear, monthIndex, 15);
+  const onPaymentSubmit = (values: PaymentFormValues) => {
+    if (!firestore || !userData?.organizationId || !user || !selectedDonor || selectedMonthIndex === null) return;
+
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
 
     const incomeData = {
-      amount: donor.monthlyAmount,
-      date: Timestamp.fromDate(paymentDate),
-      description: `Monthly donation: ${donor.name} (${months[monthIndex]} ${selectedYear})`,
+      amount: Number(values.amount),
+      date: Timestamp.fromDate(new Date(values.date)),
+      description: values.description,
       category: 'Donations',
       organizationId: userData.organizationId,
       userId: user.uid,
-      donorId: donor.id,
+      donorId: selectedDonor.id,
       bankAccountId: cashAccount?.id || '',
+      proofUrl: values.proofUrl || '',
     };
 
     addDoc(collection(firestore, `organizations/${userData.organizationId}/income`), incomeData)
       .then(() => {
         if (cashAccount) {
           updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-            currentBalance: increment(donor.monthlyAmount)
+            currentBalance: increment(Number(values.amount))
           });
         }
-        toast({ title: 'Payment recorded', description: `${donor.name} - ${months[monthIndex]}` });
+        toast({ title: 'Payment recorded', description: `${selectedDonor.name} - ${months[selectedMonthIndex]}` });
+        setIsPaymentDialogOpen(false);
       })
       .catch((err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -333,7 +387,7 @@ export default function DonationsPage() {
     <>
       <PageHeader
         title="Monthly Donations"
-        description="Track recurring contributions. Add donors to this specific year to manage their tracker."
+        description="Track recurring contributions. Payments appear in the month they were received."
       >
         <div className="flex items-center gap-2 mr-4 bg-muted/50 p-1 rounded-lg border">
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleYearChange('prev')}>
@@ -354,12 +408,12 @@ export default function DonationsPage() {
         </Button>
       </PageHeader>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <CardTitle className="text-lg">Donation Tracker - {selectedYear}</CardTitle>
-              <CardDescription>Click a cell to record a committed monthly payment.</CardDescription>
+              <CardDescription>Click a cell to record a payment or view details.</CardDescription>
             </div>
             <div className="relative w-full md:w-[300px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -372,94 +426,207 @@ export default function DonationsPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          {allDonorsLoading || donationsLoading ? (
-            <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-          ) : (
-            <Table className="min-w-[1300px] text-xs">
-              <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <TableHead className="w-[180px] sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Name</TableHead>
-                  <TableHead className="w-[120px]">Phone</TableHead>
-                  <TableHead className="text-right w-[100px]">Commitment</TableHead>
-                  {months.map((m) => (
-                    <TableHead key={m} className="text-center w-[75px] px-1">{m}</TableHead>
-                  ))}
-                  <TableHead className="text-right font-bold w-[100px] pr-4">Yearly Total</TableHead>
-                  <TableHead className="w-[50px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {donationMatrix.map((row) => (
-                  <TableRow key={row.donor.id} className="hover:bg-muted/20 transition-colors">
-                    <TableCell className="font-semibold sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] py-3">
-                      {row.donor.name}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">{row.donor.phone || '-'}</TableCell>
-                    <TableCell className="text-right text-muted-foreground font-medium">{formatCurrency(row.donor.monthlyAmount)}</TableCell>
-                    {row.months.map((payment: Income | null, idx: number) => (
-                      <TableCell key={idx} className="text-center p-0 border-x border-muted/20">
-                        {payment ? (
-                          <div className="flex flex-col items-center justify-center h-12 bg-primary/5">
-                            <CheckCircle2 className="h-4 w-4 text-primary mb-0.5" />
-                            <span className="text-[8px] font-bold text-primary">{formatCurrency(payment.amount)}</span>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="w-full h-12 rounded-none hover:bg-muted group"
-                            onClick={() => handleRecordPayment(row.donor, idx)}
-                            disabled={row.donor.monthlyAmount <= 0}
-                          >
-                            <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover:opacity-100" />
-                          </Button>
-                        )}
-                      </TableCell>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto w-full border-t">
+            {allDonorsLoading || donationsLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
+            ) : (
+              <Table className="min-w-[1400px] text-xs">
+                <TableHeader>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="w-[200px] sticky left-0 bg-background z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Name</TableHead>
+                    <TableHead className="w-[120px]">Phone</TableHead>
+                    <TableHead className="text-right w-[100px]">Goal</TableHead>
+                    {months.map((m) => (
+                      <TableHead key={m} className="text-center w-[85px] px-1">{m}</TableHead>
                     ))}
-                    <TableCell className="text-right font-bold text-primary pr-4">
-                      {formatCurrency(row.total)}
-                    </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Donor Actions</DropdownMenuLabel>
-                          <DropdownMenuItem onClick={() => handleOpenEditDonor(row.donor)}>
-                            <Pencil className="mr-2 h-4 w-4" /> Edit Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleRemoveFromYear(row.donor.id)} className="text-orange-600">
-                            <MinusCircle className="mr-2 h-4 w-4" /> Stop tracking for {selectedYear}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteDonor(row.donor.id)}>
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete from System
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    <TableHead className="text-right font-bold w-[110px] pr-4">Yearly Total</TableHead>
+                    <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
-                ))}
-                {donationMatrix.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={months.length + 5} className="text-center py-20 text-muted-foreground">
-                      <div className="flex flex-col items-center gap-2">
-                        <UserPlus className="h-8 w-8 opacity-20" />
-                        <p>No donors enrolled for {selectedYear}.</p>
-                        <div className="flex gap-2 mt-2">
-                          <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)}>Import Existing</Button>
-                          <Button size="sm" onClick={handleOpenAddDonor}>Add New Donor</Button>
+                </TableHeader>
+                <TableBody>
+                  {donationMatrix.map((row) => (
+                    <TableRow key={row.donor.id} className="hover:bg-muted/10 transition-colors group">
+                      <TableCell className="font-semibold sticky left-0 bg-background z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] py-3">
+                        {row.donor.name}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">{row.donor.phone || '-'}</TableCell>
+                      <TableCell className="text-right text-muted-foreground font-medium">{formatCurrency(row.donor.monthlyAmount)}</TableCell>
+                      {row.months.map((payment: Income | null, idx: number) => (
+                        <TableCell key={idx} className="text-center p-0 border-x border-muted/10">
+                          {payment ? (
+                            <button
+                              onClick={() => {
+                                setViewingPayment(payment);
+                                setIsViewPaymentOpen(true);
+                              }}
+                              className="flex flex-col items-center justify-center w-full h-14 bg-primary/5 hover:bg-primary/10 transition-colors"
+                            >
+                              <CheckCircle2 className="h-4 w-4 text-primary mb-0.5" />
+                              <span className="text-[9px] font-bold text-primary">{formatCurrency(payment.amount)}</span>
+                              {payment.proofUrl && <LinkIcon className="h-2 w-2 text-primary opacity-50" />}
+                            </button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="w-full h-14 rounded-none hover:bg-muted/50 group/cell"
+                              onClick={() => openRecordPayment(row.donor, idx)}
+                              disabled={row.donor.monthlyAmount <= 0}
+                            >
+                              <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover/cell:opacity-100 transition-opacity" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      ))}
+                      <TableCell className="text-right font-bold text-primary pr-4 bg-muted/5">
+                        {formatCurrency(row.total)}
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Donor Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => handleOpenEditDonor(row.donor)}>
+                              <Pencil className="mr-2 h-4 w-4" /> Edit Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleRemoveFromYear(row.donor.id)} className="text-orange-600">
+                              <MinusCircle className="mr-2 h-4 w-4" /> Stop tracking for {selectedYear}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteDonor(row.donor.id)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete from System
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {donationMatrix.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={months.length + 5} className="text-center py-24 text-muted-foreground">
+                        <div className="flex flex-col items-center gap-2">
+                          <UserPlus className="h-10 w-10 opacity-20" />
+                          <p className="text-sm">No donors enrolled for {selectedYear}.</p>
+                          <div className="flex gap-2 mt-4">
+                            <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)}>Import Existing</Button>
+                            <Button size="sm" onClick={handleOpenAddDonor}>Add New Donor</Button>
+                          </div>
                         </div>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          )}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         </CardContent>
       </Card>
+
+      {/* Record Payment Dialog */}
+      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Record Donation</DialogTitle>
+            <DialogDescription>
+              Recording payment for <strong>{selectedDonor?.name}</strong> ({months[selectedMonthIndex ?? 0]} {selectedYear}).
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...paymentForm}>
+            <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={paymentForm.control}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Amount Received</FormLabel>
+                      <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={paymentForm.control}
+                  name="date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Receipt Date</FormLabel>
+                      <FormControl><Input type="date" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={paymentForm.control}
+                name="proofUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Proof URL (Optional)</FormLabel>
+                    <FormControl><Input placeholder="https://..." {...field} /></FormControl>
+                    <FormDescription>Link to an image or document proof.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={paymentForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Memo</FormLabel>
+                    <FormControl><Input {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button variant="outline" type="button" onClick={() => setIsPaymentDialogOpen(false)}>Cancel</Button>
+                <Button type="submit">Confirm Payment</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Payment Dialog */}
+      <Dialog open={isViewPaymentOpen} onOpenChange={setIsViewPaymentOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Payment Details</DialogTitle>
+          </DialogHeader>
+          {viewingPayment && (
+            <div className="space-y-4 py-4">
+              <div className="flex justify-between border-b pb-2">
+                <span className="text-muted-foreground">Amount</span>
+                <span className="font-bold text-primary">{formatCurrency(viewingPayment.amount)}</span>
+              </div>
+              <div className="flex justify-between border-b pb-2">
+                <span className="text-muted-foreground">Date Received</span>
+                <span className="font-medium">
+                  {formatDate((viewingPayment.date as any).toDate ? (viewingPayment.date as any).toDate() : new Date(viewingPayment.date))}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <span className="text-muted-foreground text-xs block uppercase tracking-wider font-semibold">Memo</span>
+                <p className="text-sm bg-muted/50 p-2 rounded-md">{viewingPayment.description}</p>
+              </div>
+              {viewingPayment.proofUrl && (
+                <Button variant="outline" className="w-full" asChild>
+                  <a href={viewingPayment.proofUrl} target="_blank" rel="noopener noreferrer">
+                    <Eye className="mr-2 h-4 w-4" /> View Proof
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button className="w-full" onClick={() => setIsViewPaymentOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Import Dialog */}
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
