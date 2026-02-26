@@ -10,9 +10,9 @@ export default function AppLayout({
   return (
     <SidebarProvider>
       <AppSidebar />
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col overflow-hidden">
         <AppHeader />
-        <main className="flex flex-1 flex-col gap-[50px] p-4 sm:px-6 sm:py-6">
+        <main className="flex flex-1 flex-col gap-6 p-4 sm:px-6 sm:py-6 overflow-y-auto">
           {children}
         </main>
       </div>
