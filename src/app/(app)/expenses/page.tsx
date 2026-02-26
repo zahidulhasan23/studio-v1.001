@@ -528,7 +528,7 @@ export default function ExpensesPage() {
       </Dialog>
 
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[98vw] max-h-[98vh] w-full h-full flex flex-col p-0">
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] flex flex-col p-0">
           <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
             <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
           </DialogHeader>
