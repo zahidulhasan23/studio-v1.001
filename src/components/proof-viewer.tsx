@@ -118,7 +118,7 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
                 size="icon" 
                 className="text-destructive h-9 w-9 hover:bg-destructive/10" 
                 onClick={() => {
-                  if (confirm("Are you sure you want to remove this proof attachment?")) {
+                  if (window.confirm("Are you sure you want to remove this proof attachment?")) {
                     onDelete();
                   }
                 }}
