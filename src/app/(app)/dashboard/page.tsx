@@ -171,7 +171,7 @@ export default function DashboardPage() {
                   <YAxis
                     stroke="#888888"
                     fontSize={12}
-                    tickFormatter={(value) => `$${value / 1000}k`}
+                    tickFormatter={(value) => `৳${value / 1000}k`}
                   />
                   <Tooltip
                     cursor={{ fill: 'hsl(var(--accent))' }}

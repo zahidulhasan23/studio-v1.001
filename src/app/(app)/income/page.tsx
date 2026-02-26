@@ -355,7 +355,7 @@ export default function IncomePage() {
                   name="amount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Amount ($)</FormLabel>
+                      <FormLabel>Amount (৳)</FormLabel>
                       <FormControl>
                         <Input placeholder="0.00" type="number" step="0.01" {...field} />
                       </FormControl>
