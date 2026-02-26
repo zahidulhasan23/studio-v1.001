@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,20 +17,20 @@ import {
 } from '@/components/ui/table';
 import {
   PlusCircle,
-  Users,
-  Calendar,
-  Download,
   MoreHorizontal,
   Pencil,
   Trash2,
   Loader2,
   CheckCircle2,
-  XCircle,
   CircleDashed,
   DollarSign,
   Search,
   ChevronLeft,
   ChevronRight,
+  Download,
+  UserPlus,
+  ArrowDownToLine,
+  MinusCircle,
 } from 'lucide-react';
 import {
   Dialog,
@@ -56,14 +56,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import {
@@ -77,6 +70,8 @@ import {
   Timestamp,
   orderBy,
   increment,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -107,10 +102,11 @@ export default function DonationsPage() {
 
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [isDonorDialogOpen, setIsDonorDialogOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedDonor, setSelectedDonor] = useState<Donor | null>(null);
-  const [activeTab, setActiveTab] = useState('matrix');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
   const donorForm = useForm<DonorFormValues>({
     resolver: zodResolver(donorFormSchema),
@@ -123,16 +119,22 @@ export default function DonationsPage() {
   });
 
   // Queries
-  const donorsQuery = useMemoFirebase(() => {
+  // Fetch ALL donors for the import list
+  const allDonorsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/donors`), orderBy('name', 'asc'));
   }, [firestore, userData?.organizationId]);
 
-  const { data: donors, loading: donorsLoading } = useCollection<Donor>(donorsQuery);
+  const { data: allDonors, loading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
+
+  // Filter donors enrolled in the selected year
+  const activeDonors = useMemo(() => {
+    if (!allDonors) return [];
+    return allDonors.filter(d => d.activeYears?.includes(selectedYear));
+  }, [allDonors, selectedYear]);
 
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    // We fetch all income for the selected year to build the matrix
     const startOfYear = new Date(selectedYear, 0, 1);
     const endOfYear = new Date(selectedYear, 11, 31, 23, 59, 59);
     return query(
@@ -153,10 +155,11 @@ export default function DonationsPage() {
 
   // Matrix calculation
   const donationMatrix = useMemo(() => {
-    if (!donors) return [];
-
-    return donors
-      .filter(d => d.name.toLowerCase().includes(searchTerm.toLowerCase()))
+    return activeDonors
+      .filter(d => 
+        d.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        d.phone?.includes(searchTerm)
+      )
       .map((donor) => {
         const row: any = { donor, months: Array(12).fill(null), total: 0 };
         const donorDonations = donations?.filter((d) => d.donorId === donor.id) || [];
@@ -170,7 +173,7 @@ export default function DonationsPage() {
 
         return row;
       });
-  }, [donors, donations, searchTerm]);
+  }, [activeDonors, donations, searchTerm]);
 
   const handleOpenAddDonor = () => {
     setDialogMode('add');
@@ -199,7 +202,7 @@ export default function DonationsPage() {
   const onDonorSubmit = (values: DonorFormValues) => {
     if (!firestore || !userData?.organizationId) return;
 
-    const donorData = {
+    const donorData: any = {
       ...values,
       monthlyAmount: Number(values.monthlyAmount),
       organizationId: userData.organizationId,
@@ -207,9 +210,10 @@ export default function DonationsPage() {
     };
 
     if (dialogMode === 'add') {
+      donorData.activeYears = [selectedYear];
       addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), donorData)
         .then(() => {
-          toast({ title: 'Donor added' });
+          toast({ title: 'Donor added and enrolled for ' + selectedYear });
           setIsDonorDialogOpen(false);
         })
         .catch((err) => {
@@ -236,11 +240,48 @@ export default function DonationsPage() {
     }
   };
 
+  const handleImport = () => {
+    if (!firestore || !userData?.organizationId || selectedImportIds.length === 0) return;
+
+    const promises = selectedImportIds.map(id => {
+      const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, id);
+      return updateDoc(docRef, {
+        activeYears: arrayUnion(selectedYear)
+      });
+    });
+
+    Promise.all(promises)
+      .then(() => {
+        toast({ title: 'Donors imported', description: `Added ${selectedImportIds.length} donors to year ${selectedYear}.` });
+        setIsImportDialogOpen(false);
+        setSelectedImportIds([]);
+      })
+      .catch(err => {
+        toast({ variant: 'destructive', title: 'Import failed' });
+      });
+  };
+
+  const handleRemoveFromYear = (donorId: string) => {
+    if (!firestore || !userData?.organizationId) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, donorId);
+    updateDoc(docRef, {
+      activeYears: arrayRemove(selectedYear)
+    })
+      .then(() => toast({ title: 'Donor removed from ' + selectedYear }))
+      .catch(err => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: { activeYears: 'removed ' + selectedYear },
+        }));
+      });
+  };
+
   const handleDeleteDonor = (donorId: string) => {
     if (!firestore || !userData?.organizationId) return;
     const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, donorId);
     deleteDoc(docRef)
-      .then(() => toast({ title: 'Donor deleted' }))
+      .then(() => toast({ title: 'Donor deleted from system' }))
       .catch((err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
@@ -252,14 +293,14 @@ export default function DonationsPage() {
   const handleRecordPayment = (donor: Donor, monthIndex: number) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
-    const paymentDate = new Date(selectedYear, monthIndex, 15); // Default to middle of month
+    const paymentDate = new Date(selectedYear, monthIndex, 15);
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
 
     const incomeData = {
       amount: donor.monthlyAmount,
       date: Timestamp.fromDate(paymentDate),
-      description: `Monthly donation for ${months[monthIndex]} ${selectedYear}`,
-      category: 'Monthly Donation',
+      description: `Monthly donation: ${donor.name} (${months[monthIndex]} ${selectedYear})`,
+      category: 'Donations',
       organizationId: userData.organizationId,
       userId: user.uid,
       donorId: donor.id,
@@ -292,175 +333,180 @@ export default function DonationsPage() {
     <>
       <PageHeader
         title="Monthly Donations"
-        description="Track and manage recurring monthly contributions from your donors."
+        description="Track recurring contributions. Add donors to this specific year to manage their tracker."
       >
-        <div className="flex items-center gap-2 mr-4">
-          <Button variant="outline" size="icon" onClick={() => handleYearChange('prev')}>
+        <div className="flex items-center gap-2 mr-4 bg-muted/50 p-1 rounded-lg border">
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleYearChange('prev')}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div className="px-4 font-bold text-lg">{selectedYear}</div>
-          <Button variant="outline" size="icon" onClick={() => handleYearChange('next')}>
+          <div className="px-3 font-bold text-sm">{selectedYear}</div>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleYearChange('next')}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
+        <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
+          <ArrowDownToLine className="mr-2 h-4 w-4" />
+          Import
+        </Button>
         <Button onClick={handleOpenAddDonor}>
           <PlusCircle className="mr-2 h-4 w-4" />
           Add Donor
         </Button>
       </PageHeader>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <div className="flex justify-between items-center">
-          <TabsList>
-            <TabsTrigger value="matrix">Donation Matrix</TabsTrigger>
-            <TabsTrigger value="donors">Manage Donors</TabsTrigger>
-          </TabsList>
-          <div className="relative w-[300px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search donor..."
-              className="pl-9"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <CardTitle className="text-lg">Donation Tracker - {selectedYear}</CardTitle>
+              <CardDescription>Click a cell to record a committed monthly payment.</CardDescription>
+            </div>
+            <div className="relative w-full md:w-[300px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or phone..."
+                className="pl-9 h-9 text-sm"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
-
-        <TabsContent value="matrix" className="space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Yearly Donation Tracker - {selectedYear}</CardTitle>
-              <CardDescription>Click on a month to record a donation based on the donor's monthly pledge.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              {donorsLoading || donationsLoading ? (
-                <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-              ) : (
-                <Table className="min-w-[1200px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[180px] sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Donor Name</TableHead>
-                      <TableHead className="text-right">Monthly</TableHead>
-                      {months.map((m) => (
-                        <TableHead key={m} className="text-center w-[80px]">{m}</TableHead>
-                      ))}
-                      <TableHead className="text-right font-bold w-[100px]">Total</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {donationMatrix.map((row) => (
-                      <TableRow key={row.donor.id}>
-                        <TableCell className="font-medium sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
-                          {row.donor.name}
-                          <div className="text-[10px] text-muted-foreground font-normal">{row.donor.phone}</div>
-                        </TableCell>
-                        <TableCell className="text-right text-muted-foreground">{formatCurrency(row.donor.monthlyAmount)}</TableCell>
-                        {row.months.map((payment: Income | null, idx: number) => (
-                          <TableCell key={idx} className="text-center p-0">
-                            {payment ? (
-                              <div className="flex flex-col items-center justify-center h-full py-2 bg-primary/5">
-                                <CheckCircle2 className="h-5 w-5 text-primary mb-1" />
-                                <span className="text-[9px] font-bold text-primary">{formatCurrency(payment.amount)}</span>
-                              </div>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="w-full h-12 rounded-none hover:bg-muted"
-                                onClick={() => handleRecordPayment(row.donor, idx)}
-                                disabled={row.donor.monthlyAmount <= 0}
-                              >
-                                <CircleDashed className="h-4 w-4 text-muted-foreground opacity-20" />
-                              </Button>
-                            )}
-                          </TableCell>
-                        ))}
-                        <TableCell className="text-right font-bold text-primary">
-                          {formatCurrency(row.total)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {donationMatrix.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={months.length + 3} className="text-center py-10 text-muted-foreground">
-                          No donors found. Add a donor to start tracking.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="donors">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Donor Directory</CardTitle>
-              <CardDescription>Manage your list of active donors and their committed monthly amounts.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead className="text-right">Monthly Commitment</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="w-[80px]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {donors?.filter(d => d.name.toLowerCase().includes(searchTerm.toLowerCase())).map((donor) => (
-                    <TableRow key={donor.id}>
-                      <TableCell className="font-semibold">{donor.name}</TableCell>
-                      <TableCell>
-                        <div className="text-sm">{donor.phone || '-'}</div>
-                        <div className="text-xs text-muted-foreground">{donor.email || '-'}</div>
-                      </TableCell>
-                      <TableCell className="text-right font-bold">{formatCurrency(donor.monthlyAmount)}</TableCell>
-                      <TableCell className="text-center">
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-[10px] font-bold uppercase bg-primary/10 text-primary">
-                          {donor.status}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => handleOpenEditDonor(donor)}>
-                              <Pencil className="mr-2 h-4 w-4" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteDonor(donor.id)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
+        </CardHeader>
+        <CardContent className="p-0 overflow-x-auto">
+          {allDonorsLoading || donationsLoading ? (
+            <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
+          ) : (
+            <Table className="min-w-[1300px] text-xs">
+              <TableHeader>
+                <TableRow className="bg-muted/30">
+                  <TableHead className="w-[180px] sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Name</TableHead>
+                  <TableHead className="w-[120px]">Phone</TableHead>
+                  <TableHead className="text-right w-[100px]">Commitment</TableHead>
+                  {months.map((m) => (
+                    <TableHead key={m} className="text-center w-[75px] px-1">{m}</TableHead>
                   ))}
-                  {!donors?.length && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">No donors listed.</TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                  <TableHead className="text-right font-bold w-[100px] pr-4">Yearly Total</TableHead>
+                  <TableHead className="w-[50px]"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {donationMatrix.map((row) => (
+                  <TableRow key={row.donor.id} className="hover:bg-muted/20 transition-colors">
+                    <TableCell className="font-semibold sticky left-0 bg-background z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] py-3">
+                      {row.donor.name}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{row.donor.phone || '-'}</TableCell>
+                    <TableCell className="text-right text-muted-foreground font-medium">{formatCurrency(row.donor.monthlyAmount)}</TableCell>
+                    {row.months.map((payment: Income | null, idx: number) => (
+                      <TableCell key={idx} className="text-center p-0 border-x border-muted/20">
+                        {payment ? (
+                          <div className="flex flex-col items-center justify-center h-12 bg-primary/5">
+                            <CheckCircle2 className="h-4 w-4 text-primary mb-0.5" />
+                            <span className="text-[8px] font-bold text-primary">{formatCurrency(payment.amount)}</span>
+                          </div>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full h-12 rounded-none hover:bg-muted group"
+                            onClick={() => handleRecordPayment(row.donor, idx)}
+                            disabled={row.donor.monthlyAmount <= 0}
+                          >
+                            <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover:opacity-100" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-right font-bold text-primary pr-4">
+                      {formatCurrency(row.total)}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Donor Actions</DropdownMenuLabel>
+                          <DropdownMenuItem onClick={() => handleOpenEditDonor(row.donor)}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleRemoveFromYear(row.donor.id)} className="text-orange-600">
+                            <MinusCircle className="mr-2 h-4 w-4" /> Stop tracking for {selectedYear}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteDonor(row.donor.id)}>
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete from System
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {donationMatrix.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={months.length + 5} className="text-center py-20 text-muted-foreground">
+                      <div className="flex flex-col items-center gap-2">
+                        <UserPlus className="h-8 w-8 opacity-20" />
+                        <p>No donors enrolled for {selectedYear}.</p>
+                        <div className="flex gap-2 mt-2">
+                          <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)}>Import Existing</Button>
+                          <Button size="sm" onClick={handleOpenAddDonor}>Add New Donor</Button>
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-      {/* Donor Dialog */}
+      {/* Import Dialog */}
+      <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Import Donors to {selectedYear}</DialogTitle>
+            <DialogDescription>Select donors from your system directory to add to this year's tracker.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[400px] overflow-y-auto space-y-2 py-4">
+            {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).map(donor => (
+              <div key={donor.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted/50 border">
+                <Checkbox 
+                  id={donor.id} 
+                  checked={selectedImportIds.includes(donor.id)}
+                  onCheckedChange={(checked) => {
+                    setSelectedImportIds(prev => 
+                      checked ? [...prev, donor.id] : prev.filter(id => id !== donor.id)
+                    );
+                  }}
+                />
+                <label htmlFor={donor.id} className="flex-1 cursor-pointer">
+                  <div className="text-sm font-medium">{donor.name}</div>
+                  <div className="text-[10px] text-muted-foreground">{donor.phone || 'No phone'} • {formatCurrency(donor.monthlyAmount)}/mo</div>
+                </label>
+              </div>
+            ))}
+            {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).length === 0 && (
+              <p className="text-center text-xs text-muted-foreground py-10">All existing donors are already enrolled for {selectedYear}.</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsImportDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleImport} disabled={selectedImportIds.length === 0}>
+              Import Selected ({selectedImportIds.length})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Donor Add/Edit Dialog */}
       <Dialog open={isDonorDialogOpen} onOpenChange={setIsDonorDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add Donor' : 'Edit Donor'}</DialogTitle>
-            <DialogDescription>Enter donor details and their monthly commitment amount.</DialogDescription>
+            <DialogDescription>
+              {dialogMode === 'add' ? `This donor will be automatically enrolled for ${selectedYear}.` : 'Update donor contact and commitment information.'}
+            </DialogDescription>
           </DialogHeader>
           <Form {...donorForm}>
             <form onSubmit={donorForm.handleSubmit(onDonorSubmit)} className="space-y-4">

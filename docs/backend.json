@@ -293,6 +293,11 @@
         "phone": {
           "type": "string",
           "description": "The phone number of the donor."
+        },
+        "activeYears": {
+          "type": "array",
+          "description": "List of years this donor is active in the matrix.",
+          "items": { "type": "number" }
         }
       },
       "required": [

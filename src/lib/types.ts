@@ -94,4 +94,5 @@ export type Donor = {
   phone?: string;
   monthlyAmount: number;
   status: 'Active' | 'Inactive';
+  activeYears?: number[]; // Years this donor is actively participating in
 };
