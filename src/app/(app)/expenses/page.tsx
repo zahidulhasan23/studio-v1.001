@@ -188,8 +188,9 @@ export default function ExpensesPage() {
   const [isAddProofOpen, setIsAddProofOpen] = useState(false);
   const [targetTxForProof, setTargetTxForProof] = useState<Expense | null>(null);
   const [proofUrlInput, setProofUrlInput] = useState('');
+
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
-  const [viewingProofUrl, setViewingProofUrl] = useState('');
+  const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
 
   const viewerRef = useRef<ProofViewerHandle>(null);
 
@@ -384,9 +385,26 @@ export default function ExpensesPage() {
       });
   };
 
-  const viewProof = (url: string) => {
-    setViewingProofUrl(url);
+  const viewProof = (tx: Expense) => {
+    setViewingExpense(tx);
     setIsProofViewOpen(true);
+  };
+
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingExpense) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingExpense.id);
+    updateDoc(docRef, { proofUrl: '' })
+      .then(() => {
+        toast({ title: 'Proof deleted' });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: { proofUrl: '' },
+        }));
+      });
   };
 
   return (
@@ -454,7 +472,7 @@ export default function ExpensesPage() {
                       <TableCell className="text-center">
                         <div className="flex justify-center">
                           {t.proofUrl ? (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => viewProof(t.proofUrl!)}><Eye className="h-4 w-4" /></Button>
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => viewProof(t)}><Eye className="h-4 w-4" /></Button>
                           ) : (
                             canEdit && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openAddProof(t)}><LinkIcon className="h-4 w-4" /></Button>
                           )}
@@ -533,7 +551,7 @@ export default function ExpensesPage() {
             <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
           </DialogHeader>
           <div className="flex-1 relative overflow-hidden bg-muted">
-            <ProofViewer ref={viewerRef} url={viewingProofUrl} />
+            {viewingExpense?.proofUrl && <ProofViewer ref={viewerRef} url={viewingExpense.proofUrl} />}
           </div>
           <div className="p-4 border-t flex justify-between bg-background">
             <div className="flex gap-2">
@@ -541,7 +559,14 @@ export default function ExpensesPage() {
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
             </div>
-            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+            <div className="flex gap-2">
+              {canEdit && (
+                <Button variant="destructive" onClick={handleDeleteProof}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete Proof
+                </Button>
+              )}
+              <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

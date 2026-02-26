@@ -180,8 +180,9 @@ export default function LiabilitiesPage() {
   const [isAddProofOpen, setIsAddProofOpen] = useState(false);
   const [targetTxForProof, setTargetTxForProof] = useState<Liability | null>(null);
   const [proofUrlInput, setProofUrlInput] = useState('');
+
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
-  const [viewingProofUrl, setViewingProofUrl] = useState('');
+  const [viewingLiability, setViewingLiability] = useState<Liability | null>(null);
 
   const viewerRef = useRef<ProofViewerHandle>(null);
 
@@ -367,9 +368,26 @@ export default function LiabilitiesPage() {
       });
   };
 
-  const viewProof = (url: string) => {
-    setViewingProofUrl(url);
+  const viewProof = (l: Liability) => {
+    setViewingLiability(l);
     setIsProofViewOpen(true);
+  };
+
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingLiability) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, viewingLiability.id);
+    updateDoc(docRef, { proofUrl: '' })
+      .then(() => {
+        toast({ title: 'Proof deleted' });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: { proofUrl: '' },
+        }));
+      });
   };
 
   return (
@@ -466,7 +484,7 @@ export default function LiabilitiesPage() {
                       <TableCell className="text-center">
                         <div className="flex justify-center">
                           {l.proofUrl ? (
-                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => viewProof(l.proofUrl!)}>
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => viewProof(l)}>
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
                           ) : (
@@ -629,7 +647,7 @@ export default function LiabilitiesPage() {
             <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-hidden relative bg-muted">
-            <ProofViewer ref={viewerRef} url={viewingProofUrl} />
+            {viewingLiability?.proofUrl && <ProofViewer ref={viewerRef} url={viewingLiability.proofUrl} />}
           </div>
           <div className="p-4 border-t flex flex-row justify-between items-center bg-background">
             <div className="flex gap-2">
@@ -637,7 +655,14 @@ export default function LiabilitiesPage() {
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
               <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
             </div>
-            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+            <div className="flex gap-2">
+              {canEdit && (
+                <Button variant="destructive" onClick={handleDeleteProof}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete Proof
+                </Button>
+              )}
+              <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
