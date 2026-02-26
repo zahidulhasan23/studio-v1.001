@@ -208,10 +208,6 @@ function ProofViewer({ url }: { url: string }) {
           <RotateCcw className="h-4 w-4" />
         </Button>
       </div>
-      
-      <div className="absolute top-4 left-4 bg-background/80 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-medium text-muted-foreground uppercase tracking-wider shadow-sm">
-        Drag to move • Scroll to zoom
-      </div>
     </div>
   );
 }
