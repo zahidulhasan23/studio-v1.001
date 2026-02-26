@@ -67,8 +67,9 @@ export default function AppSidebar() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  
+  // Mounted state to handle hydration safely
   const [mounted, setMounted] = useState(false);
-
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -85,7 +86,8 @@ export default function AppSidebar() {
   const accessibleOrganizations = useMemo(() => {
     if (!allOrganizations) return [];
     if (isGlobalAdmin) return allOrganizations;
-    return allOrganizations.filter(org => userData?.organizationIds?.includes(org.id));
+    const userOrgIds = userData?.organizationIds || (userData?.organizationId ? [userData.organizationId] : []);
+    return allOrganizations.filter(org => userOrgIds.includes(org.id));
   }, [allOrganizations, userData, isGlobalAdmin]);
 
   const currentOrganization = allOrganizations?.find(
@@ -117,15 +119,15 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
+    // Show everything if not yet mounted or no org restrictions
     if (!mounted || !currentOrganization || !currentOrganization.activePages) return navItems;
     return navItems.filter(item => currentOrganization.activePages?.includes(item.href));
   }, [currentOrganization, mounted]);
 
-  if (!mounted) return <Sidebar collapsible="icon"><SidebarHeader className="pt-[18px]" /></Sidebar>;
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pt-[18px]">
+        {/* Static Branding (Matches Server and Client) */}
         <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2]">
@@ -133,8 +135,10 @@ export default function AppSidebar() {
             <span className="font-semibold text-lg text-primary">Finance</span>
           </div>
         </div>
-        <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden">
-          {userData ? (
+
+        {/* Dynamic Org Switcher (Client-side Only to avoid hydration mismatch) */}
+        <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden h-10">
+          {mounted && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="w-full justify-between items-center text-sm h-8">
@@ -154,42 +158,60 @@ export default function AppSidebar() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : (
+          ) : mounted ? (
             <div className="h-8 w-full border rounded-md bg-muted animate-pulse" />
-          )}
+          ) : null}
         </div>
       </SidebarHeader>
+
       <SidebarContent>
         <SidebarMenu>
-          {filteredNavItems.map((item) => (
-            <SidebarMenuItem key={item.label}>
-              <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label} className="pl-3">
-                <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {/* Dynamic Nav Items */}
+          {mounted ? (
+            filteredNavItems.map((item) => (
+              <SidebarMenuItem key={item.label}>
+                <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label} className="pl-3">
+                  <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))
+          ) : (
+            // Placeholder/Skeleton for Server/Initial Render
+            [1, 2, 3, 4, 5].map((i) => (
+              <SidebarMenuItem key={i}>
+                <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md ml-3" />
+              </SidebarMenuItem>
+            ))
+          )}
         </SidebarMenu>
       </SidebarContent>
+
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'} className="pl-3">
-              <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'} className="pl-3">
-              <Link href="/users"><Users /><span>Users</span></Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'} className="pl-3">
-              <Link href="/settings"><Settings /><span>Settings</span></Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={handleLogout} tooltip="Logout" className="pl-3"><LogOut /><span>Logout</span></SidebarMenuButton>
-          </SidebarMenuItem>
+          {mounted && (
+            <>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'} className="pl-3">
+                  <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'} className="pl-3">
+                  <Link href="/users"><Users /><span>Users</span></Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'} className="pl-3">
+                  <Link href="/settings"><Settings /><span>Settings</span></Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleLogout} tooltip="Logout" className="pl-3">
+                  <LogOut /><span>Logout</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </>
+          )}
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>

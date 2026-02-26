@@ -51,6 +51,7 @@ export const createUserProfile = async (user: User) => {
 
       const { email, photoURL, displayName } = user;
       const name = displayName || (email ? email.split('@')[0] : 'New User');
+      const isGlobalAdmin = email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
       
       const userProfileData = {
           name: name,
@@ -64,14 +65,16 @@ export const createUserProfile = async (user: User) => {
       await setDoc(userDocRef, userProfileData);
       console.log('User profile created successfully with org:', orgId);
     } else {
-      // Ensure existing user has a role and orgId, if missing for some reason
+      // Migrate legacy users or ensure data consistency
       const currentData = userDoc.data();
-      if (!currentData.role || !currentData.organizationIds) {
-        await setDoc(userDocRef, { 
-          role: currentData.role || 'Admin', 
-          organizationId: currentData.organizationId || (currentData.organizationIds ? currentData.organizationIds[0] : 'missing-org'),
-          organizationIds: currentData.organizationIds || [currentData.organizationId || 'missing-org']
-        }, { merge: true });
+      const updates: any = {};
+      
+      if (!currentData.organizationIds || !Array.isArray(currentData.organizationIds)) {
+        updates.organizationIds = [currentData.organizationId || 'missing-org'];
+      }
+      
+      if (Object.keys(updates).length > 0) {
+        await setDoc(userDocRef, updates, { merge: true });
       }
     }
   } catch (error: any) {
