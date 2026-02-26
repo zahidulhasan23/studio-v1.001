@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -19,224 +19,122 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
-import type { Transaction } from '@/lib/types';
-import { TrendingUp, TrendingDown, DollarSign, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { useCollection, useUser, useFirestore } from '@/firebase';
-import { collection, query, limit, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-
-// Helper function to process data
-const getFinancials = (data: Transaction[]) => {
-  const totalIncome = data
-    .filter((t) => t.type === 'Income')
-    .reduce((acc, t) => acc + t.amount, 0);
-  const totalExpenses = data
-    .filter((t) => t.type === 'Expense')
-    .reduce((acc, t) => acc + t.amount, 0);
-  const netBalance = totalIncome - totalExpenses;
-  const totalTransactions = data.length;
-
-  return { totalIncome, totalExpenses, netBalance, totalTransactions };
-};
-
-const getChartData = (data: Transaction[]) => {
-  const monthlyData: { [key: string]: { income: number; expense: number } } = {};
-  data.forEach((t) => {
-    const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-    const month = date.toLocaleString('default', {
-      month: 'short',
-      year: '2-digit',
-    });
-    if (!monthlyData[month]) {
-      monthlyData[month] = { income: 0, expense: 0 };
-    }
-    if (t.type === 'Income') {
-      monthlyData[month].income += t.amount;
-    } else {
-      monthlyData[month].expense += t.amount;
-    }
-  });
-
-  return Object.entries(monthlyData)
-    .map(([name, values]) => ({ name, ...values }))
-    .sort((a, b) => new Date(a.name).getTime() - new Date(b.name).getTime()) // sort by date
-    .slice(-12); // last 12 months
-};
+import type { Income, Expense } from '@/lib/types';
 
 export default function DashboardPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
 
-  const transactionsQuery = useMemoFirebase(() => {
+  const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    return query(
-      collection(firestore, `organizations/${userData.organizationId}/transactions`),
-      orderBy('date', 'desc')
-    );
+    return query(collection(firestore, `organizations/${userData.organizationId}/income`), orderBy('date', 'desc'));
   }, [firestore, userData?.organizationId]);
 
-  const { data: transactions, loading } = useCollection<Transaction>(transactionsQuery);
+  const expenseQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/expenses`), orderBy('date', 'desc'));
+  }, [firestore, userData?.organizationId]);
 
-  const { totalIncome, totalExpenses, netBalance, totalTransactions } = getFinancials(transactions || []);
-  const chartData = getChartData(transactions || []);
-  const recentTransactions = transactions?.slice(0, 5) || [];
+  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
 
+  const stats = useMemo(() => {
+    const totalIncome = (incomeData || []).reduce((acc, t) => acc + t.amount, 0);
+    const totalExpenses = (expenseData || []).reduce((acc, t) => acc + t.amount, 0);
+    const netBalance = totalIncome - totalExpenses;
+    const totalTransactions = (incomeData?.length || 0) + (expenseData?.length || 0);
 
-  if (loading) {
-    return (
-        <>
-            <PageHeader
-                title="Dashboard"
-                description="Here's a summary of your financial activity."
-            />
-            <p>Loading your financial data...</p>
-        </>
-    )
+    return { totalIncome, totalExpenses, netBalance, totalTransactions };
+  }, [incomeData, expenseData]);
+
+  const chartData = useMemo(() => {
+    const monthlyData: { [key: string]: { name: string; income: number; expense: number } } = {};
+    
+    (incomeData || []).forEach((t) => {
+      const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+      const month = date.toLocaleString('default', { month: 'short', year: '2-digit' });
+      if (!monthlyData[month]) monthlyData[month] = { name: month, income: 0, expense: 0 };
+      monthlyData[month].income += t.amount;
+    });
+
+    (expenseData || []).forEach((t) => {
+      const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+      const month = date.toLocaleString('default', { month: 'short', year: '2-digit' });
+      if (!monthlyData[month]) monthlyData[month] = { name: month, income: 0, expense: 0 };
+      monthlyData[month].expense += t.amount;
+    });
+
+    return Object.values(monthlyData).slice(-12);
+  }, [incomeData, expenseData]);
+
+  if (incomeLoading || expenseLoading) {
+    return <div className="flex items-center justify-center min-h-[400px]"><Loader2 className="animate-spin" /></div>;
   }
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description="Here's a summary of your financial activity."
-      />
+      <PageHeader title="Dashboard" description="Overview of your organization's financials." />
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <TrendingUp className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(totalIncome)}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Across all transactions
-              </p>
+              <div className="text-2xl font-bold">{formatCurrency(stats.totalIncome)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-              <TrendingDown className="h-4 w-4 text-muted-foreground" />
+              <TrendingDown className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">
-                {formatCurrency(totalExpenses)}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Across all transactions
-              </p>
+              <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.totalExpenses)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Net Balance</CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(netBalance)}</div>
-              <p className="text-xs text-muted-foreground">Income - Expenses</p>
+              <div className="text-2xl font-bold">{formatCurrency(stats.netBalance)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Total Transactions
-              </CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Total Entries</CardTitle>
               <Activity className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{totalTransactions}</div>
-              <p className="text-xs text-muted-foreground">
-                Income and expense entries
-              </p>
+              <div className="text-2xl font-bold">{stats.totalTransactions}</div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4">
-            <CardHeader>
-              <CardTitle>Overview</CardTitle>
-              <CardDescription>Monthly income vs. expenses.</CardDescription>
-            </CardHeader>
-            <CardContent className="pl-2">
-              <ResponsiveContainer width="100%" height={350}>
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" stroke="#888888" fontSize={12} />
-                  <YAxis
-                    stroke="#888888"
-                    fontSize={12}
-                    tickFormatter={(value) => `৳${value / 1000}k`}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'hsl(var(--accent))' }}
-                    contentStyle={{
-                      backgroundColor: 'hsl(var(--background))',
-                      border: '1px solid hsl(var(--border))',
-                    }}
-                  />
-                  <Legend />
-                  <Bar
-                    dataKey="income"
-                    fill="hsl(var(--primary))"
-                    name="Income"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="expense"
-                    fill="hsl(var(--destructive))"
-                    name="Expenses"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-          <Card className="col-span-4 lg:col-span-3">
-            <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>
-                A log of your most recent transactions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {recentTransactions.length > 0 ? (
-                  <div className="space-y-4">
-                  {recentTransactions.map((transaction) => (
-                      <div key={transaction.id} className="flex items-center">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                          {transaction.type === 'Income' ? (
-                          <TrendingUp className="h-5 w-5" />
-                          ) : (
-                          <TrendingDown className="h-5 w-5" />
-                          )}
-                      </div>
-                      <div className="ml-4 space-y-1">
-                          <p className="text-sm font-medium leading-none">
-                          {transaction.description}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                          {transaction.category}
-                          </p>
-                      </div>
-                      <div className="ml-auto font-medium">
-                          {transaction.type === 'Expense' ? '-' : '+'}
-                          {formatCurrency(transaction.amount)}
-                      </div>
-                      </div>
-                  ))}
-                  </div>
-              ) : (
-                  <p className="text-sm text-muted-foreground">No recent transactions. Add an income or expense to get started.</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader><CardTitle>Monthly Overview</CardTitle></CardHeader>
+          <CardContent className="h-[350px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" fontSize={12} />
+                <YAxis fontSize={12} tickFormatter={(v) => `৳${v / 1000}k`} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="income" fill="hsl(var(--primary))" name="Income" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" fill="hsl(var(--destructive))" name="Expenses" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
       </div>
     </>
   );

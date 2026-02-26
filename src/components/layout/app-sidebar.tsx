@@ -63,7 +63,7 @@ const navItems = [
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userData } = useUser();
+  const { user, userData, isLoading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
   
@@ -73,11 +73,14 @@ export default function AppSidebar() {
   }, []);
 
   const organizationsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (isUserLoading || !firestore || !user) return null;
     return collection(firestore, 'organizations');
-  }, [firestore]);
+  }, [firestore, user, isUserLoading]);
 
-  const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
+  const { data: allOrganizations, isLoading: isOrgLoading } = useCollection<Organization>(
+    organizationsQuery,
+    isUserLoading || !user // Conditionally wait
+  );
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -159,7 +162,7 @@ export default function AppSidebar() {
 
         {/* Dynamic Org Switcher (Client-side Only to avoid hydration mismatch) */}
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden h-10">
-          {mounted && userData ? (
+          {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="w-full justify-between items-center text-sm h-8">
@@ -187,7 +190,7 @@ export default function AppSidebar() {
 
       <SidebarContent>
         <SidebarMenu>
-          {mounted ? (
+          {mounted && !isUserLoading ? (
             filteredNavItems.map((item) => (
               <SidebarMenuItem key={item.label}>
                 <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label} className="pl-3">
@@ -207,7 +210,7 @@ export default function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
-          {mounted && (
+          {mounted && !isUserLoading && (
             <>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'} className="pl-3">

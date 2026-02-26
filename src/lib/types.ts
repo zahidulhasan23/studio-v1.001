@@ -1,4 +1,3 @@
-
 import type { Timestamp } from 'firebase/firestore';
 
 export type Organization = {
@@ -6,6 +5,7 @@ export type Organization = {
   name: string;
   logo: string; // Icon name from lucide-react
   activePages?: string[];
+  members?: Record<string, Role>;
 };
 
 export type Role = 'Admin' | 'Contributor' | 'Viewer';
@@ -21,9 +21,8 @@ export type UserProfile = {
   phone?: string;
 };
 
-export type Transaction = {
+export type Income = {
   id: string;
-  type: 'Income' | 'Expense' | 'Liability';
   amount: number;
   date: Timestamp | Date;
   description: string;
@@ -32,6 +31,41 @@ export type Transaction = {
   userId: string;
   proofUrl?: string;
 };
+
+export type Expense = {
+  id: string;
+  amount: number;
+  date: Timestamp | Date;
+  description: string;
+  category: string;
+  organizationId: string;
+  userId: string;
+  proofUrl?: string;
+};
+
+export type Liability = {
+  id: string;
+  personOrOrganizationName: string;
+  description: string;
+  originalAmount: number;
+  currentBalance: number;
+  date: Timestamp | Date;
+  organizationId: string;
+  userId: string;
+  proofUrl?: string;
+};
+
+export type LiabilityPayment = {
+  id: string;
+  liabilityId: string;
+  amount: number;
+  date: Timestamp | Date;
+  description: string;
+  organizationId: string;
+  userId: string;
+};
+
+export type Transaction = (Income | Expense | Liability) & { type: 'Income' | 'Expense' | 'Liability' };
 
 export type Category = {
   id: string;
