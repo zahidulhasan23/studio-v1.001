@@ -34,6 +34,7 @@ import {
   RotateCcw,
   Search,
   CreditCard,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -93,6 +94,7 @@ const liabilityFormSchema = z.object({
     message: 'Amount must be a positive number.',
   }),
   date: z.string(),
+  dueDate: z.string().optional().or(z.literal('')),
   description: z.string().min(2, 'Description must be at least 2 characters.'),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
 });
@@ -239,6 +241,7 @@ export default function LiabilitiesPage() {
       personOrOrganizationName: '',
       originalAmount: '',
       date: new Date().toISOString().split('T')[0],
+      dueDate: '',
       description: '',
       proofUrl: '',
     },
@@ -291,6 +294,7 @@ export default function LiabilitiesPage() {
       personOrOrganizationName: '',
       originalAmount: '',
       date: new Date().toISOString().split('T')[0],
+      dueDate: '',
       description: '',
       proofUrl: '',
     });
@@ -303,11 +307,19 @@ export default function LiabilitiesPage() {
     const dateStr = (liability.date as any).toDate 
       ? (liability.date as any).toDate().toISOString().split('T')[0]
       : new Date(liability.date).toISOString().split('T')[0];
+
+    let dueDateStr = '';
+    if (liability.dueDate) {
+      dueDateStr = (liability.dueDate as any).toDate 
+        ? (liability.dueDate as any).toDate().toISOString().split('T')[0]
+        : new Date(liability.dueDate).toISOString().split('T')[0];
+    }
     
     form.reset({
       personOrOrganizationName: liability.personOrOrganizationName,
       originalAmount: liability.originalAmount.toString(),
       date: dateStr,
+      dueDate: dueDateStr,
       description: liability.description,
       proofUrl: liability.proofUrl || '',
     });
@@ -333,7 +345,7 @@ export default function LiabilitiesPage() {
   const onSubmit = (values: LiabilityFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
-    const liabilityData = {
+    const liabilityData: any = {
       personOrOrganizationName: values.personOrOrganizationName,
       originalAmount: Number(values.originalAmount),
       currentBalance: dialogMode === 'add' ? Number(values.originalAmount) : (selectedLiability?.currentBalance || Number(values.originalAmount)),
@@ -343,6 +355,10 @@ export default function LiabilitiesPage() {
       organizationId: userData.organizationId,
       userId: user.uid,
     };
+
+    if (values.dueDate) {
+      liabilityData.dueDate = Timestamp.fromDate(new Date(values.dueDate));
+    }
 
     if (dialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/liabilities`), liabilityData)
@@ -469,47 +485,57 @@ export default function LiabilitiesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[110px]">Date</TableHead>
-                  <TableHead className="w-[180px]">Person / Organization</TableHead>
+                  <TableHead className="w-[100px]">Date</TableHead>
+                  <TableHead className="w-[150px]">Lender</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right w-[120px]">Original</TableHead>
-                  <TableHead className="text-right w-[120px]">Balance</TableHead>
-                  <TableHead className="text-center w-[80px]">Proof</TableHead>
-                  <TableHead className="w-[110px]"></TableHead>
-                  <TableHead className="w-[60px]"></TableHead>
+                  <TableHead className="w-[100px]">Due Date</TableHead>
+                  <TableHead className="text-right w-[110px]">Original</TableHead>
+                  <TableHead className="text-right w-[110px]">Balance</TableHead>
+                  <TableHead className="text-center w-[60px]">Proof</TableHead>
+                  <TableHead className="w-[100px]"></TableHead>
+                  <TableHead className="w-[50px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredAndSortedLiabilities.map((l) => {
                   const dateObj = (l.date as any).toDate ? (l.date as any).toDate() : new Date(l.date);
+                  let dueDateDisplay = '-';
+                  if (l.dueDate) {
+                    const dDateObj = (l.dueDate as any).toDate ? (l.dueDate as any).toDate() : new Date(l.dueDate);
+                    dueDateDisplay = formatDate(dDateObj);
+                  }
+
                   return (
                     <TableRow key={l.id}>
-                      <TableCell className="whitespace-nowrap text-xs">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="font-medium">{l.personOrOrganizationName}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{l.description}</TableCell>
-                      <TableCell className="text-right text-xs">{formatCurrency(l.originalAmount)}</TableCell>
-                      <TableCell className="text-right font-semibold text-destructive">
+                      <TableCell className="whitespace-nowrap text-[11px]">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="font-medium text-xs">{l.personOrOrganizationName}</TableCell>
+                      <TableCell className="text-muted-foreground text-[11px]">{l.description}</TableCell>
+                      <TableCell className="whitespace-nowrap text-[11px] text-muted-foreground">
+                        {dueDateDisplay}
+                      </TableCell>
+                      <TableCell className="text-right text-[11px]">{formatCurrency(l.originalAmount)}</TableCell>
+                      <TableCell className="text-right font-semibold text-destructive text-xs">
                         {formatCurrency(l.currentBalance)}
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="flex justify-center">
                           {l.proofUrl ? (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => viewProof(l.proofUrl!)}>
-                              <Eye className="h-4 w-4" />
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => viewProof(l.proofUrl!)}>
+                              <Eye className="h-3.5 w-3.5" />
                             </Button>
                           ) : (
                             canAddEdit && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openAddProof(l)}>
-                                <LinkIcon className="h-4 w-4" />
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openAddProof(l)}>
+                                <LinkIcon className="h-3.5 w-3.5" />
                               </Button>
                             )
                           )}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Button variant="outline" size="sm" asChild className="h-8">
+                        <Button variant="outline" size="sm" asChild className="h-7 text-[10px]">
                           <Link href={`/liabilities/${l.id}/payments`}>
-                            <CreditCard className="mr-2 h-3 w-3" />
+                            <CreditCard className="mr-1 h-3 w-3" />
                             Payments
                           </Link>
                         </Button>
@@ -518,7 +544,7 @@ export default function LiabilitiesPage() {
                         {(canAddEdit || canDelete) && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
+                              <Button variant="ghost" size="icon" className="h-7 w-7">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -581,7 +607,23 @@ export default function LiabilitiesPage() {
                   name="date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Date</FormLabel>
+                      <FormLabel>Issue Date</FormLabel>
+                      <FormControl><Input type="date" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4">
+                <FormField
+                  control={form.control}
+                  name="dueDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        Due Date (Optional)
+                        <CalendarIcon className="h-3 w-3 text-muted-foreground" />
+                      </FormLabel>
                       <FormControl><Input type="date" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>

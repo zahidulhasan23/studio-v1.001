@@ -50,6 +50,7 @@ export type Liability = {
   originalAmount: number;
   currentBalance: number;
   date: Timestamp | Date;
+  dueDate?: Timestamp | Date;
   organizationId: string;
   userId: string;
   proofUrl?: string;
