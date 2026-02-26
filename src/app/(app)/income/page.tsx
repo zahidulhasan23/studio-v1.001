@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -29,6 +29,9 @@ import {
   Pencil,
   Eye,
   Link as LinkIcon,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -96,6 +99,122 @@ const incomeFormSchema = z.object({
 });
 
 type IncomeFormValues = z.infer<typeof incomeFormSchema>;
+
+/**
+ * Interactive Proof Viewer with Zoom and Pan
+ */
+function ProofViewer({ url }: { url: string }) {
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const [touchDist, setTouchDist] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const reset = () => {
+    setScale(1);
+    setOffset({ x: 0, y: 0 });
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true);
+    setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging) return;
+    setOffset({ x: e.clientX - startPos.x, y: e.clientY - startPos.y });
+  };
+
+  const handleMouseUp = () => setIsDragging(false);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      setIsDragging(true);
+      setStartPos({ x: e.touches[0].clientX - offset.x, y: e.touches[0].clientY - offset.y });
+    } else if (e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      setTouchDist(dist);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 1 && isDragging) {
+      setOffset({ x: e.touches[0].clientX - startPos.x, y: e.touches[0].clientY - startPos.y });
+    } else if (e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      if (touchDist > 0) {
+        const delta = (dist - touchDist) / 100;
+        setScale((prev) => Math.min(Math.max(prev + delta, 0.5), 5));
+      }
+      setTouchDist(dist);
+    }
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted"
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={() => {
+        setIsDragging(false);
+        setTouchDist(0);
+      }}
+    >
+      <div
+        style={{
+          transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+        }}
+        className="flex items-center justify-center"
+      >
+        <img
+          src={url}
+          alt="Proof"
+          className="max-w-none pointer-events-none"
+          draggable={false}
+          onError={(e) => {
+            e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
+          }}
+        />
+      </div>
+
+      <div className="absolute bottom-6 right-6 flex gap-2">
+        <Button size="icon" variant="secondary" onClick={() => setScale((s) => Math.min(s + 0.2, 5))}>
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+        <Button size="icon" variant="secondary" onClick={() => setScale((s) => Math.max(s - 0.2, 0.5))}>
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        <Button size="icon" variant="secondary" onClick={reset}>
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+      </div>
+      
+      <div className="absolute top-4 left-4 bg-background/80 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-medium text-muted-foreground uppercase tracking-wider shadow-sm">
+        Drag to move • Scroll to zoom
+      </div>
+    </div>
+  );
+}
 
 export default function IncomePage() {
   const { user, userData } = useUser();
@@ -574,23 +693,14 @@ export default function IncomePage() {
 
       {/* View Proof Dialog */}
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="p-6 pb-0">
-            <DialogTitle>Transaction Proof</DialogTitle>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-full flex flex-col p-0 overflow-hidden sm:max-w-5xl">
+          <DialogHeader className="p-4 border-b">
+            <DialogTitle>View Proof</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-auto p-6">
-            <div className="flex justify-center items-center bg-muted rounded-lg p-4 min-h-[400px]">
-              <img
-                src={viewingProofUrl}
-                alt="Transaction Proof"
-                className="max-w-full h-auto max-h-[60vh] object-contain rounded-md shadow-lg"
-                onError={(e) => {
-                  e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
-                }}
-              />
-            </div>
+          <div className="flex-1 overflow-hidden relative">
+            <ProofViewer url={viewingProofUrl} />
           </div>
-          <DialogFooter className="p-6 pt-0 flex flex-row justify-end space-x-2">
+          <DialogFooter className="p-4 border-t flex flex-row justify-end gap-2 bg-background">
             <Button variant="outline" asChild>
               <a href={viewingProofUrl} target="_blank" rel="noopener noreferrer">
                 <LinkIcon className="mr-2 h-4 w-4" />

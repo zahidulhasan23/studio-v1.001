@@ -117,15 +117,15 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    if (!mounted || !userData) return [];
+    if (!userData) return [];
     const role = userData.role;
     
     return navItems.filter(item => {
       // Global Admin sees everything
       if (isGlobalAdmin) return true;
 
-      // Strictly allowed pages for org members
-      const allowedPages = [
+      // Base pages allowed for all organization members
+      const commonPages = [
         '/dashboard', 
         '/income', 
         '/expenses', 
@@ -133,6 +133,7 @@ export default function AppSidebar() {
         '/bank-transactions', 
         '/liabilities', 
         '/balance-sheet', 
+        '/reports',
         '/profile'
       ];
 
@@ -140,9 +141,9 @@ export default function AppSidebar() {
         return role === 'Admin' || role === 'Contributor';
       }
 
-      return allowedPages.includes(item.href);
+      return commonPages.includes(item.href);
     });
-  }, [userData, mounted, isGlobalAdmin]);
+  }, [userData, isGlobalAdmin]);
 
   return (
     <Sidebar collapsible="icon">
@@ -195,9 +196,9 @@ export default function AppSidebar() {
               </SidebarMenuItem>
             ))
           ) : (
-            [1, 2, 3, 4, 5, 6, 7].map((i) => (
+            [1, 2, 3, 4, 5, 6].map((i) => (
               <SidebarMenuItem key={i}>
-                <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md ml-3" />
+                <div className="h-8 w-40 bg-muted/20 animate-pulse rounded-md ml-3" />
               </SidebarMenuItem>
             ))
           )}
