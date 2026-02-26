@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { Landmark, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useFirebaseApp } from '@/firebase';
@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,21 +27,13 @@ export default function LoginPage() {
     const auth = getAuth(app);
     
     try {
-      if (isSignUp) {
-        await createUserWithEmailAndPassword(auth, email, password);
-        toast({
-          title: 'Account Created',
-          description: 'Welcome to GreenByte Financials!',
-        });
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
-      }
+      await signInWithEmailAndPassword(auth, email, password);
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Authentication failed:', error);
       toast({
         variant: 'destructive',
-        title: isSignUp ? 'Registration Failed' : 'Authentication Failed',
+        title: 'Authentication Failed',
         description: error.message || 'Please check your credentials and try again.',
       });
       setLoading(false);
@@ -50,7 +41,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-start justify-center bg-background p-4 pt-[50px]">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="mb-4 flex justify-center">
@@ -58,13 +49,9 @@ export default function LoginPage() {
               <Landmark className="h-8 w-8 text-primary-foreground" />
             </div>
           </div>
-          <CardTitle className="text-2xl">
-            {isSignUp ? 'Create an Account' : 'Welcome back'}
-          </CardTitle>
+          <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
           <CardDescription>
-            {isSignUp 
-              ? 'Join GreenByte to manage your organization\'s finances.' 
-              : 'Sign in to your account to continue.'}
+            Sign in to your GreenByte Financials account.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -95,24 +82,11 @@ export default function LoginPage() {
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isSignUp ? 'Sign Up' : 'Sign In'}
+                Sign In
               </Button>
             </div>
           </form>
         </CardContent>
-        <CardFooter className="flex flex-col gap-2 text-center text-sm">
-          <p className="text-muted-foreground">
-            {isSignUp ? 'Already have an account?' : 'Don\'t have an account?'}
-          </p>
-          <Button 
-            variant="link" 
-            className="p-0 h-auto font-semibold" 
-            onClick={() => setIsSignUp(!isSignUp)}
-            disabled={loading}
-          >
-            {isSignUp ? 'Sign In' : 'Create an Account'}
-          </Button>
-        </CardFooter>
       </Card>
     </div>
   );
