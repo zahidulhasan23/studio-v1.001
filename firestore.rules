@@ -20,11 +20,10 @@ service cloud.firestore {
       if (isGlobalAdmin()) return true;
       
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      if (!exists(userPath)) return false;
-      
-      let userData = get(userPath).data;
-      return (userData.get('organizationId', '') == orgId) || 
-             (orgId in userData.get('organizationIds', []));
+      return exists(userPath) && (
+        get(userPath).data.get('organizationId', '') == orgId || 
+        orgId in get(userPath).data.get('organizationIds', [])
+      );
     }
 
     // Users can manage their own profiles
@@ -37,9 +36,13 @@ service cloud.firestore {
 
     // Organization data
     match /organizations/{orgId} {
-      allow read: if isSignedIn();
+      // Global Admin has explicit access to all orgs
+      allow read, write: if isGlobalAdmin();
+      
+      // Members have access if they are in the org
+      allow read: if isUserInOrg(orgId);
       allow create: if isSignedIn();
-      allow update, delete: if isGlobalAdmin() || isUserInOrg(orgId);
+      allow update, delete: if isUserInOrg(orgId);
 
       // Recursive match for all subcollections (categories, transactions, etc.)
       match /{allPaths=**} {
