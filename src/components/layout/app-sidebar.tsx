@@ -29,6 +29,8 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarGroup,
+  SidebarGroupContent,
 } from '@/components/ui/sidebar';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
@@ -188,58 +190,66 @@ export default function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarMenu>
-          {mounted && !isUserLoading ? (
-            filteredNavItems.map((item) => (
-              <SidebarMenuItem key={item.label}>
-                <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
-                  <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))
-          ) : (
-            [1, 2, 3, 4, 5].map((i) => (
-              <SidebarMenuItem key={i}>
-                <div className="h-8 w-40 bg-muted/20 animate-pulse rounded-md ml-3 group-data-[collapsible=icon]:ml-1 group-data-[collapsible=icon]:w-8" />
-              </SidebarMenuItem>
-            ))
-          )}
-        </SidebarMenu>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {mounted && !isUserLoading ? (
+                filteredNavItems.map((item) => (
+                  <SidebarMenuItem key={item.label}>
+                    <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
+                      <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))
+              ) : (
+                [1, 2, 3, 4, 5].map((i) => (
+                  <SidebarMenuItem key={i}>
+                    <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md group-data-[collapsible=icon]:size-8" />
+                  </SidebarMenuItem>
+                ))
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarMenu>
-          {mounted && !isUserLoading && (
-            <>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
-                  <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              
-              {isGlobalAdmin && (
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {mounted && !isUserLoading && (
                 <>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
-                      <Link href="/users"><Users /><span>Users</span></Link>
+                    <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
+                      <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  
+                  {isGlobalAdmin && (
+                    <>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
+                          <Link href="/users"><Users /><span>Users</span></Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
+                          <Link href="/settings"><Settings /><span>Settings</span></Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </>
+                  )}
+                  
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
-                      <Link href="/settings"><Settings /><span>Settings</span></Link>
+                    <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
+                      <LogOut /><span>Logout</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </>
               )}
-              
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
-                  <LogOut /><span>Logout</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </>
-          )}
-        </SidebarMenu>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarFooter>
     </Sidebar>
   );
