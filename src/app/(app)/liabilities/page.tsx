@@ -600,7 +600,10 @@ export default function LiabilitiesPage() {
                 name="dueDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Due Date (Optional)</FormLabel>
+                    <FormLabel className="flex items-center gap-1">
+                      Due Date (Optional)
+                      <CalendarIcon className="h-3 w-3 text-muted-foreground" />
+                    </FormLabel>
                     <FormControl><Input type="date" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
