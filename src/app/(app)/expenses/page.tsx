@@ -144,10 +144,11 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
   const handleMouseUp = () => setIsDragging(false);
 
   if (isPdf) {
+    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
     return (
       <div className="w-full h-full bg-muted">
         <iframe
-          src={url}
+          src={viewerUrl}
           className="w-full h-full border-none"
           title="Expense Proof PDF"
         />
