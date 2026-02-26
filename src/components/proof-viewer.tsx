@@ -3,7 +3,7 @@
 import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, X, ZoomIn, ZoomOut, RotateCcw, Trash2 } from 'lucide-react';
+import { ExternalLink, ZoomIn, ZoomOut, RotateCcw, Trash2 } from 'lucide-react';
 
 export type ProofViewerHandle = {
   zoomIn: () => void;
@@ -103,9 +103,9 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
+      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col z-[100]">
         <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
         </DialogHeader>
         <div className="flex-1 overflow-hidden bg-muted">
           <ProofViewer ref={viewerRef} url={url} />
@@ -113,8 +113,18 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
         <div className="p-4 border-t flex justify-between items-center bg-background">
           <div className="flex items-center gap-2">
             {onDelete && (
-              <Button variant="ghost" size="icon" className="text-destructive h-9 w-9" onClick={onDelete}>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="text-destructive h-9 w-9 hover:bg-destructive/10" 
+                onClick={() => {
+                  if (confirm("Are you sure you want to remove this proof attachment?")) {
+                    onDelete();
+                  }
+                }}
+              >
                 <Trash2 className="h-5 w-5" />
+                <span className="sr-only">Remove Proof</span>
               </Button>
             )}
             {!isPdf && (
@@ -132,10 +142,10 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => window.open(url, '_blank')}>
+            <Button variant="outline" size="sm" onClick={() => window.open(url, '_blank')}>
               <ExternalLink className="mr-2 h-4 w-4" /> New Tab
             </Button>
-            <Button onClick={() => onOpenChange(false)}>Close</Button>
+            <Button size="sm" onClick={() => onOpenChange(false)}>Close</Button>
           </div>
         </div>
       </DialogContent>

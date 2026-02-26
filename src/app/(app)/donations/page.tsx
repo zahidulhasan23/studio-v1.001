@@ -153,7 +153,6 @@ export default function DonationsPage() {
     },
   });
 
-  // Queries
   const allDonorsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/donors`), orderBy('name', 'asc'));
@@ -166,7 +165,6 @@ export default function DonationsPage() {
     return allDonors.filter(d => d.activeYears?.includes(selectedYear));
   }, [allDonors, selectedYear]);
 
-  // Fetch all income to match donor payments client-side
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
@@ -184,7 +182,6 @@ export default function DonationsPage() {
 
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 
-  // Matrix calculation
   const donationMatrix = useMemo(() => {
     return activeDonors
       .filter(d => 
@@ -193,12 +190,9 @@ export default function DonationsPage() {
       )
       .map((donor) => {
         const row: any = { donor, months: Array(12).fill(null), total: 0 };
-        
-        // Filter income records for this donor
         const donorDonations = allIncome?.filter((d) => d.donorId === donor.id) || [];
 
         donorDonations.forEach((donation) => {
-          // Robust matching for (Month Year) pattern in description
           const match = donation.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
           if (match) {
             const mStr = match[1];
@@ -287,6 +281,17 @@ export default function DonationsPage() {
         });
     }
     setIsDeleteDialogOpen(false);
+  };
+
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingPayment) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id);
+    updateDoc(docRef, { proofUrl: "" })
+      .then(() => {
+        toast({ title: "Proof removed" });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
   };
 
   const handleImport = () => {
@@ -477,7 +482,6 @@ export default function DonationsPage() {
         </CardContent>
       </Card>
 
-      {/* Payment Details Dialog */}
       <Dialog open={isViewPaymentOpen} onOpenChange={setIsViewPaymentOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>Payment Details</DialogTitle></DialogHeader>
@@ -505,9 +509,9 @@ export default function DonationsPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingPayment?.proofUrl}
+        onDelete={handleDeleteProof}
       />
 
-      {/* Record/Edit Payment Dialog */}
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -536,7 +540,6 @@ export default function DonationsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Donor Add/Edit Dialog */}
       <Dialog open={isDonorDialogOpen} onOpenChange={setIsDonorDialogOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Donor</DialogTitle></DialogHeader>
@@ -559,7 +562,6 @@ export default function DonationsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Import Dialog */}
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Import Donors to {selectedYear}</DialogTitle></DialogHeader>
@@ -578,7 +580,6 @@ export default function DonationsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

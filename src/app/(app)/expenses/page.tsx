@@ -189,6 +189,17 @@ export default function ExpensesPage() {
     setIsDeleteDialogOpen(false);
   };
 
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingExpense) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingExpense.id);
+    updateDoc(docRef, { proofUrl: "" })
+      .then(() => {
+        toast({ title: "Proof removed" });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
+  };
+
   const onSubmit = (values: ExpenseFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
     const expenseData = {
@@ -221,7 +232,7 @@ export default function ExpensesPage() {
           </div>
         </CardHeader>
         <CardContent className="text-sm">
-          {expenseLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div> : (
+          {expenseLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary h-8 w-8" /></div> : (
             <Table>
               <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
               <TableBody>
@@ -274,7 +285,7 @@ export default function ExpensesPage() {
                 <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>
@@ -286,6 +297,7 @@ export default function ExpensesPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingExpense?.proofUrl}
+        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

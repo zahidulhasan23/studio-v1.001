@@ -155,7 +155,6 @@ export default function IncomePage() {
   const filteredAndSortedIncome = useMemo(() => {
     if (!incomeList) return [];
 
-    // Filter out monthly donations (those with donorId)
     let result = incomeList.filter(t => !t.donorId);
 
     if (searchTerm) {
@@ -227,6 +226,17 @@ export default function IncomePage() {
     setIsDeleteDialogOpen(false);
   };
 
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingIncome) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, viewingIncome.id);
+    updateDoc(docRef, { proofUrl: "" })
+      .then(() => {
+        toast({ title: "Proof removed" });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
+  };
+
   const onSubmit = (values: IncomeFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
@@ -295,7 +305,7 @@ export default function IncomePage() {
         </CardHeader>
         <CardContent className="text-sm">
           {incomeLoading ? (
-            <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>
+            <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
           ) : (
             <Table>
               <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
@@ -357,7 +367,7 @@ export default function IncomePage() {
                 </FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>
@@ -369,6 +379,7 @@ export default function IncomePage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingIncome?.proofUrl}
+        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

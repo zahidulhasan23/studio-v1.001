@@ -25,7 +25,6 @@ import {
   Eye,
   Search,
   CreditCard,
-  Label,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -140,6 +139,17 @@ export default function LiabilitiesPage() {
     setIsDeleteDialogOpen(false);
   };
 
+  const handleDeleteProof = () => {
+    if (!firestore || !userData?.organizationId || !viewingLiability) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, viewingLiability.id);
+    updateDoc(docRef, { proofUrl: "" })
+      .then(() => {
+        toast({ title: "Proof removed" });
+        setIsProofViewOpen(false);
+      })
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
+  };
+
   const onSubmit = (values: LiabilityFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
     const liabilityData: any = { personOrOrganizationName: values.personOrOrganizationName, originalAmount: Number(values.originalAmount), currentBalance: dialogMode === 'add' ? Number(values.originalAmount) : (selectedLiability?.currentBalance || Number(values.originalAmount)), date: Timestamp.fromDate(new Date(values.date)), description: values.description, proofUrl: values.proofUrl || '', organizationId: userData.organizationId, userId: user.uid };
@@ -172,7 +182,7 @@ export default function LiabilitiesPage() {
           </div>
         </CardHeader>
         <CardContent className="text-sm">
-          {liabilitiesLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div> : (
+          {liabilitiesLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary h-8 w-8" /></div> : (
             <Table>
               <TableHeader><TableRow><TableHead className="w-[110px]">Date</TableHead><TableHead className="w-[150px]">Lender</TableHead><TableHead>Description</TableHead><TableHead className="w-[110px]">Due Date</TableHead><TableHead className="text-right w-[110px]">Original</TableHead><TableHead className="text-right w-[110px]">Balance</TableHead><TableHead className="text-center w-[60px]">Proof</TableHead><TableHead className="w-[100px]"></TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
               <TableBody>
@@ -195,7 +205,7 @@ export default function LiabilitiesPage() {
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedLiability(l); const dStr = (l.date as any).toDate ? (l.date as any).toDate().toISOString().split('T')[0] : new Date(l.date).toISOString().split('T')[0]; let duStr = ''; if (l.dueDate) duStr = (l.dueDate as any).toDate ? (l.dueDate as any).toDate().toISOString().split('T')[0] : new Date(l.dueDate).toISOString().split('T')[0]; form.reset({ personOrOrganizationName: l.personOrOrganizationName, originalAmount: l.originalAmount.toString(), date: dStr, dueDate: duStr, description: l.description, proofUrl: l.proofUrl || '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(l.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
@@ -221,7 +231,7 @@ export default function LiabilitiesPage() {
               </div>
               <FormField control={form.control} name="dueDate" render={({ field }) => ( <FormItem><FormLabel>Due Date (Opt)</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="description" render={({ field }) => ( <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={form.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem> )} />
               <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>
           </Form>
@@ -232,6 +242,7 @@ export default function LiabilitiesPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingLiability?.proofUrl}
+        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
