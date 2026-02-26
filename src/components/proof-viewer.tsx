@@ -3,7 +3,7 @@
 import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, X, ZoomIn, ZoomOut, RotateCcw, Trash2 } from 'lucide-react';
 
 export type ProofViewerHandle = {
   zoomIn: () => void;
@@ -92,10 +92,14 @@ interface ProofViewerDialogProps {
   onOpenChange: (open: boolean) => void;
   url?: string;
   title?: string;
+  onDelete?: () => void;
 }
 
-export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Proof" }: ProofViewerDialogProps) {
+export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Proof", onDelete }: ProofViewerDialogProps) {
+  const viewerRef = useRef<ProofViewerHandle>(null);
   if (!url) return null;
+
+  const isPdf = url.toLowerCase().includes('.pdf');
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -104,13 +108,35 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="flex-1 overflow-hidden bg-muted">
-          <ProofViewer url={url} />
+          <ProofViewer ref={viewerRef} url={url} />
         </div>
-        <div className="p-4 border-t flex justify-between bg-background">
-          <Button variant="outline" onClick={() => window.open(url, '_blank')}>
-            <ExternalLink className="mr-2 h-4 w-4" /> New Tab
-          </Button>
-          <Button onClick={() => onOpenChange(false)}>Close</Button>
+        <div className="p-4 border-t flex justify-between items-center bg-background">
+          <div className="flex items-center gap-2">
+            {onDelete && (
+              <Button variant="ghost" size="icon" className="text-destructive h-9 w-9" onClick={onDelete}>
+                <Trash2 className="h-5 w-5" />
+              </Button>
+            )}
+            {!isPdf && (
+              <div className="flex items-center gap-1 border-l pl-2 ml-1">
+                <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => viewerRef.current?.zoomIn()}>
+                  <ZoomIn className="h-5 w-5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => viewerRef.current?.zoomOut()}>
+                  <ZoomOut className="h-5 w-5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => viewerRef.current?.reset()}>
+                  <RotateCcw className="h-5 w-5" />
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => window.open(url, '_blank')}>
+              <ExternalLink className="mr-2 h-4 w-4" /> New Tab
+            </Button>
+            <Button onClick={() => onOpenChange(false)}>Close</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
