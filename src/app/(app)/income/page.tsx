@@ -460,12 +460,12 @@ export default function IncomePage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[140px]">Date</TableHead>
+                  <TableHead className="w-[140px]">Category</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-center">Proof</TableHead>
-                  <TableHead className="w-[100px]"></TableHead>
+                  <TableHead className="text-right w-[120px]">Amount</TableHead>
+                  <TableHead className="text-center w-[80px]">Proof</TableHead>
+                  <TableHead className="w-[60px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -473,9 +473,9 @@ export default function IncomePage() {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell>{formatDate(dateObj)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{t.category}</TableCell>
                       <TableCell className="font-medium">{t.description}</TableCell>
-                      <TableCell>{t.category}</TableCell>
                       <TableCell className="text-right text-primary font-semibold">
                         {formatCurrency(t.amount)}
                       </TableCell>
