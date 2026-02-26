@@ -197,7 +197,10 @@ export default function AppSidebar() {
                 filteredNavItems.map((item) => (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
-                      <Link href={item.href}><item.icon /><span>{item.label}</span></Link>
+                      <Link href={item.href}>
+                        <item.icon />
+                        <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))
@@ -221,7 +224,10 @@ export default function AppSidebar() {
                 <>
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
-                      <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
+                      <Link href="/profile">
+                        <CircleUser />
+                        <span className="truncate group-data-[collapsible=icon]:hidden">{userData?.name || 'Profile'}</span>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   
@@ -229,12 +235,18 @@ export default function AppSidebar() {
                     <>
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
-                          <Link href="/users"><Users /><span>Users</span></Link>
+                          <Link href="/users">
+                            <Users />
+                            <span className="group-data-[collapsible=icon]:hidden">Users</span>
+                          </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
-                          <Link href="/settings"><Settings /><span>Settings</span></Link>
+                          <Link href="/settings">
+                            <Settings />
+                            <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+                          </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     </>
@@ -242,7 +254,8 @@ export default function AppSidebar() {
                   
                   <SidebarMenuItem>
                     <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
-                      <LogOut /><span>Logout</span>
+                      <LogOut />
+                      <span className="group-data-[collapsible=icon]:hidden">Logout</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </>

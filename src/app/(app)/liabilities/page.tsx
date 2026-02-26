@@ -60,6 +60,13 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
@@ -413,7 +420,13 @@ export default function LiabilitiesPage() {
       <PageHeader
         title="Liabilities"
         description="Manage your organization's debts and obligations."
-      />
+      >
+        {canEdit && (
+          <Button onClick={handleOpenAdd}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add Liability
+          </Button>
+        )}
+      </PageHeader>
 
       <Card>
         <CardHeader>
