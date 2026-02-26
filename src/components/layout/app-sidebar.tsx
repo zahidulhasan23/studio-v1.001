@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -152,8 +151,8 @@ export default function AppSidebar() {
         <div className="flex items-center gap-2 p-2 text-primary cursor-default">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2]">
-            <span className="font-semibold text-lg">GreenByte</span>
-            <span className="font-semibold text-lg">Finance</span>
+            <span className="font-semibold text-lg text-primary">GreenByte</span>
+            <span className="font-semibold text-lg text-primary">Finance</span>
           </div>
         </div>
 
@@ -196,7 +195,7 @@ export default function AppSidebar() {
               </SidebarMenuItem>
             ))
           ) : (
-            [1, 2, 3, 4, 5].map((i) => (
+            [1, 2, 3, 4, 5, 6, 7].map((i) => (
               <SidebarMenuItem key={i}>
                 <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md ml-3" />
               </SidebarMenuItem>

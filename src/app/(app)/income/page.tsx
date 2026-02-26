@@ -1,11 +1,9 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,7 +27,6 @@ import {
   Loader2,
   Trash2,
   Pencil,
-  FileText,
   Eye,
   Link as LinkIcon,
 } from 'lucide-react';
@@ -55,6 +52,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
@@ -64,6 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import {
@@ -554,7 +553,7 @@ export default function IncomePage() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <FormLabel>Proof URL</FormLabel>
+              <Label>Proof URL</Label>
               <Input
                 placeholder="https://example.com/proof.jpg"
                 value={proofUrlInput}
