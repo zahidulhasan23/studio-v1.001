@@ -500,7 +500,7 @@ export default function DonationsPage() {
               <Table className="min-w-[1400px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[200px] sticky left-0 bg-background z-[10] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Name</TableHead>
+                    <TableHead className="w-[200px]">Name</TableHead>
                     <TableHead className="w-[120px]">Phone</TableHead>
                     <TableHead className="text-right w-[100px]">Commitment</TableHead>
                     {months.map((m) => (
@@ -513,7 +513,7 @@ export default function DonationsPage() {
                 <TableBody>
                   {donationMatrix.map((row) => (
                     <TableRow key={row.donor.id} className="hover:bg-muted/5 transition-colors group">
-                      <TableCell className="font-semibold sticky left-0 bg-background z-[10] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] py-3">
+                      <TableCell className="font-semibold py-3">
                         {row.donor.name}
                       </TableCell>
                       <TableCell className="text-muted-foreground whitespace-nowrap">{row.donor.phone || '-'}</TableCell>
