@@ -584,7 +584,7 @@ export default function LiabilitiesPage() {
                       <FormLabel className="flex items-center gap-2">
                         Due Date (Optional)
                         <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-                      </FormLabel>
+                      </Label>
                       <FormControl><Input type="date" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
@@ -639,11 +639,11 @@ export default function LiabilitiesPage() {
       </Dialog>
 
       <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] flex flex-col p-0">
+        <DialogContent className="max-w-[90vw] max-h-[90vh] w-full h-[90vh] flex flex-col p-0 overflow-hidden">
           <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
             <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-hidden relative">
+          <div className="flex-1 overflow-hidden relative bg-muted">
             <ProofViewer ref={viewerRef} url={viewingProofUrl} />
           </div>
           <div className="p-4 border-t flex flex-row justify-between items-center bg-background">
