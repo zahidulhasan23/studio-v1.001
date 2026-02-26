@@ -485,10 +485,10 @@ export default function LiabilitiesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[100px]">Date</TableHead>
+                  <TableHead className="w-[110px]">Date</TableHead>
                   <TableHead className="w-[150px]">Lender</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="w-[100px]">Due Date</TableHead>
+                  <TableHead className="w-[110px]">Due Date</TableHead>
                   <TableHead className="text-right w-[110px]">Original</TableHead>
                   <TableHead className="text-right w-[110px]">Balance</TableHead>
                   <TableHead className="text-center w-[60px]">Proof</TableHead>

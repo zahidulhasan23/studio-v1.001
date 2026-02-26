@@ -205,9 +205,9 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
                   const dateObj = (p.date as any).toDate ? (p.date as any).toDate() : new Date(p.date);
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="text-sm">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-sm">{formatDate(dateObj)}</TableCell>
                       <TableCell className="text-sm">{p.description}</TableCell>
-                      <TableCell className="text-right font-medium text-primary">
+                      <TableCell className="text-right font-medium text-primary text-sm">
                         {formatCurrency(p.amount)}
                       </TableCell>
                       <TableCell>

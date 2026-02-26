@@ -80,7 +80,7 @@ export default function SummaryReportPage() {
             <TrendingUp className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-2xl font-bold">{formatCurrency(stats.totalIncome)}</div>}
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold">{formatCurrency(stats.totalIncome)}</div>}
           </CardContent>
         </Card>
         <Card>
@@ -89,7 +89,7 @@ export default function SummaryReportPage() {
             <TrendingDown className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.totalExpenses)}</div>}
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold text-destructive">{formatCurrency(stats.totalExpenses)}</div>}
           </CardContent>
         </Card>
         <Card>
@@ -99,7 +99,7 @@ export default function SummaryReportPage() {
           </CardHeader>
           <CardContent>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-              <div className={`text-2xl font-bold ${stats.netCashFlow >= 0 ? 'text-primary' : 'text-destructive'}`}>
+              <div className={`text-xl font-bold ${stats.netCashFlow >= 0 ? 'text-primary' : 'text-destructive'}`}>
                 {formatCurrency(stats.netCashFlow)}
               </div>
             )}
@@ -111,7 +111,7 @@ export default function SummaryReportPage() {
             <AlertCircle className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-2xl font-bold text-orange-600">{formatCurrency(stats.totalDebt)}</div>}
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="text-xl font-bold text-orange-600">{formatCurrency(stats.totalDebt)}</div>}
           </CardContent>
         </Card>
       </div>
@@ -121,7 +121,7 @@ export default function SummaryReportPage() {
           <Alert className="bg-primary/5 border-primary/20">
             <Sparkles className="h-4 w-4 text-primary" />
             <AlertTitle className="text-primary font-semibold">AI Financial Analysis</AlertTitle>
-            <AlertDescription className="text-base leading-relaxed whitespace-pre-wrap mt-2">
+            <AlertDescription className="text-sm leading-relaxed whitespace-pre-wrap mt-2">
               {aiAnalysis}
             </AlertDescription>
           </Alert>
@@ -136,23 +136,23 @@ export default function SummaryReportPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center py-2 border-b">
                 <span className="text-muted-foreground">Operating Margin</span>
-                <span className="font-semibold">
+                <span className="font-semibold text-sm">
                   {stats.totalIncome > 0 ? ((stats.netCashFlow / stats.totalIncome) * 100).toFixed(2) : 0}%
                 </span>
               </div>
               <div className="flex justify-between items-center py-2 border-b">
                 <span className="text-muted-foreground">Debt-to-Income Ratio</span>
-                <span className="font-semibold text-orange-600">
+                <span className="font-semibold text-orange-600 text-sm">
                   {stats.totalIncome > 0 ? ((stats.totalDebt / stats.totalIncome) * 100).toFixed(2) : 0}%
                 </span>
               </div>
               <div className="flex justify-between items-center py-2 border-b">
                 <span className="text-muted-foreground">Expense Coverage</span>
-                <span className="font-semibold">
+                <span className="font-semibold text-sm">
                   {stats.totalExpenses > 0 ? (stats.totalIncome / stats.totalExpenses).toFixed(2) : 0}x
                 </span>
               </div>
-              <p className="text-sm text-muted-foreground mt-4">
+              <p className="text-[12px] text-muted-foreground mt-4">
                 * Ratios are calculated based on total recorded historical data for this organization.
               </p>
             </div>

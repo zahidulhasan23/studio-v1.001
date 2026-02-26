@@ -474,8 +474,8 @@ export default function IncomePage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[110px]">Date</TableHead>
-                  <TableHead className="w-[120px]">Category</TableHead>
+                  <TableHead className="w-[120px]">Date</TableHead>
+                  <TableHead className="w-[130px]">Category</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right w-[120px]">Amount</TableHead>
                   <TableHead className="text-center w-[80px]">Proof</TableHead>
@@ -487,10 +487,10 @@ export default function IncomePage() {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="text-base">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-base text-muted-foreground">{t.category}</TableCell>
-                      <TableCell className="text-base font-medium">{t.description}</TableCell>
-                      <TableCell className="text-right text-base text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-sm">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
+                      <TableCell className="text-sm font-medium">{t.description}</TableCell>
+                      <TableCell className="text-right text-sm text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex justify-center">
                           {t.proofUrl ? (
