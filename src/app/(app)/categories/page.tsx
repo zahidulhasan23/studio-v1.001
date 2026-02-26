@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -27,6 +28,7 @@ import {
   Plane,
   Gift,
   ShoppingCart,
+  Lock,
 } from 'lucide-react';
 import {
   Table,
@@ -82,6 +84,8 @@ import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+
 const categoryFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   type: z.enum(['Income', 'Expense']),
@@ -125,13 +129,15 @@ const iconMap: { [key: string]: React.ComponentType<{ className?: string }> } = 
 };
 
 export default function CategoriesPage() {
-  const { userData } = useUser();
+  const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+
+  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
@@ -155,6 +161,16 @@ export default function CategoriesPage() {
   const expenseCategories = (categories?.filter((c) => c.type === 'Expense') || []).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
+
+  if (!isGlobalAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Lock className="h-12 w-12 text-muted-foreground" />
+        <h2 className="text-xl font-semibold">Access Restricted</h2>
+        <p className="text-muted-foreground">Only the Global Admin can manage categories.</p>
+      </div>
+    );
+  }
 
   const handleOpenAdd = () => {
     setDialogMode('add');
@@ -352,7 +368,7 @@ export default function CategoriesPage() {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Consulting, Rent" {...field} />
+                      <Input placeholder="Consulting, Rent" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

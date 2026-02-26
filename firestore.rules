@@ -14,6 +14,11 @@ service cloud.firestore {
              (request.auth.token.get('email', '').lower() == 'zahidulhasan23@gmail.com');
     }
 
+    // Helper function to get user data from their profile
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     // Helper function to check if the user belongs to the organization
     function isUserInOrg(orgId) {
       if (!isSignedIn()) return false;
@@ -26,27 +31,49 @@ service cloud.firestore {
       );
     }
 
-    // Users can manage their own profiles
-    // Global Admin can manage ALL profiles
+    // Helper to get role in organization
+    function getRole() {
+      return getUserData().get('role', 'Viewer');
+    }
+
+    // RBAC: Can the user perform a write (Create/Update)?
+    function canWrite(orgId) {
+      return isGlobalAdmin() || (isUserInOrg(orgId) && getRole() in ['Admin', 'Contributor']);
+    }
+
+    // RBAC: Can the user perform a delete?
+    function canDelete(orgId) {
+      return isGlobalAdmin() || (isUserInOrg(orgId) && getRole() == 'Admin');
+    }
+
+    // Users can manage their own profile info (name, phone)
+    // Global Admin manages everything
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if isGlobalAdmin() || (isSignedIn() && request.auth.uid == userId && userId != 'zahidulhasan23@gmail.com');
+      allow update: if isGlobalAdmin() || (request.auth.uid == userId);
+      allow delete: if isGlobalAdmin() && userId != request.auth.uid;
     }
 
     // Organization data
     match /organizations/{orgId} {
-      // Global Admin has explicit access to all orgs
-      allow read, write: if isGlobalAdmin();
-      
-      // Members have access if they are in the org
+      // Only Global Admin can manage organization structure
       allow read: if isUserInOrg(orgId);
-      allow create: if isSignedIn();
-      allow update, delete: if isUserInOrg(orgId);
+      allow create: if isGlobalAdmin();
+      allow update, delete: if isGlobalAdmin();
 
-      // Recursive match for all subcollections (categories, transactions, etc.)
-      match /{allPaths=**} {
-        allow read, write: if isGlobalAdmin() || isUserInOrg(orgId);
+      // Categories: Only Global Admin manages
+      match /categories/{categoryId} {
+        allow read: if isUserInOrg(orgId);
+        allow write: if isGlobalAdmin();
+      }
+
+      // Transactions: Respect RBAC roles
+      match /transactions/{transactionId} {
+        allow read: if isUserInOrg(orgId);
+        allow create: if canWrite(orgId);
+        allow update: if canWrite(orgId);
+        allow delete: if canDelete(orgId);
       }
     }
   }

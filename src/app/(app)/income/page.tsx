@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -79,6 +80,8 @@ import { suggestCategory } from '@/app/actions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+
 const incomeFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
     message: 'Amount must be a positive number.',
@@ -99,6 +102,10 @@ export default function IncomePage() {
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
+
+  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const canAddEdit = isGlobalAdmin || (userData?.role === 'Admin' || userData?.role === 'Contributor');
+  const canDelete = isGlobalAdmin || (userData?.role === 'Admin');
 
   const form = useForm<IncomeFormValues>({
     resolver: zodResolver(incomeFormSchema),
@@ -266,10 +273,12 @@ export default function IncomePage() {
         title="Income"
         description="Manage and track your organization's income sources."
       >
-        <Button onClick={handleOpenAdd}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Income
-        </Button>
+        {canAddEdit && (
+          <Button onClick={handleOpenAdd}>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Add Income
+          </Button>
+        )}
       </PageHeader>
 
       <Card>
@@ -283,7 +292,7 @@ export default function IncomePage() {
             </div>
           ) : !transactions || transactions.length === 0 ? (
             <p className="text-center py-10 text-muted-foreground">
-              No income recorded yet. Click "Add Income" to get started.
+              No income recorded yet.
             </p>
           ) : (
             <Table>
@@ -308,25 +317,31 @@ export default function IncomePage() {
                         {formatCurrency(t.amount)}
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => handleOpenEdit(t)}>
-                              <Pencil className="mr-2 h-4 w-4" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => handleDelete(t.id)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {(canAddEdit || canDelete) && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              {canAddEdit && (
+                                <DropdownMenuItem onClick={() => handleOpenEdit(t)}>
+                                  <Pencil className="mr-2 h-4 w-4" /> Edit
+                                </DropdownMenuItem>
+                              )}
+                              {canDelete && (
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onClick={() => handleDelete(t.id)}
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

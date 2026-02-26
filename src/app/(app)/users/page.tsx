@@ -12,9 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCollection, useFirestore, useUser } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-import { collection, query, where, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, Organization } from '@/lib/types';
-import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2 } from 'lucide-react';
+import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -92,19 +92,21 @@ export default function UsersPage() {
   const { data: organizations } = useCollection<Organization>(orgsQuery);
 
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore || !userData) return null;
-    // Global admin sees everyone
-    if (isGlobalAdmin) {
-      return collection(firestore, 'users');
-    }
-    // Regular admins see people in their current org
-    return query(
-      collection(firestore, 'users'),
-      where('organizationIds', 'array-contains', userData.organizationId)
-    );
-  }, [firestore, userData, isGlobalAdmin]);
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
 
   const { data: users, loading } = useCollection<UserProfile>(usersQuery);
+
+  if (!isGlobalAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Lock className="h-12 w-12 text-muted-foreground" />
+        <h2 className="text-xl font-semibold">Access Restricted</h2>
+        <p className="text-muted-foreground">Only the Global Admin can manage system members.</p>
+      </div>
+    );
+  }
 
   const handleOpenAdd = () => {
     setDialogMode('add');
@@ -125,7 +127,7 @@ export default function UsersPage() {
       name: userToEdit.name,
       email: userToEdit.email,
       role: userToEdit.role,
-      organizationIds: userToEdit.organizationIds || (userToEdit.organizationId ? [userToEdit.organizationId] : []),
+      organizationIds: userToEdit.organizationIds || [userToEdit.organizationId],
     });
     setIsDialogOpen(true);
   };
@@ -135,8 +137,8 @@ export default function UsersPage() {
 
     const profileData = {
       ...values,
-      organizationId: values.organizationIds[0], // Primary org
-      avatarUrl: selectedUser?.avatarUrl || '',
+      organizationId: values.organizationIds[0],
+      avatarUrl: selectedUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}`,
     };
 
     if (dialogMode === 'add') {
@@ -190,22 +192,11 @@ export default function UsersPage() {
       .join(', ');
   };
 
-  const canManageUser = (targetUser: UserProfile) => {
-    // Cannot manage global admin unless you ARE global admin
-    if (targetUser.email.toLowerCase() === GLOBAL_ADMIN_EMAIL) {
-      return false; 
-    }
-    // Global admin can manage anyone else
-    if (isGlobalAdmin) return true;
-    // Org admins can manage their own org's users
-    return userData?.role === 'Admin' && targetUser.organizationIds?.includes(userData.organizationId);
-  };
-
   return (
     <>
       <PageHeader
         title="Users"
-        description={isGlobalAdmin ? "System-wide member management." : "Manage your organization's members."}
+        description="Manage system-wide member access and organization assignments."
       >
         <Button onClick={handleOpenAdd}>
           <PlusCircle className="mr-2 h-4 w-4" />
@@ -215,7 +206,7 @@ export default function UsersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{isGlobalAdmin ? "All Registered Users" : "Organization Members"}</CardTitle>
+          <CardTitle>System Members</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -257,7 +248,7 @@ export default function UsersPage() {
                       <Badge variant={u.role === 'Admin' ? 'default' : 'secondary'}>{u.role}</Badge>
                     </TableCell>
                     <TableCell>
-                      {canManageUser(u) && (
+                      {u.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -285,7 +276,7 @@ export default function UsersPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add System Member' : 'Edit Member'}</DialogTitle>
+            <DialogTitle>{dialogMode === 'add' ? 'Add Member' : 'Edit Member'}</DialogTitle>
             <DialogDescription>Assign roles and organization memberships.</DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -319,7 +310,7 @@ export default function UsersPage() {
                 name="role"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>System Role</FormLabel>
+                    <FormLabel>Role</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>

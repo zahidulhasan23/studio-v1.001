@@ -118,13 +118,37 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    if (!mounted || !currentOrganization || !currentOrganization.activePages) return navItems;
-    return navItems.filter(item => currentOrganization.activePages?.includes(item.href));
-  }, [currentOrganization, mounted]);
+    if (!mounted || !userData) return [];
+    const role = userData.role;
+    
+    return navItems.filter(item => {
+      // Global Admin sees everything
+      if (isGlobalAdmin) return true;
+
+      // Restricted Categories, Users, Settings
+      const adminOnly = ['/categories', '/users', '/settings'];
+      if (adminOnly.includes(item.href)) return false;
+
+      // Upload File restricted to Admin/Contributor
+      if (item.href === '/upload-file') {
+        return role === 'Admin' || role === 'Contributor';
+      }
+
+      // Viewer items
+      const commonPages = [
+        '/dashboard', '/income', '/expenses', '/donations', 
+        '/bank-transactions', '/liabilities', '/balance-sheet', 
+        '/reports', '/profile'
+      ];
+      
+      return commonPages.includes(item.href);
+    });
+  }, [userData, mounted, isGlobalAdmin]);
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pt-[18px]">
+        {/* Consistent Shell for Server/Client */}
         <div className="flex items-center gap-2 p-2 text-primary cursor-default">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2]">
@@ -133,6 +157,7 @@ export default function AppSidebar() {
           </div>
         </div>
 
+        {/* Dynamic Org Switcher (Client-side Only to avoid hydration mismatch) */}
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden h-10">
           {mounted && userData ? (
             <DropdownMenu>
@@ -189,16 +214,22 @@ export default function AppSidebar() {
                   <Link href="/profile"><CircleUser /><span className="truncate">{userData?.name || 'Profile'}</span></Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'} className="pl-3">
-                  <Link href="/users"><Users /><span>Users</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'} className="pl-3">
-                  <Link href="/settings"><Settings /><span>Settings</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              
+              {isGlobalAdmin && (
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'} className="pl-3">
+                      <Link href="/users"><Users /><span>Users</span></Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'} className="pl-3">
+                      <Link href="/settings"><Settings /><span>Settings</span></Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
+              )}
+              
               <SidebarMenuItem>
                 <SidebarMenuButton onClick={handleLogout} tooltip="Logout" className="pl-3">
                   <LogOut /><span>Logout</span>
