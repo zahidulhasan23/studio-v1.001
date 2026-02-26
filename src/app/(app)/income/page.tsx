@@ -464,7 +464,7 @@ export default function IncomePage() {
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Proof</TableHead>
+                  <TableHead className="text-center">Proof</TableHead>
                   <TableHead className="w-[100px]"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -479,17 +479,27 @@ export default function IncomePage() {
                       <TableCell className="text-right text-primary font-semibold">
                         {formatCurrency(t.amount)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-center">
                         {t.proofUrl ? (
-                          <Button variant="outline" size="sm" onClick={() => viewProof(t.proofUrl!)}>
-                            <Eye className="mr-1 h-3 w-3" />
-                            View Proof
+                          <Button 
+                            variant="outline" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            onClick={() => viewProof(t.proofUrl!)}
+                            title="View Proof"
+                          >
+                            <Eye className="h-4 w-4" />
                           </Button>
                         ) : (
                           canAddEdit && (
-                            <Button variant="ghost" size="sm" onClick={() => openAddProof(t)}>
-                              <LinkIcon className="mr-1 h-3 w-3" />
-                              Add Proof
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => openAddProof(t)}
+                              title="Add Proof"
+                            >
+                              <LinkIcon className="h-4 w-4" />
                             </Button>
                           )
                         )}
