@@ -79,8 +79,9 @@ import {
   deleteDoc,
   doc,
   Timestamp,
+  increment,
 } from 'firebase/firestore';
-import type { Liability } from '@/lib/types';
+import type { Liability, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -236,6 +237,13 @@ export default function LiabilitiesPage() {
 
   const { data: liabilities, loading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
 
+  const bankAccountsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
+  }, [firestore, userData?.organizationId]);
+
+  const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
+
   const filteredAndSortedLiabilities = useMemo(() => {
     if (!liabilities) return [];
 
@@ -342,6 +350,13 @@ export default function LiabilitiesPage() {
     if (dialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/liabilities`), liabilityData)
         .then(() => {
+          // Increase cash balance when a new liability is added
+          const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
+          if (cashAccount) {
+            updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
+              currentBalance: increment(Number(values.originalAmount))
+            });
+          }
           toast({ title: 'Liability recorded' });
           setIsDialogOpen(false);
         })

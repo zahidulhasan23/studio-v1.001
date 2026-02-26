@@ -42,6 +42,16 @@ export const createUserProfile = async (user: User) => {
           ]
         });
         orgId = newOrg.id;
+
+        // Create default Cash account for new organization
+        await addDoc(collection(firestore, `organizations/${orgId}/bankAccounts`), {
+          organizationId: orgId,
+          accountName: 'Cash in Hand',
+          bankName: 'Physical Cash',
+          lastFourDigits: '0000',
+          currentBalance: 0
+        });
+
       } else {
         orgId = querySnapshot.docs[0].id;
       }

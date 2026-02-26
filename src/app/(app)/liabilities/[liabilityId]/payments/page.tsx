@@ -58,7 +58,7 @@ import {
   increment,
   updateDoc,
 } from 'firebase/firestore';
-import type { Liability, LiabilityPayment } from '@/lib/types';
+import type { Liability, LiabilityPayment, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -100,6 +100,13 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
 
   const { data: payments, loading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
 
+  const bankAccountsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
+  }, [firestore, userData?.organizationId]);
+
+  const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
+
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: {
@@ -129,6 +136,15 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
         updateDoc(liabilityRef, {
           currentBalance: increment(-Number(values.amount))
         });
+
+        // Decrease cash balance when a payment is made
+        const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
+        if (cashAccount) {
+          updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
+            currentBalance: increment(-Number(values.amount))
+          });
+        }
+
         toast({ title: 'Payment recorded' });
         setIsDialogOpen(false);
         form.reset();
@@ -151,6 +167,15 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
         updateDoc(liabilityRef, {
           currentBalance: increment(payment.amount)
         });
+
+        // Optionally reverse the cash balance change (if deleting a payment implies restoring cash)
+        const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
+        if (cashAccount) {
+          updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
+            currentBalance: increment(payment.amount)
+          });
+        }
+
         toast({ title: 'Payment removed' });
       })
       .catch((err) => {
