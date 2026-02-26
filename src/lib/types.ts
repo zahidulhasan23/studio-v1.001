@@ -23,7 +23,7 @@ export type UserProfile = {
 
 export type Transaction = {
   id: string;
-  type: 'Income' | 'Expense';
+  type: 'Income' | 'Expense' | 'Liability';
   amount: number;
   date: Timestamp | Date;
   description: string;
@@ -36,7 +36,7 @@ export type Transaction = {
 export type Category = {
   id: string;
   name: string;
-  type: 'Income' | 'Expense';
+  type: 'Income' | 'Expense' | 'Liability';
   icon: string; // Icon name from lucide-react
   organizationId: string;
 };

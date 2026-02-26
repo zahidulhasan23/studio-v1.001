@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent that suggests categories for financial transactions.
@@ -13,10 +14,10 @@ import {z} from 'genkit';
 const AICategorySuggestionInputSchema = z.object({
   description: z
     .string()
-    .describe('The description of the transaction (income or expense).'),
+    .describe('The description of the transaction (income, expense, or liability).'),
   transactionType: z
-    .enum(['income', 'expense'])
-    .describe('The type of transaction (income or expense).'),
+    .enum(['income', 'expense', 'liability'])
+    .describe('The type of transaction (income, expense, or liability).'),
   availableCategories: z
     .array(z.string())
     .describe('A list of available categories for the transaction.'),
