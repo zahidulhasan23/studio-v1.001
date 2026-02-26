@@ -50,6 +50,16 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Form,
   FormControl,
   FormField,
@@ -147,11 +157,7 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
     const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
     return (
       <div className="w-full h-full bg-muted">
-        <iframe
-          src={viewerUrl}
-          className="w-full h-full border-none"
-          title="Expense Proof PDF"
-        />
+        <iframe src={viewerUrl} className="w-full h-full border-none" title="Expense Proof PDF" />
       </div>
     );
   }
@@ -173,15 +179,7 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
         }}
         className="flex items-center justify-center w-full h-full"
       >
-        <img
-          src={url}
-          alt="Proof"
-          className="max-w-full max-h-full object-contain pointer-events-none"
-          draggable={false}
-          onError={(e) => {
-            e.currentTarget.src = 'https://placehold.co/600x400?text=Invalid+Image+URL';
-          }}
-        />
+        <img src={url} alt="Proof" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
       </div>
     </div>
   );
@@ -203,12 +201,10 @@ export default function ExpensesPage() {
   const [sortBy, setSortBy] = useState<'date' | 'category'>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  const [isAddProofOpen, setIsAddProofOpen] = useState(false);
-  const [targetTxForProof, setTargetTxForProof] = useState<Expense | null>(null);
-  const [proofUrlInput, setProofUrlInput] = useState('');
-
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const viewerRef = useRef<ProofViewerHandle>(null);
 
@@ -248,17 +244,11 @@ export default function ExpensesPage() {
 
   const filteredAndSortedExpenses = useMemo(() => {
     if (!expenses) return [];
-
     let result = [...expenses];
-
     if (searchTerm) {
       const lowerSearch = searchTerm.toLowerCase();
-      result = result.filter(t =>
-        t.description.toLowerCase().includes(lowerSearch) ||
-        t.category.toLowerCase().includes(lowerSearch)
-      );
+      result = result.filter(t => t.description.toLowerCase().includes(lowerSearch) || t.category.toLowerCase().includes(lowerSearch));
     }
-
     result.sort((a, b) => {
       if (sortBy === 'date') {
         const dateA = (a.date as any).toDate ? (a.date as any).toDate().getTime() : new Date(a.date).getTime();
@@ -272,59 +262,25 @@ export default function ExpensesPage() {
         return 0;
       }
     });
-
     return result;
   }, [expenses, searchTerm, sortBy, sortOrder]);
 
-  const handleOpenAdd = () => {
-    setDialogMode('add');
-    setSelectedExpense(null);
-    form.reset({
-      amount: '',
-      date: new Date().toISOString().split('T')[0],
-      description: '',
-      category: '',
-      proofUrl: '',
-    });
-    setIsDialogOpen(true);
+  const confirmDelete = (id: string) => {
+    setDeleteTargetId(id);
+    setIsDeleteDialogOpen(true);
   };
 
-  const handleOpenEdit = (expense: Expense) => {
-    setDialogMode('edit');
-    setSelectedExpense(expense);
-    const dateStr = (expense.date as any).toDate 
-      ? (expense.date as any).toDate().toISOString().split('T')[0]
-      : new Date(expense.date).toISOString().split('T')[0];
-    
-    form.reset({
-      amount: expense.amount.toString(),
-      date: dateStr,
-      description: expense.description,
-      category: expense.category,
-      proofUrl: expense.proofUrl || '',
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleDelete = (expenseId: string) => {
-    if (!firestore || !userData?.organizationId) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, expenseId);
-    
+  const handleDelete = () => {
+    if (!firestore || !userData?.organizationId || !deleteTargetId) return;
+    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, deleteTargetId);
     deleteDoc(docRef)
-      .then(() => {
-        toast({ title: 'Expense deleted' });
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        }));
-      });
+      .then(() => toast({ title: 'Expense deleted' }))
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })));
+    setIsDeleteDialogOpen(false);
   };
 
   const onSubmit = (values: ExpenseFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
-
     const expenseData = {
       amount: Number(values.amount),
       date: Timestamp.fromDate(new Date(values.date)),
@@ -334,175 +290,47 @@ export default function ExpensesPage() {
       organizationId: userData.organizationId,
       userId: user.uid,
     };
-
     if (dialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData)
-        .then(() => {
-          toast({ title: 'Expense added' });
-          setIsDialogOpen(false);
-        })
-        .catch((err) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: `organizations/${userData.organizationId}/expenses`,
-            operation: 'create',
-            requestResourceData: expenseData,
-          }));
-        });
+      addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData).then(() => { toast({ title: 'Expense added' }); setIsDialogOpen(false); });
     } else if (selectedExpense) {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, selectedExpense.id);
-      updateDoc(docRef, expenseData)
-        .then(() => {
-          toast({ title: 'Expense updated' });
-          setIsDialogOpen(false);
-        })
-        .catch((err) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: docRef.path,
-            operation: 'update',
-            requestResourceData: expenseData,
-          }));
-        });
+      updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, selectedExpense.id), expenseData).then(() => { toast({ title: 'Expense updated' }); setIsDialogOpen(false); });
     }
-  };
-
-  const handleAiSuggest = async () => {
-    const description = form.getValues('description');
-    if (!description || !categories || categories.length === 0) return;
-    setIsAiLoading(true);
-    const result = await suggestCategory({
-      description,
-      transactionType: 'expense',
-      availableCategories: categories.map(c => c.name),
-    });
-    setIsAiLoading(false);
-    if (result.success && result.data) {
-      form.setValue('category', result.data.suggestedCategory);
-    }
-  };
-
-  const openAddProof = (tx: Expense) => {
-    setTargetTxForProof(tx);
-    setProofUrlInput(tx.proofUrl || '');
-    setIsAddProofOpen(true);
-  };
-
-  const saveProofUrl = () => {
-    if (!firestore || !userData?.organizationId || !targetTxForProof) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, targetTxForProof.id);
-    updateDoc(docRef, { proofUrl: proofUrlInput })
-      .then(() => {
-        toast({ title: 'Proof saved' });
-        setIsAddProofOpen(false);
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'update',
-          requestResourceData: { proofUrl: proofUrlInput },
-        }));
-      });
-  };
-
-  const viewProof = (tx: Expense) => {
-    setViewingExpense(tx);
-    setIsProofViewOpen(true);
-  };
-
-  const handleDeleteProof = () => {
-    if (!firestore || !userData?.organizationId || !viewingExpense) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingExpense.id);
-    updateDoc(docRef, { proofUrl: '' })
-      .then(() => {
-        toast({ title: 'Proof deleted' });
-        setIsProofViewOpen(false);
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'update',
-          requestResourceData: { proofUrl: '' },
-        }));
-      });
   };
 
   return (
     <>
       <PageHeader title="Expenses" description="Manage your organization's expenses.">
-        {canEdit && (
-          <Button onClick={handleOpenAdd}>
-            <PlusCircle className="mr-2 h-4 w-4" /> Add Expense
-          </Button>
-        )}
+        {canEdit && <Button onClick={() => { setDialogMode('add'); setSelectedExpense(null); form.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', category: '', proofUrl: '' }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense</Button>}
       </PageHeader>
 
       <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
             <CardTitle>Expense Log</CardTitle>
-            <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
-              <div className="relative w-full md:w-[250px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-              </div>
-              <div className="flex gap-2">
-                <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="date">Date</SelectItem>
-                    <SelectItem value="category">Category</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
-                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="desc">Desc</SelectItem>
-                    <SelectItem value="asc">Asc</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            <div className="relative w-full md:w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
           </div>
         </CardHeader>
         <CardContent className="text-sm">
-          {expenseLoading ? (
-            <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>
-          ) : (
+          {expenseLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div> : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[120px]">Date</TableHead>
-                  <TableHead className="w-[130px]">Category</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right w-[120px]">Amount</TableHead>
-                  <TableHead className="text-center w-[80px]">Proof</TableHead>
-                  <TableHead className="w-[60px]"></TableHead>
-                </TableRow>
-              </TableHeader>
+              <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredAndSortedExpenses.map((t) => {
                   const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="whitespace-nowrap text-sm">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
-                      <TableCell className="text-sm font-medium">{t.description}</TableCell>
-                      <TableCell className="text-right text-sm text-destructive font-semibold">{formatCurrency(t.amount)}</TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex justify-center">
-                          {t.proofUrl ? (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => viewProof(t)}><Eye className="h-4 w-4" /></Button>
-                          ) : (
-                            canEdit && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openAddProof(t)}><LinkIcon className="h-4 w-4" /></Button>
-                          )}
-                        </div>
-                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="text-muted-foreground">{t.category}</TableCell>
+                      <TableCell className="font-medium">{t.description}</TableCell>
+                      <TableCell className="text-right text-destructive font-semibold">{formatCurrency(t.amount)}</TableCell>
+                      <TableCell className="text-center">{t.proofUrl && <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { setViewingExpense(t); setIsProofViewOpen(true); }}><Eye className="h-4 w-4" /></Button>}</TableCell>
                       <TableCell>
                         {(canEdit || canDelete) && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedExpense(t); const dStr = (t.date as any).toDate ? (t.date as any).toDate().toISOString().split('T')[0] : new Date(t.date).toISOString().split('T')[0]; form.reset({ amount: t.amount.toString(), date: dStr, description: t.description, category: t.category, proofUrl: t.proofUrl || '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
@@ -518,7 +346,7 @@ export default function ExpensesPage() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add Expense' : 'Edit Expense'}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Expense</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -533,70 +361,34 @@ export default function ExpensesPage() {
                 <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="category" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex justify-between items-center">Category <Button type="button" variant="ghost" size="sm" onClick={handleAiSuggest} disabled={isAiLoading}><Sparkles className="h-3 w-3 mr-1" /> AI Suggest</Button></FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl>
-                    <SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                </FormItem>
+                <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Proof URL (Optional)</FormLabel>
-                  <FormControl><Input placeholder="https://..." {...field} /></FormControl>
-                  <FormDescription>Link to an image or PDF of the transaction proof.</FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
               )} />
-              <DialogFooter><Button type="submit">{dialogMode === 'add' ? 'Add' : 'Save'}</Button></DialogFooter>
+              <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isAddProofOpen} onOpenChange={setIsAddProofOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Proof Link</DialogTitle></DialogHeader>
-          <div className="py-4"><Label className="text-sm">URL</Label><Input className="text-sm" value={proofUrlInput} onChange={(e) => setProofUrlInput(e.target.value)} /></div>
-          <DialogFooter><Button onClick={saveProofUrl}>Save</Button></DialogFooter>
+      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col">
+          <DialogHeader className="p-4 border-b"><DialogTitle>View Proof</DialogTitle></DialogHeader>
+          <div className="flex-1 overflow-hidden bg-muted">{viewingExpense?.proofUrl && <ProofViewer ref={viewerRef} url={viewingExpense.proofUrl} />}</div>
+          <div className="p-4 border-t flex justify-between bg-background">
+            <Button variant="outline" onClick={() => window.open(viewingExpense?.proofUrl, '_blank')}><ExternalLink className="mr-2 h-4 w-4" /> New Tab</Button>
+            <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
+          </div>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isProofViewOpen} onOpenChange={setIsProofViewOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
-            <DialogTitle className="text-lg font-semibold">View Proof</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 relative overflow-hidden bg-muted">
-            {viewingExpense?.proofUrl && <ProofViewer ref={viewerRef} url={viewingExpense.proofUrl} />}
-          </div>
-          <div className="p-4 border-t flex justify-between bg-background">
-            <div className="flex gap-2">
-              {!viewingExpense?.proofUrl?.toLowerCase().includes('.pdf') && (
-                <>
-                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="secondary" onClick={() => viewerRef.current?.reset()}><RotateCcw className="h-4 w-4" /></Button>
-                </>
-              )}
-              {canEdit && (
-                <Button variant="destructive" size="icon" onClick={handleDeleteProof}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-            <div className="flex gap-2">
-              {viewingExpense?.proofUrl && (
-                <Button variant="outline" onClick={() => window.open(viewingExpense.proofUrl, '_blank')}>
-                  <ExternalLink className="mr-2 h-4 w-4" /> New Tab
-                </Button>
-              )}
-              <Button onClick={() => setIsProofViewOpen(false)}>Close</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
