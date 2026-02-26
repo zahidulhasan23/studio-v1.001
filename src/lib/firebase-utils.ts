@@ -1,10 +1,10 @@
-import { doc, setDoc, getDoc, getFirestore } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getFirestore, collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
-const DEFAULT_ORGANIZATION_ID = 'default-org'; 
+const DEFAULT_ORGANIZATION_NAME = 'My First Organization'; 
 
 /**
- * Ensures a user profile exists in Firestore.
+ * Ensures a user profile exists in Firestore and has a valid organization.
  * This is called on every login/auth state change.
  */
 export const createUserProfile = async (user: User) => {
@@ -14,10 +14,36 @@ export const createUserProfile = async (user: User) => {
   const userDocRef = doc(firestore, 'users', user.uid);
 
   try {
-    // Check if profile exists
     const userDoc = await getDoc(userDocRef);
 
     if (!userDoc.exists()) {
+      // First, find or create a default organization
+      const orgsRef = collection(firestore, 'organizations');
+      const q = query(orgsRef, where('name', '==', DEFAULT_ORGANIZATION_NAME));
+      const querySnapshot = await getDocs(q);
+      
+      let orgId;
+      if (querySnapshot.empty) {
+        // Create the default org if it doesn't exist
+        // Note: This might fail if rules are strict, but it's a fallback
+        const newOrg = await addDoc(orgsRef, {
+          name: DEFAULT_ORGANIZATION_NAME,
+          logo: 'Landmark',
+          activePages: [
+            '/dashboard',
+            '/income',
+            '/expenses',
+            '/donations',
+            '/reports',
+            '/categories',
+            '/upload-file'
+          ]
+        });
+        orgId = newOrg.id;
+      } else {
+        orgId = querySnapshot.docs[0].id;
+      }
+
       const { email, photoURL, displayName } = user;
       const name = displayName || (email ? email.split('@')[0] : 'New User');
       
@@ -26,17 +52,13 @@ export const createUserProfile = async (user: User) => {
           email: email || '',
           avatarUrl: photoURL || '',
           role: 'Admin',
-          organizationId: DEFAULT_ORGANIZATION_ID,
+          organizationId: orgId,
         };
 
-      // Create the user profile document.
-      // We don't try to create the organization document here from the client
-      // as it would require admin permissions and often fails for new users.
       await setDoc(userDocRef, userProfileData);
-      console.log('User profile created successfully');
+      console.log('User profile created successfully with org:', orgId);
     }
   } catch (error: any) {
-    // Log error but don't crash the app. The UI handles missing profile data.
     console.error('Profile initialization failed:', error.message);
   }
 };

@@ -1,6 +1,6 @@
-
 'use client';
 
+import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Landmark,
@@ -44,7 +44,6 @@ import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useMemo } from 'react';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -65,6 +64,11 @@ export default function AppSidebar() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const organizationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -109,27 +113,22 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    // If no organization is selected or it has no specific page config, show all enabled pages
-    if (!currentOrganization || !currentOrganization.activePages) {
-      return navItems.filter(item => !(item as any).disabled);
+    // During SSR and initial hydration, return all items or a stable subset
+    if (!mounted || !currentOrganization || !currentOrganization.activePages) {
+      return navItems;
     }
-    // Otherwise, show pages that are active for the org, plus any permanently disabled ones
     return navItems.filter(item => 
-      (item as any).disabled || (currentOrganization.activePages && currentOrganization.activePages.includes(item.href))
+      currentOrganization.activePages && currentOrganization.activePages.includes(item.href)
     );
-  }, [currentOrganization]);
+  }, [currentOrganization, mounted]);
 
-
-  const renderNavItem = (
-    item: typeof navItems[0] & { disabled?: boolean }
-  ) => {
+  const renderNavItem = (item: typeof navItems[0]) => {
     const isActive = pathname === item.href;
     return (
       <SidebarMenuItem key={item.label}>
         <SidebarMenuButton
           asChild
           isActive={isActive}
-          disabled={item.disabled}
           tooltip={item.label}
           className="pl-3"
         >
@@ -148,39 +147,43 @@ export default function AppSidebar() {
         <div className="flex items-center gap-2 p-2 text-[#1f613a] cursor-default">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2]">
-            <span className="font-semibold text-lg">GreenByte</span>
-            <span className="font-semibold text-lg">Finance</span>
+            <span className="font-semibold text-lg text-primary">GreenByte</span>
+            <span className="font-semibold text-lg text-primary">Finance</span>
           </div>
         </div>
         <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="w-full justify-between items-center text-sm h-8 border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <span className="truncate pr-2">
-                  {currentOrganization?.name ?? 'Loading...'}
-                </span>
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4"
-              side="bottom"
-              align="start"
-            >
-              {organizations?.map((org) => (
-                <DropdownMenuItem
-                  key={org.id}
-                  onSelect={() => handleOrgChange(org.id)}
-                  disabled={org.id === currentOrganization?.id}
+          {mounted ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full justify-between items-center text-sm h-8 border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
-                  {org.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <span className="truncate pr-2">
+                    {currentOrganization?.name ?? 'Select Org...'}
+                  </span>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4"
+                side="bottom"
+                align="start"
+              >
+                {organizations?.map((org) => (
+                  <DropdownMenuItem
+                    key={org.id}
+                    onSelect={() => handleOrgChange(org.id)}
+                    disabled={org.id === currentOrganization?.id}
+                  >
+                    {org.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="h-8 w-full border rounded-md bg-muted animate-pulse" />
+          )}
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -197,7 +200,7 @@ export default function AppSidebar() {
             >
               <Link href="/profile">
                 <CircleUser />
-                <span className="truncate">{userData?.name}</span>
+                <span className="truncate">{mounted ? userData?.name : 'Loading...'}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

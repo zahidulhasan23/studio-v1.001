@@ -8,16 +8,18 @@ service cloud.firestore {
     }
 
     // Helper function to check for global admin
-    // This MUST be checked first in logical OR operations to avoid get() failures on missing docs
     function isGlobalAdmin() {
       return isSignedIn() && 
              request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
     }
 
     // Helper function to check if the user belongs to the organization
+    // Use exists() check to handle cases where user profile might not be fully ready
     function isUserInOrg(orgId) {
-      return isSignedIn() &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && (
+        exists(userDocPath) && get(userDocPath).data.organizationId == orgId
+      );
     }
 
     // Users can read and write their own profile
@@ -34,8 +36,6 @@ service cloud.firestore {
 
       // Categories and Transactions subcollections
       match /{allSubcollections=**} {
-        // CRITICAL: isGlobalAdmin() comes first to prevent short-circuiting evaluation failures 
-        // when the user profile document doesn't exist yet.
         allow read, write: if isGlobalAdmin() || isUserInOrg(orgId);
       }
     }
