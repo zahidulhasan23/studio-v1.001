@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -15,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -25,7 +27,7 @@ const profileFormSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function ProfilePage() {
-  const { user, userData } = useUser();
+  const { user, userData, loading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -71,19 +73,35 @@ export default function ProfilePage() {
         });
   };
 
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-12 w-48" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
   return (
     <>
       <PageHeader
         title="Profile"
-        description="Manage your personal information and organization role."
+        description="Manage your personal settings and organizational identity."
       />
       <div className="grid gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Personal Information</CardTitle>
-            <CardDescription>
-              Update your contact details and display name.
-            </CardDescription>
+            <div className="flex items-start justify-between">
+              <div>
+                <CardTitle>Personal Information</CardTitle>
+                <CardDescription>
+                  Update your contact details and display name.
+                </CardDescription>
+              </div>
+              <Badge variant="secondary" className="px-3 py-1">
+                Role: {userData?.role || 'User'}
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent>
             <Form {...form}>
@@ -94,9 +112,9 @@ export default function ProfilePage() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Name</FormLabel>
+                        <FormLabel>Display Name</FormLabel>
                         <FormControl>
-                          <Input placeholder="Your name" {...field} />
+                          <Input placeholder="Your full name" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -107,11 +125,11 @@ export default function ProfilePage() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>Email Address</FormLabel>
                         <FormControl>
                           <Input placeholder="Your email" {...field} disabled />
                         </FormControl>
-                        <FormDescription>Email cannot be changed.</FormDescription>
+                        <FormDescription>Account email is fixed.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -124,7 +142,7 @@ export default function ProfilePage() {
                     <FormItem>
                       <FormLabel>Phone Number</FormLabel>
                       <FormControl>
-                        <Input placeholder="Your phone number" {...field} />
+                        <Input placeholder="+880..." {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -140,20 +158,25 @@ export default function ProfilePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Organization Role</CardTitle>
+            <CardTitle>Access & Permissions</CardTitle>
             <CardDescription>
-              Your assigned permissions within the organization.
+              Overview of your organizational access levels.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-4">
-              <div className="text-sm font-medium">Current Role:</div>
-              <Badge variant="secondary" className="px-3 py-1 text-sm">
-                {userData?.role || 'User'}
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between p-4 border rounded-lg bg-accent/10">
+              <div className="space-y-1">
+                <p className="text-sm font-medium leading-none">System Permissions</p>
+                <p className="text-sm text-muted-foreground">
+                  Your role is currently set to <strong>{userData?.role}</strong>.
+                </p>
+              </div>
+              <Badge variant={userData?.role === 'Admin' ? 'default' : 'outline'}>
+                {userData?.role}
               </Badge>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">
-              Roles are managed by your organization's administrator. Your role determines which pages and actions you can access.
+            <p className="text-sm text-muted-foreground">
+              Permissions are managed at the organization level. If you believe your role should be different, please contact your administrator.
             </p>
           </CardContent>
         </Card>

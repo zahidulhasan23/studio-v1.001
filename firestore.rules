@@ -15,11 +15,14 @@ service cloud.firestore {
     }
 
     // Helper function to check if the user belongs to the organization
+    // Handles both single org (legacy) and multi-org (new) membership
     function isUserInOrg(orgId) {
       return isSignedIn() && (
         isGlobalAdmin() || 
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationIds)
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId ||
+          (orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationIds)
+        ))
       );
     }
 
@@ -35,14 +38,14 @@ service cloud.firestore {
 
     // Organization data
     match /organizations/{orgId} {
+      // Allow read for signed in users to populate lists, 
+      // but recursive rules below handle specific data access.
       allow read: if isSignedIn();
       allow create: if isSignedIn();
       allow update, delete: if isGlobalAdmin() || isUserInOrg(orgId);
 
-      match /categories/{categoryId} {
-        allow read, write: if isUserInOrg(orgId);
-      }
-      match /transactions/{transactionId} {
+      // Recursive match for all subcollections (categories, transactions, etc.)
+      match /{allPaths=**} {
         allow read, write: if isUserInOrg(orgId);
       }
     }

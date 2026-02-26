@@ -7,14 +7,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCollection, useFirestore, useUser } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-import { collection, query, where, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, Organization } from '@/lib/types';
-import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal } from 'lucide-react';
+import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -93,9 +93,11 @@ export default function UsersPage() {
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore || !userData) return null;
+    // Global admin sees everyone
     if (isGlobalAdmin) {
       return collection(firestore, 'users');
     }
+    // Regular admins see people in their current org
     return query(
       collection(firestore, 'users'),
       where('organizationIds', 'array-contains', userData.organizationId)
@@ -123,7 +125,7 @@ export default function UsersPage() {
       name: userToEdit.name,
       email: userToEdit.email,
       role: userToEdit.role,
-      organizationIds: userToEdit.organizationIds || [userToEdit.organizationId],
+      organizationIds: userToEdit.organizationIds || (userToEdit.organizationId ? [userToEdit.organizationId] : []),
     });
     setIsDialogOpen(true);
   };
@@ -133,7 +135,7 @@ export default function UsersPage() {
 
     const profileData = {
       ...values,
-      organizationId: values.organizationIds[0], // Set first one as default active
+      organizationId: values.organizationIds[0], // Primary org
       avatarUrl: selectedUser?.avatarUrl || '',
     };
 
@@ -168,32 +170,52 @@ export default function UsersPage() {
     }
   };
 
+  const handleDelete = (userId: string) => {
+    if (!firestore) return;
+    const userRef = doc(firestore, 'users', userId);
+    deleteDoc(userRef)
+      .then(() => toast({ title: 'User removed' }))
+      .catch(err => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: userRef.path,
+          operation: 'delete',
+        }));
+      });
+  };
+
   const getOrgNames = (orgIds: string[]) => {
-    if (!orgIds) return 'None';
-    return orgIds.map(id => organizations?.find(o => o.id === id)?.name || 'Unknown').join(', ');
+    if (!orgIds || !organizations) return 'None';
+    return orgIds
+      .map(id => organizations.find(o => o.id === id)?.name || 'Unknown')
+      .join(', ');
   };
 
   const canManageUser = (targetUser: UserProfile) => {
+    // Cannot manage global admin unless you ARE global admin
     if (targetUser.email.toLowerCase() === GLOBAL_ADMIN_EMAIL) {
-      return isGlobalAdmin; // Only global admin can manage themselves
+      return false; 
     }
-    return isGlobalAdmin || (userData?.role === 'Admin' && targetUser.organizationIds?.includes(userData.organizationId));
+    // Global admin can manage anyone else
+    if (isGlobalAdmin) return true;
+    // Org admins can manage their own org's users
+    return userData?.role === 'Admin' && targetUser.organizationIds?.includes(userData.organizationId);
   };
 
   return (
     <>
       <PageHeader
         title="Users"
-        description={isGlobalAdmin ? "Manage all members across all organizations." : "Manage your organization's members."}
+        description={isGlobalAdmin ? "System-wide member management." : "Manage your organization's members."}
       >
         <Button onClick={handleOpenAdd}>
           <PlusCircle className="mr-2 h-4 w-4" />
           Add Member
         </Button>
       </PageHeader>
+
       <Card>
         <CardHeader>
-          <CardTitle>{isGlobalAdmin ? "All System Users" : "Organization Members"}</CardTitle>
+          <CardTitle>{isGlobalAdmin ? "All Registered Users" : "Organization Members"}</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -204,12 +226,12 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[80px]">Member</TableHead>
+                  <TableHead className="w-[80px]">Avatar</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Organizations</TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead className="w-[100px]"></TableHead>
+                  <TableHead className="w-[80px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -221,14 +243,16 @@ export default function UsersPage() {
                         <AvatarFallback><CircleUser className="h-5 w-5" /></AvatarFallback>
                       </Avatar>
                     </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="font-medium whitespace-nowrap">
                       {u.name}
                       {u.email.toLowerCase() === GLOBAL_ADMIN_EMAIL && (
                         <Badge variant="outline" className="ml-2 bg-primary/10 text-primary border-primary/20">Global Admin</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                    <TableCell className="text-xs">{getOrgNames(u.organizationIds)}</TableCell>
+                    <TableCell className="text-xs max-w-[200px] truncate">
+                      {getOrgNames(u.organizationIds || [u.organizationId])}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={u.role === 'Admin' ? 'default' : 'secondary'}>{u.role}</Badge>
                     </TableCell>
@@ -239,7 +263,13 @@ export default function UsersPage() {
                             <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleOpenEdit(u)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => handleOpenEdit(u)}>
+                              <Pencil className="mr-2 h-4 w-4" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(u.id)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       )}
@@ -255,39 +285,41 @@ export default function UsersPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add Member' : 'Edit Member'}</DialogTitle>
-            <DialogDescription>Assign roles and organizations to this member.</DialogDescription>
+            <DialogTitle>{dialogMode === 'add' ? 'Add System Member' : 'Edit Member'}</DialogTitle>
+            <DialogDescription>Assign roles and organization memberships.</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email Address</FormLabel>
-                    <FormControl><Input placeholder="john@example.com" {...field} disabled={dialogMode === 'edit'} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Full Name</FormLabel>
+                      <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email Address</FormLabel>
+                      <FormControl><Input placeholder="john@example.com" {...field} disabled={dialogMode === 'edit'} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={form.control}
                 name="role"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Role</FormLabel>
+                    <FormLabel>System Role</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>
@@ -311,14 +343,14 @@ export default function UsersPage() {
                       <FormLabel className="text-base">Assigned Organizations</FormLabel>
                       <FormDescription>Select which organizations this member can access.</FormDescription>
                     </div>
-                    <div className="grid grid-cols-2 gap-4 max-h-[200px] overflow-y-auto border p-4 rounded-md">
+                    <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto border p-4 rounded-md bg-accent/20">
                       {organizations?.map((org) => (
                         <FormField
                           key={org.id}
                           control={form.control}
                           name="organizationIds"
                           render={({ field }) => (
-                            <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                            <FormItem className="flex flex-row items-center space-x-3 space-y-0 p-1">
                               <FormControl>
                                 <Checkbox
                                   checked={field.value?.includes(org.id)}
@@ -329,7 +361,7 @@ export default function UsersPage() {
                                   }}
                                 />
                               </FormControl>
-                              <FormLabel className="font-normal">{org.name}</FormLabel>
+                              <FormLabel className="font-normal cursor-pointer">{org.name}</FormLabel>
                             </FormItem>
                           )}
                         />
@@ -343,7 +375,7 @@ export default function UsersPage() {
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {dialogMode === 'add' ? 'Add Member' : 'Save Changes'}
+                  {dialogMode === 'add' ? 'Create Member' : 'Save Changes'}
                 </Button>
               </DialogFooter>
             </form>
