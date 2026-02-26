@@ -145,12 +145,15 @@ const ProofViewer = forwardRef<ProofViewerHandle, { url: string }>(({ url }, ref
 
   if (isPdf) {
     return (
-      <div className="w-full h-full bg-muted">
-        <iframe
+      <div className="w-full h-full flex flex-col items-center justify-center bg-muted">
+        <embed
           src={url}
-          className="w-full h-full border-none"
-          title="PDF Proof"
+          type="application/pdf"
+          className="w-full h-full"
         />
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-background/80 px-4 py-2 rounded-full border shadow-sm text-xs text-muted-foreground pointer-events-none">
+          If the preview is blocked, use the "New Tab" button below.
+        </div>
       </div>
     );
   }
