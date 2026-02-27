@@ -76,6 +76,7 @@ import {
   orderBy,
   increment,
   arrayUnion,
+  where,
 } from 'firebase/firestore';
 import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -155,7 +156,11 @@ export default function DonationsPage() {
 
   const allDonorsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/donors`), orderBy('name', 'asc'));
+    return query(
+      collection(firestore, `organizations/${userData.organizationId}/donors`), 
+      where('type', '==', 'Donor'),
+      orderBy('name', 'asc')
+    );
   }, [firestore, userData?.organizationId]);
 
   const { data: allDonors, loading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
@@ -236,6 +241,7 @@ export default function DonationsPage() {
       monthlyAmount: Number(values.monthlyAmount),
       organizationId: userData.organizationId,
       status: 'Active',
+      type: 'Donor',
     };
 
     if (dialogMode === 'add') {
@@ -388,11 +394,11 @@ export default function DonationsPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <CardTitle className="text-lg">Donation Matrix - {selectedYear}</CardTitle>
-              <CardDescription>Blue checkmarks indicate paid months. Font: 0.875rem.</CardDescription>
+              <CardDescription>Visual tracker for monthly recurring donations.</CardDescription>
             </div>
             <div className="relative w-full md:w-[300px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <Input placeholder="Search donors..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
           </div>
         </CardHeader>

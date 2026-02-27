@@ -19,6 +19,7 @@ import {
   ChevronDown,
   UploadCloud,
   PieChart,
+  GraduationCap,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -55,6 +56,7 @@ const navItems = [
   { href: '/income', icon: TrendingUp, label: 'Income' },
   { href: '/expenses', icon: TrendingDown, label: 'Expenses' },
   { href: '/donations', icon: DollarSign, label: 'Monthly Donations' },
+  { href: '/student-fees', icon: GraduationCap, label: 'Student Fees' },
   { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions' },
   { href: '/liabilities', icon: ScrollText, label: 'Liabilities' },
   { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
@@ -126,15 +128,22 @@ export default function AppSidebar() {
   const filteredNavItems = useMemo(() => {
     if (!userData) return [];
     const role = userData.role;
+    const activePages = currentOrganization?.activePages || [];
     
     return navItems.filter(item => {
       if (isGlobalAdmin) return true;
+
+      // Check if page is explicitly allowed for this organization
+      if (activePages.length > 0 && !activePages.includes(item.href)) {
+        return false;
+      }
 
       const commonPages = [
         '/dashboard', 
         '/income', 
         '/expenses', 
         '/donations', 
+        '/student-fees',
         '/bank-transactions', 
         '/liabilities', 
         '/balance-sheet', 
@@ -149,7 +158,7 @@ export default function AppSidebar() {
 
       return commonPages.includes(item.href);
     });
-  }, [userData, isGlobalAdmin]);
+  }, [userData, isGlobalAdmin, currentOrganization]);
 
   return (
     <Sidebar collapsible="icon">

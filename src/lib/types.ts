@@ -44,7 +44,7 @@ export type Income = {
   organizationId: string;
   userId: string;
   proofUrl?: string;
-  donorId?: string; // Link to donor for monthly donations
+  donorId?: string; // Link to donor/student for monthly tracking
 };
 
 export type Expense = {
@@ -100,4 +100,5 @@ export type Donor = {
   monthlyAmount: number;
   status: 'Active' | 'Inactive';
   activeYears?: number[]; // Years this donor is actively participating in
+  type?: 'Donor' | 'Student'; // To distinguish between standard donors and students
 };

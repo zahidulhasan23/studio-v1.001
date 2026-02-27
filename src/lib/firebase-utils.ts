@@ -32,6 +32,7 @@ export const createUserProfile = async (user: User) => {
             '/income',
             '/expenses',
             '/donations',
+            '/student-fees',
             '/reports',
             '/reports/summary',
             '/categories',

@@ -44,6 +44,7 @@ import {
   Type,
   Check,
   Layers,
+  GraduationCap,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -103,6 +104,7 @@ const availablePageIds = [
     '/income',
     '/expenses',
     '/donations',
+    '/student-fees',
     '/reports',
     '/reports/summary',
     '/categories',
@@ -117,6 +119,7 @@ const availablePages = [
   { id: '/income', label: 'Income', icon: TrendingUp },
   { id: '/expenses', label: 'Expenses', icon: TrendingDown },
   { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
+  { id: '/student-fees', label: 'Student Fees', icon: GraduationCap },
   { id: '/reports', label: 'Reports', icon: FileText },
   { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
   { id: '/categories', label: 'Categories', icon: Shapes },
