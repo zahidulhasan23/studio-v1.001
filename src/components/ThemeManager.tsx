@@ -11,48 +11,26 @@ type Palette = {
 };
 
 const colorPalettes: Record<string, Palette> = {
-  green: {
-    background: '145 23% 94%',
-    card: '145 23% 98%',
-    primary: '145 52% 25%',
-    primaryForeground: '145 25% 95%',
-  },
-  blue: {
-    background: '210 40% 96%',
-    card: '210 40% 100%',
-    primary: '221 83% 53%',
-    primaryForeground: '210 40% 98%',
-  },
-  purple: {
-    background: '262 30% 96%',
-    card: '262 30% 100%',
-    primary: '262 83% 58%',
-    primaryForeground: '262 30% 98%',
-  },
-  orange: {
-    background: '24 30% 96%',
-    card: '24 30% 100%',
-    primary: '24 95% 53%',
-    primaryForeground: '24 30% 98%',
-  },
-  rose: {
-    background: '346 30% 96%',
-    card: '346 30% 100%',
-    primary: '346 84% 61%',
-    primaryForeground: '346 30% 98%',
-  },
-  slate: {
-    background: '215 15% 95%',
-    card: '215 15% 98%',
-    primary: '215 25% 27%',
-    primaryForeground: '215 15% 95%',
-  },
-  midnight: {
-    background: '222 47% 11%',
-    card: '222 47% 15%',
-    primary: '217 91% 60%',
-    primaryForeground: '222 47% 98%',
-  },
+  green: { background: '145 23% 94%', card: '145 23% 98%', primary: '145 52% 25%', primaryForeground: '145 25% 95%' },
+  blue: { background: '210 40% 96%', card: '210 40% 100%', primary: '221 83% 53%', primaryForeground: '210 40% 98%' },
+  purple: { background: '262 30% 96%', card: '262 30% 100%', primary: '262 83% 58%', primaryForeground: '262 30% 98%' },
+  orange: { background: '24 30% 96%', card: '24 30% 100%', primary: '24 95% 53%', primaryForeground: '24 30% 98%' },
+  rose: { background: '346 30% 96%', card: '346 30% 100%', primary: '346 84% 61%', primaryForeground: '346 30% 98%' },
+  slate: { background: '215 15% 95%', card: '215 15% 98%', primary: '215 25% 27%', primaryForeground: '215 15% 95%' },
+  midnight: { background: '222 47% 11%', card: '222 47% 15%', primary: '217 91% 60%', primaryForeground: '222 47% 98%' },
+  'forest-deep': { background: '160 30% 8%', card: '160 30% 12%', primary: '160 60% 30%', primaryForeground: '160 30% 95%' },
+  'oceania': { background: '195 30% 10%', card: '195 30% 14%', primary: '195 80% 40%', primaryForeground: '195 30% 98%' },
+  'nordic': { background: '210 20% 96%', card: '210 20% 100%', primary: '210 40% 40%', primaryForeground: '210 20% 98%' },
+  'crimson': { background: '0 10% 10%', card: '0 10% 14%', primary: '0 70% 45%', primaryForeground: '0 10% 95%' },
+  'earth': { background: '30 20% 94%', card: '30 20% 98%', primary: '30 40% 30%', primaryForeground: '30 20% 95%' },
+  'lavender': { background: '270 20% 96%', card: '270 20% 100%', primary: '270 40% 55%', primaryForeground: '270 20% 98%' },
+  'sage': { background: '120 15% 95%', card: '120 15% 98%', primary: '120 25% 35%', primaryForeground: '120 15% 95%' },
+  'solar': { background: '45 30% 96%', card: '45 30% 100%', primary: '45 80% 45%', primaryForeground: '45 30% 98%' },
+  'cyber': { background: '230 40% 6%', card: '230 40% 10%', primary: '180 100% 45%', primaryForeground: '230 40% 98%' },
+  'coffee': { background: '20 25% 12%', card: '20 25% 16%', primary: '20 40% 40%', primaryForeground: '20 25% 95%' },
+  'ghost': { background: '0 0% 98%', card: '0 0% 100%', primary: '0 0% 15%', primaryForeground: '0 0% 100%' },
+  'royal': { background: '220 40% 10%', card: '220 40% 14%', primary: '45 70% 50%', primaryForeground: '220 40% 10%' },
+  'indigo': { background: '240 20% 96%', card: '240 20% 100%', primary: '240 60% 50%', primaryForeground: '240 20% 98%' },
 };
 
 const fontMap: Record<string, string> = {
@@ -66,6 +44,12 @@ const fontMap: Record<string, string> = {
   merriweather: "'Merriweather', serif",
   oswald: "'Oswald', sans-serif",
   lato: "'Lato', sans-serif",
+  opensans: "'Open Sans', sans-serif",
+  quicksand: "'Quicksand', sans-serif",
+  raleway: "'Raleway', sans-serif",
+  librebaskerville: "'Libre Baskerville', serif",
+  ubuntu: "'Ubuntu', sans-serif",
+  lora: "'Lora', serif",
 };
 
 export function ThemeManager() {
@@ -105,8 +89,12 @@ export function ThemeManager() {
       root.style.setProperty('--sidebar-border', '0 0% 100% / 0.1');
       root.style.setProperty('--sidebar-ring', palette.primaryForeground);
 
-      // Handle dark mode variations for the rest of the UI
-      if (color === 'midnight') {
+      // Smart Foreground Detection
+      // Logic: If lightness (3rd HSL value) is less than 50, use light text
+      const parts = palette.background.split(' ');
+      const lightness = parseInt(parts[2].replace('%', ''));
+      
+      if (lightness < 50) {
         root.style.setProperty('--foreground', '210 40% 98%');
         root.style.setProperty('--card-foreground', '210 40% 98%');
         root.style.setProperty('--muted-foreground', '215 20% 65%');

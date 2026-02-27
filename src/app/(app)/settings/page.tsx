@@ -132,9 +132,15 @@ const fonts = [
   { id: 'nunito', name: 'Nunito', description: 'Rounded' },
   { id: 'montserrat', name: 'Montserrat', description: 'Bold' },
   { id: 'lato', name: 'Lato', description: 'Professional' },
+  { id: 'opensans', name: 'Open Sans', description: 'Readable' },
+  { id: 'quicksand', name: 'Quicksand', description: 'Soft Rounded' },
+  { id: 'raleway', name: 'Raleway', description: 'Elegant' },
   { id: 'oswald', name: 'Oswald', description: 'Condensed' },
   { id: 'merriweather', name: 'Merriweather', description: 'Classic Serif' },
   { id: 'playfair', name: 'Playfair', description: 'Sophisticated' },
+  { id: 'librebaskerville', name: 'Libre Baskerville', description: 'Academic' },
+  { id: 'ubuntu', name: 'Ubuntu', description: 'Technical' },
+  { id: 'lora', name: 'Lora', description: 'Literary' },
   { id: 'fira', name: 'Fira Code', description: 'Technical' },
 ];
 
@@ -146,6 +152,19 @@ const colorPalettes = [
   { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#e11d48]', 'bg-[#e11d48]'] },
   { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#334155]', 'bg-[#334155]'] },
   { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#3b82f6]', 'bg-[#3b82f6]'] },
+  { id: 'forest-deep', name: 'Deep Forest', colors: ['bg-[#05140a]', 'bg-[#1a4d2e]', 'bg-[#1a4d2e]'] },
+  { id: 'oceania', name: 'Deep Oceania', colors: ['bg-[#071a1f]', 'bg-[#0e7490]', 'bg-[#0e7490]'] },
+  { id: 'nordic', name: 'Nordic Clean', colors: ['bg-[#f0f4f8]', 'bg-[#3b5998]', 'bg-[#3b5998]'] },
+  { id: 'crimson', name: 'Crimson Night', colors: ['bg-[#1a0505]', 'bg-[#991b1b]', 'bg-[#991b1b]'] },
+  { id: 'earth', name: 'Terra Clay', colors: ['bg-[#fdf8f4]', 'bg-[#78350f]', 'bg-[#78350f]'] },
+  { id: 'lavender', name: 'Soft Lavender', colors: ['bg-[#faf5ff]', 'bg-[#7c3aed]', 'bg-[#7c3aed]'] },
+  { id: 'sage', name: 'Nature Sage', colors: ['bg-[#f1f8f1]', 'bg-[#365314]', 'bg-[#365314]'] },
+  { id: 'solar', name: 'Warm Solar', colors: ['bg-[#fffbeb]', 'bg-[#b45309]', 'bg-[#b45309]'] },
+  { id: 'cyber', name: 'Cyber Neon', colors: ['bg-[#020617]', 'bg-[#06b6d4]', 'bg-[#06b6d4]'] },
+  { id: 'coffee', name: 'Rich Espresso', colors: ['bg-[#170f0a]', 'bg-[#451a03]', 'bg-[#451a03]'] },
+  { id: 'ghost', name: 'Ghost White', colors: ['bg-[#fafafa]', 'bg-[#171717]', 'bg-[#171717]'] },
+  { id: 'royal', name: 'Royal Gold', colors: ['bg-[#0f172a]', 'bg-[#eab308]', 'bg-[#eab308]'] },
+  { id: 'indigo', name: 'Classic Indigo', colors: ['bg-[#f5f7ff]', 'bg-[#4338ca]', 'bg-[#4338ca]'] },
 ];
 
 function ManagePagesDialog({
@@ -283,12 +302,12 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
-            <CardDescription>Customize the application's font and color theme.</CardDescription>
+            <CardDescription>Customize the application's typography and deep color themes.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-10">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> Font Family</div>
-              <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> Typography</div>
+              <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
                 {fonts.map((f) => (
                   <button
                     key={f.id}
@@ -298,7 +317,7 @@ export default function SettingsPage() {
                       userData?.appearance?.font === f.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-sm" : "border-border bg-card"
                     )}
                   >
-                    <span className="font-bold text-base block group-hover:scale-110 transition-transform">Aa</span>
+                    <span className="font-bold text-lg block group-hover:scale-110 transition-transform">Aa</span>
                     <span className="text-[10px] text-muted-foreground mt-1 truncate w-full">{f.name}</span>
                   </button>
                 ))}
@@ -306,8 +325,8 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette (Environment Theme)</div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Environment (20 Modern Themes)</div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 {colorPalettes.map((p) => (
                   <button
                     key={p.id}
@@ -323,10 +342,10 @@ export default function SettingsPage() {
                           <div key={i} className={cn("h-6 w-6 rounded-full border border-white/20 shadow-sm", c)} />
                         ))}
                       </div>
-                      <span className="font-bold text-sm">{p.name}</span>
+                      <span className="font-bold text-sm truncate">{p.name}</span>
                     </div>
                     <div className="w-full flex items-center justify-between">
-                       <span className="text-[10px] text-muted-foreground">Bg, Primary & Sidebar</span>
+                       <span className="text-[10px] text-muted-foreground">3-Layer Sync</span>
                        {userData?.appearance?.color === p.id && <Check className="h-4 w-4 text-primary" />}
                     </div>
                   </button>
