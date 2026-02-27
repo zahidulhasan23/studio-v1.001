@@ -639,7 +639,7 @@ export default function StudentFeesPage() {
                     <TableRow key={row.student.id} className={`hover:bg-muted/5 transition-colors group ${row.student.status === 'Inactive' ? 'opacity-50' : ''}`}>
                       <TableCell className="text-muted-foreground">{row.student.studentId || '-'}</TableCell>
                       <TableCell className="font-semibold py-3">
-                        <button onClick={() => {setSelectedStudent(row.student); setIsStudentDetailsOpen(true);}} className="hover:underline">
+                        <button onClick={() => {setSelectedStudent(row.student); setIsStudentDetailsOpen(true);}} className="hover:underline text-left">
                           {row.student.name}
                         </button>
                       </TableCell>

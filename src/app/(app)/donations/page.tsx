@@ -577,7 +577,7 @@ export default function MonthlyDonationsPage() {
                   {donationMatrix.map((row) => (
                     <TableRow key={row.donor.id} className={`hover:bg-muted/5 transition-colors group ${row.donor.status === 'Inactive' ? 'opacity-50' : ''}`}>
                       <TableCell className="font-semibold py-3">
-                        <button onClick={() => {setSelectedDonor(row.donor); setIsDonorDetailsOpen(true);}} className="hover:underline">
+                        <button onClick={() => {setSelectedDonor(row.donor); setIsDonorDetailsOpen(true);}} className="hover:underline text-left">
                           {row.donor.name}
                         </button>
                       </TableCell>
@@ -638,6 +638,7 @@ export default function MonthlyDonationsPage() {
         </CardContent>
       </Card>
 
+      {/* Popups & Dialogs */}
       <Dialog open={isViewPaymentOpen} onOpenChange={setIsViewPaymentOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>Payment Details</DialogTitle></DialogHeader>

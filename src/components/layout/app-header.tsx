@@ -16,7 +16,7 @@ export default function AppHeader() {
         </span>
       </div>
 
-      <div className="w-9" /> {/* Spacer to balance the hamburger */}
+      <div className="w-9" />
     </header>
   );
 }

@@ -143,7 +143,6 @@ export default function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r">
-      {/* Desktop-only toggle button inside the sidebar rail */}
       <Button
         variant="ghost"
         size="icon"
