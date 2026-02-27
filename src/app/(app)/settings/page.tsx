@@ -44,9 +44,6 @@ import {
   Type,
   Check,
   Layers,
-  Apple,
-  Smartphone,
-  Window,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -149,37 +146,36 @@ const fonts = [
 ];
 
 const colorPalettes = [
-  { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#1a4d2e]'] },
-  { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#2563eb]'] },
-  { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#9333ea]'] },
-  { id: 'orange', name: 'Sunset Glow', colors: ['bg-[#fff7f0]', 'bg-[#f97316]'] },
-  { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#e11d48]'] },
-  { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#334155]'] },
-  { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#3b82f6]'] },
-  { id: 'forest-deep', name: 'Deep Forest', colors: ['bg-[#05140a]', 'bg-[#1a4d2e]'] },
-  { id: 'oceania', name: 'Deep Oceania', colors: ['bg-[#071a1f]', 'bg-[#0e7490]'] },
-  { id: 'nordic', name: 'Nordic Clean', colors: ['bg-[#f0f4f8]', 'bg-[#3b5998]'] },
-  { id: 'crimson', name: 'Crimson Night', colors: ['bg-[#1a0505]', 'bg-[#991b1b]'] },
-  { id: 'earth', name: 'Terra Clay', colors: ['bg-[#fdf8f4]', 'bg-[#78350f]'] },
-  { id: 'lavender', name: 'Soft Lavender', colors: ['bg-[#faf5ff]', 'bg-[#7c3aed]'] },
-  { id: 'sage', name: 'Nature Sage', colors: ['bg-[#f1f8f1]', 'bg-[#365314]'] },
-  { id: 'solar', name: 'Warm Solar', colors: ['bg-[#fffbeb]', 'bg-[#b45309]'] },
-  { id: 'cyber', name: 'Cyber Neon', colors: ['bg-[#020617]', 'bg-[#06b6d4]'] },
-  { id: 'coffee', name: 'Rich Espresso', colors: ['bg-[#170f0a]', 'bg-[#451a03]'] },
-  { id: 'ghost', name: 'Ghost White', colors: ['bg-[#fafafa]', 'bg-[#171717]'] },
-  { id: 'royal', name: 'Royal Gold', colors: ['bg-[#0f172a]', 'bg-[#eab308]'] },
-  { id: 'indigo', name: 'Classic Indigo', colors: ['bg-[#f5f7ff]', 'bg-[#4338ca]'] },
-  // New Palettes
-  { id: 'apple-light', name: 'Apple Light', colors: ['bg-[#fafafa]', 'bg-[#000000]'] },
-  { id: 'apple-dark', name: 'Apple Dark', colors: ['bg-[#0d0d0d]', 'bg-[#f5f5f7]'] },
-  { id: 'windows-light', name: 'Windows Light', colors: ['bg-[#f3f3f3]', 'bg-[#0078d4]'] },
-  { id: 'windows-dark', name: 'Windows Dark', colors: ['bg-[#202020]', 'bg-[#60cdff]'] },
-  { id: 'pixel-light', name: 'Pixel Light', colors: ['bg-[#fff8f6]', 'bg-[#ff5722]'] },
-  { id: 'pixel-dark', name: 'Pixel Dark', colors: ['bg-[#1a1c1e]', 'bg-[#ff8a65]'] },
-  { id: 'material-deep', name: 'Material Deep', colors: ['bg-[#121212]', 'bg-[#bb86fc]'] },
-  { id: 'titanium', name: 'Titanium', colors: ['bg-[#262626]', 'bg-[#d4d4d4]'] },
-  { id: 'midnight-oled', name: 'Midnight OLED', colors: ['bg-[#000000]', 'bg-[#2196f3]'] },
-  { id: 'nordic-night', name: 'Nordic Night', colors: ['bg-[#1a1b26]', 'bg-[#7aa2f7]'] },
+  { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#ffffff]', 'bg-[#1a4d2e]'] },
+  { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#ffffff]', 'bg-[#2563eb]'] },
+  { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#ffffff]', 'bg-[#9333ea]'] },
+  { id: 'orange', name: 'Sunset Glow', colors: ['bg-[#fff7f0]', 'bg-[#ffffff]', 'bg-[#f97316]'] },
+  { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#ffffff]', 'bg-[#e11d48]'] },
+  { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#ffffff]', 'bg-[#334155]'] },
+  { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#0f172a]', 'bg-[#3b82f6]'] },
+  { id: 'forest-deep', name: 'Deep Forest', colors: ['bg-[#05140a]', 'bg-[#0a2414]', 'bg-[#1a4d2e]'] },
+  { id: 'oceania', name: 'Deep Oceania', colors: ['bg-[#071a1f]', 'bg-[#0c2a30]', 'bg-[#0e7490]'] },
+  { id: 'nordic', name: 'Nordic Clean', colors: ['bg-[#f0f4f8]', 'bg-[#ffffff]', 'bg-[#3b5998]'] },
+  { id: 'crimson', name: 'Crimson Night', colors: ['bg-[#1a0505]', 'bg-[#2a0a0a]', 'bg-[#991b1b]'] },
+  { id: 'earth', name: 'Terra Clay', colors: ['bg-[#fdf8f4]', 'bg-[#ffffff]', 'bg-[#78350f]'] },
+  { id: 'lavender', name: 'Soft Lavender', colors: ['bg-[#faf5ff]', 'bg-[#ffffff]', 'bg-[#7c3aed]'] },
+  { id: 'sage', name: 'Nature Sage', colors: ['bg-[#f1f8f1]', 'bg-[#ffffff]', 'bg-[#365314]'] },
+  { id: 'solar', name: 'Warm Solar', colors: ['bg-[#fffbeb]', 'bg-[#ffffff]', 'bg-[#b45309]'] },
+  { id: 'cyber', name: 'Cyber Neon', colors: ['bg-[#020617]', 'bg-[#0a0f1e]', 'bg-[#06b6d4]'] },
+  { id: 'coffee', name: 'Rich Espresso', colors: ['bg-[#170f0a]', 'bg-[#231812]', 'bg-[#451a03]'] },
+  { id: 'ghost', name: 'Ghost White', colors: ['bg-[#fafafa]', 'bg-[#ffffff]', 'bg-[#171717]'] },
+  { id: 'royal', name: 'Royal Gold', colors: ['bg-[#0f172a]', 'bg-[#1e293b]', 'bg-[#eab308]'] },
+  { id: 'indigo', name: 'Classic Indigo', colors: ['bg-[#f5f7ff]', 'bg-[#ffffff]', 'bg-[#4338ca]'] },
+  { id: 'apple-light', name: 'Apple Light', colors: ['bg-[#fafafa]', 'bg-[#ffffff]', 'bg-[#000000]'] },
+  { id: 'apple-dark', name: 'Apple Dark', colors: ['bg-[#0d0d0d]', 'bg-[#1a1a1a]', 'bg-[#f5f5f7]'] },
+  { id: 'windows-light', name: 'Windows Light', colors: ['bg-[#f3f3f3]', 'bg-[#ffffff]', 'bg-[#0078d4]'] },
+  { id: 'windows-dark', name: 'Windows Dark', colors: ['bg-[#202020]', 'bg-[#2d2d2d]', 'bg-[#60cdff]'] },
+  { id: 'pixel-light', name: 'Pixel Light', colors: ['bg-[#fff8f6]', 'bg-[#ffffff]', 'bg-[#ff5722]'] },
+  { id: 'pixel-dark', name: 'Pixel Dark', colors: ['bg-[#1a1c1e]', 'bg-[#252a2d]', 'bg-[#ff8a65]'] },
+  { id: 'material-deep', name: 'Material Deep', colors: ['bg-[#121212]', 'bg-[#1e1e1e]', 'bg-[#bb86fc]'] },
+  { id: 'titanium', name: 'Titanium', colors: ['bg-[#262626]', 'bg-[#333333]', 'bg-[#d4d4d4]'] },
+  { id: 'midnight-oled', name: 'Midnight OLED', colors: ['bg-[#000000]', 'bg-[#0a0a0a]', 'bg-[#2196f3]'] },
+  { id: 'nordic-night', name: 'Nordic Night', colors: ['bg-[#1a1b26]', 'bg-[#24283b]', 'bg-[#7aa2f7]'] },
 ];
 
 const textures = [
@@ -194,6 +190,13 @@ const textures = [
   { id: 'waves', name: 'Soft Waves' },
   { id: 'hexagons', name: 'Hexagons' },
   { id: 'circuit', name: 'Circuit' },
+  { id: 'zigzag', name: 'ZigZag' },
+  { id: 'crosshatch', name: 'Crosshatch' },
+  { id: 'stripes', name: 'Thick Stripes' },
+  { id: 'polka', name: 'Polka Dots' },
+  { id: 'bamboo', name: 'Bamboo' },
+  { id: 'stars', name: 'Night Sky' },
+  { id: 'bricks', name: 'Bricks' },
 ];
 
 function ManagePagesDialog({
@@ -357,7 +360,7 @@ export default function SettingsPage() {
 
             {/* Colors */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Deep Color Environments</div>
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Deep Color Environments (3-Color Layers)</div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 {colorPalettes.map((p) => (
                   <button
@@ -387,7 +390,7 @@ export default function SettingsPage() {
 
             {/* Textures */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Layers className="h-4 w-4" /> Canvas Texture</div>
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Layers className="h-4 w-4" /> Canvas Texture (18 Patterns)</div>
               <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-6">
                 {textures.map((t) => (
                   <button

@@ -99,3 +99,24 @@
 [data-texture="circuit"] body::before {
   background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h100v100H0V0zm1 1v98h98V1H1z' fill='%23000' fill-opacity='1' fill-rule='evenodd'/%3E%3Cpath d='M10 10h10v10H10V10zm20 0h10v10H30V10zm20 0h10v10H50V10zm20 0h10v10H70V10zm20 0h10v10H90V10zM10 30h10v10H10V30zm20 0h10v10H30V30zm20 0h10v10H50V30zm20 0h10v10H70V30zm20 0h10v10H90V30zM10 50h10v10H10V50zm20 0h10v10H30V50zm20 0h10v10H50V50zm20 0h10v10H70V50zm20 0h10v10H90V50zM10 70h10v10H10V70zm20 0h10v10H30V70zm20 0h10v10H50V70zm20 0h10v10H70V70zm20 0h10v10H90V70zM10 90h10v10H10V90zm20 0h10v10H30V90zm20 0h10v10H50V90zm20 0h10v10H70V90zm20 0h10v10H90V90z' fill='%23000' fill-opacity='1' fill-rule='evenodd'/%3E%3C/svg%3E");
 }
+[data-texture="zigzag"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='40' height='10' viewBox='0 0 40 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 5l5-5 5 5 5-5 5 5 5-5 5 5 5-5 5 5z' fill='none' stroke='%23000' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+}
+[data-texture="crosshatch"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='8' height='8' viewBox='0 0 8 8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0l8 8M8 0L0 8' fill='none' stroke='%23000' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+}
+[data-texture="stripes"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 40L40 0H20L0 20M40 40V20L20 40' fill='%23000' fill-opacity='1'/%3E%3C/svg%3E");
+}
+[data-texture="polka"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='10' cy='10' r='2' fill='%23000' fill-opacity='1'/%3E%3C/svg%3E");
+}
+[data-texture="bamboo"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0v40M20 0v40M40 0v40M0 20h40' fill='none' stroke='%23000' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+}
+[data-texture="stars"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 0l2 7h7l-5 4 2 7-6-4-6 4 2-7-5-4h7z' fill='%23000' fill-opacity='1'/%3E%3C/svg%3E");
+}
+[data-texture="bricks"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg width='40' height='20' viewBox='0 0 40 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h40v20H0V0zm0 10h40M20 0v10M0 10v10M40 10v10' fill='none' stroke='%23000' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+}
