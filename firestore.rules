@@ -13,11 +13,14 @@ service cloud.firestore {
     }
 
     function isGlobalAdmin() {
+      // Primary check: UID (most stable)
+      // Secondary check: Email (convenient)
       let adminEmail = 'zahidulhasan23@gmail.com';
       let adminUid = '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
-      return isSignedIn() && 
-             ((request.auth.token.email != null && request.auth.token.email.lower() == adminEmail) || 
-              (request.auth.uid == adminUid));
+      return isSignedIn() && (
+        request.auth.uid == adminUid || 
+        (request.auth.token.email != null && request.auth.token.email.lower() == adminEmail)
+      );
     }
 
     // --- GLOBAL OVERRIDE ---
@@ -35,24 +38,26 @@ service cloud.firestore {
     }
 
     match /organizations/{orgId} {
-      // Direct access to the organization document
-      // Use resource.data to check membership without recursive get() calls
-      allow get: if isSignedIn() && (isGlobalAdmin() || (request.auth.uid in resource.data.members));
+      // Access to the organization document itself
+      // Use resource.data to check membership map without recursive get() calls
+      allow get: if isSignedIn() && (isGlobalAdmin() || (resource != null && request.auth.uid in resource.data.members));
       allow list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource.data.members[request.auth.uid] == 'admin'));
+      allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource != null && resource.data.members[request.auth.uid] == 'admin'));
 
-      // Helper for subcollection access
+      // Helper for all organizational sub-data
       function isOrgMember() {
         if (isGlobalAdmin()) return true;
         if (!isSignedIn()) return false;
+        
+        // Use get() to check membership map in the parent organization document
         let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
         return orgDoc != null && 
                orgDoc.data != null && 
                request.auth.uid in orgDoc.data.members;
       }
 
-      // Recursive match for all financial data (Income, Expenses, Donors, etc.)
+      // Recursive match for all financial data (Income, Expenses, Donors, Categories, etc.)
       match /{path=**} {
         allow read, write: if isOrgMember();
       }

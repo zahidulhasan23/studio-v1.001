@@ -24,10 +24,11 @@ export const createUserProfile = async (user: User) => {
       
       let orgId;
       if (querySnapshot.empty) {
+        // Create the organization document with the creator as an Admin in the members map
         const newOrg = await addDoc(orgsRef, {
           name: DEFAULT_ORGANIZATION_NAME,
           logo: 'Landmark',
-          members: { [user.uid]: 'Admin' }, // Initialize membership for the creator
+          members: { [user.uid]: 'Admin' }, 
           activePages: [
             '/dashboard',
             '/income',
@@ -78,6 +79,7 @@ export const createUserProfile = async (user: User) => {
       const currentData = userDoc.data();
       const updates: any = {};
       
+      // Migration: Ensure organizationIds array exists
       if (!currentData.organizationIds || !Array.isArray(currentData.organizationIds)) {
         updates.organizationIds = [currentData.organizationId || 'missing-org'];
       }
@@ -86,10 +88,11 @@ export const createUserProfile = async (user: User) => {
         await setDoc(userDocRef, updates, { merge: true });
       }
 
-      // Keep membership map in sync if orgId exists
+      // Sync Check: Ensure the user's role is reflected in the organization's membership map
       if (currentData.organizationId) {
         const orgRef = doc(firestore, 'organizations', currentData.organizationId);
-        await setDoc(orgRef, { members: { [user.uid]: currentData.role || 'Admin' } }, { merge: true });
+        const role = currentData.role || 'Admin';
+        await setDoc(orgRef, { members: { [user.uid]: role } }, { merge: true });
       }
     }
   } catch (error: any) {
