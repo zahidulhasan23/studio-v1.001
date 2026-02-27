@@ -537,14 +537,26 @@ export default function StudentFeesPage() {
         </div>
       </PageHeader>
 
-      <div className="flex items-center gap-2 flex-wrap mb-4">
-        <div className="w-full flex items-center gap-2 mt-2">
-          <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
-            <Filter className="mr-2 h-4 w-4" />
-            Filter
-          </Button>
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <CardTitle className="text-lg">Fee Matrix - {selectedYear}</CardTitle>
+              <CardDescription>Visual tracker for monthly student fees.</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative w-full md:w-[300px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search by name..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+              <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                <Filter className="mr-2 h-4 w-4" />
+                Filter
+              </Button>
+            </div>
+          </div>
           {showFilters && (
-            <>
+            <div className="flex items-center gap-2 pt-4 flex-wrap">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[120px] h-9">
                   <SelectValue placeholder="Status" />
@@ -598,23 +610,8 @@ export default function StudentFeesPage() {
                   <SelectItem value="Unpaid">Unpaid</SelectItem>
                 </SelectContent>
               </Select>
-            </>
+            </div>
           )}
-        </div>
-      </div>
-
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-              <CardTitle className="text-lg">Fee Matrix - {selectedYear}</CardTitle>
-              <CardDescription>Visual tracker for monthly student fees.</CardDescription>
-            </div>
-            <div className="relative w-full md:w-[300px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search by name..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-            </div>
-          </div>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto w-full border-t">

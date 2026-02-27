@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -20,6 +21,8 @@ import {
   UploadCloud,
   PieChart,
   GraduationCap,
+  PanelLeftClose,
+  PanelRightClose,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -32,6 +35,7 @@ import {
   SidebarMenuButton,
   SidebarGroup,
   SidebarGroupContent,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
@@ -72,6 +76,8 @@ export default function AppSidebar() {
   const { user, userData, isLoading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { toggleSidebar, state } = useSidebar();
+  const isCollapsed = state === 'collapsed';
   
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -162,16 +168,25 @@ export default function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute top-4 right-0 translate-x-1/2 rounded-full z-20 bg-background border text-foreground hover:bg-background"
+          onClick={toggleSidebar}
+        >
+          {isCollapsed ? <PanelRightClose size={18} /> : <PanelLeftClose size={18} />}
+        </Button>
+
       <SidebarHeader className="pt-[18px]">
-        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default justify-center group-data-[collapsible=icon]:p-0">
+        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default">
           <Landmark className="shrink-0 size-6" />
-          <div className="flex flex-col leading-[1.2] group-data-[collapsible=icon]:hidden">
+          <div className="flex flex-col leading-[1.2] group-data-[collapsed=true]:hidden">
             <span className="font-bold text-lg">GreenByte</span>
             <span className="font-bold text-lg">Finance</span>
           </div>
         </div>
 
-        <div className="px-4 pb-2 group-data-[collapsible=icon]:hidden h-10">
+        <div className="px-4 pb-2 group-data-[collapsed=true]:hidden h-10">
           {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -208,7 +223,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
                       <Link href={item.href}>
                         <item.icon />
-                        <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
+                        <span className="group-data-[collapsed=true]:hidden">{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -216,7 +231,7 @@ export default function AppSidebar() {
               ) : (
                 [1, 2, 3, 4, 5].map((i) => (
                   <SidebarMenuItem key={i}>
-                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[collapsible=icon]:size-8" />
+                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[collapsed=true]:w-8" />
                   </SidebarMenuItem>
                 ))
               )}
@@ -235,7 +250,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
                       <Link href="/profile">
                         <CircleUser />
-                        <span className="truncate group-data-[collapsible=icon]:hidden">{userData?.name || 'Profile'}</span>
+                        <span className="truncate group-data-[collapsed=true]:hidden">{userData?.name || 'Profile'}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -246,7 +261,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
                           <Link href="/users">
                             <Users />
-                            <span className="group-data-[collapsible=icon]:hidden">Users</span>
+                            <span className="group-data-[collapsed=true]:hidden">Users</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -254,7 +269,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
                           <Link href="/settings">
                             <Settings />
-                            <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+                            <span className="group-data-[collapsed=true]:hidden">Settings</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -264,7 +279,7 @@ export default function AppSidebar() {
                   <SidebarMenuItem>
                     <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
                       <LogOut />
-                      <span className="group-data-[collapsible=icon]:hidden">Logout</span>
+                      <span className="group-data-[collapsed=true]:hidden">Logout</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </>

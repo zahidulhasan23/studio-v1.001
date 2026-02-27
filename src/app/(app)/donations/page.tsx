@@ -28,6 +28,7 @@ import {
   ChevronRight,
   ArrowDownToLine,
   Eye,
+  Filter,
 } from 'lucide-react';
 import {
   Dialog,
@@ -131,6 +132,7 @@ export default function MonthlyDonationsPage() {
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDonorDetailsOpen, setIsDonorDetailsOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [paymentDialogMode, setPaymentDialogMode] = useState<'add' | 'edit'>('add');
@@ -483,44 +485,6 @@ export default function MonthlyDonationsPage() {
     <>
       <PageHeader title="Monthly Donations" description="Track recurring donations by year.">
         <div className="flex items-center gap-2">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[120px] h-9">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Active">Active</SelectItem>
-              <SelectItem value="Inactive">Inactive</SelectItem>
-              <SelectItem value="All">All</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={monthFilter} onValueChange={(value) => {
-            setMonthFilter(value);
-            if (value === 'All') {
-              setPaymentStatusFilter('All');
-            }
-          }}>
-            <SelectTrigger className="w-[140px] h-9">
-              <SelectValue placeholder="Filter by Month" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="All">All Months</SelectItem>
-              {months.map((m, idx) => (
-                <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
-            <SelectTrigger className="w-[140px] h-9">
-              <SelectValue placeholder="Payment Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="All">All Statuses</SelectItem>
-              <SelectItem value="Paid">Paid</SelectItem>
-              <SelectItem value="Unpaid">Unpaid</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y - 1)}><ChevronLeft className="h-4 w-4" /></Button>
             <div className="px-3 font-bold text-sm">{selectedYear}</div>
@@ -538,11 +502,57 @@ export default function MonthlyDonationsPage() {
               <CardTitle className="text-lg">Donation Matrix - {selectedYear}</CardTitle>
               <CardDescription>Visual tracker for monthly donations.</CardDescription>
             </div>
-            <div className="relative w-full md:w-[300px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search by name or phone..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <div className="flex items-center gap-2">
+              <div className="relative w-full md:w-[300px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search by name or phone..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+              <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                <Filter className="mr-2 h-4 w-4" />
+                Filter
+              </Button>
             </div>
           </div>
+          {showFilters && (
+            <div className="flex items-center gap-2 pt-4">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[120px] h-9">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Inactive">Inactive</SelectItem>
+                  <SelectItem value="All">All</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={monthFilter} onValueChange={(value) => {
+                setMonthFilter(value);
+                if (value === 'All') {
+                  setPaymentStatusFilter('All');
+                }
+              }}>
+                <SelectTrigger className="w-[140px] h-9">
+                  <SelectValue placeholder="Filter by Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Months</SelectItem>
+                  {months.map((m, idx) => (
+                    <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
+                <SelectTrigger className="w-[140px] h-9">
+                  <SelectValue placeholder="Payment Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Statuses</SelectItem>
+                  <SelectItem value="Paid">Paid</SelectItem>
+                  <SelectItem value="Unpaid">Unpaid</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto w-full border-t">

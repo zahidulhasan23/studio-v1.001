@@ -27,6 +27,7 @@ import {
   ArrowDownLeft,
   Banknote,
   PiggyBank,
+  Eye,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -83,11 +84,14 @@ import {
 import type { BankAccount, BankTransaction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const accountFormSchema = z.object({
   accountName: z.string().min(2, 'Name must be at least 2 characters.'),
+  accountType: z.enum(['Savings', 'Current', 'FDR', 'DPS']),
   bankName: z.string().min(2, 'Bank name required.'),
-  lastFourDigits: z.string().length(4, 'Enter exactly 4 digits.'),
+  bankBranch: z.string().min(2, 'Bank branch required.'),
+  accountNumber: z.string().min(2, 'Account number required.'),
   initialBalance: z.string().refine((val) => !isNaN(Number(val)), {
     message: 'Must be a number.',
   }),
@@ -103,6 +107,7 @@ const transactionFormSchema = z.object({
   description: z.string().min(2, 'Description required.'),
   type: z.enum(['Deposit', 'Withdraw', 'Charges', 'Profit']),
   bankAccountId: z.string().min(1, 'Select an account.'),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
 });
 
 type TransactionFormValues = z.infer<typeof transactionFormSchema>;
@@ -120,13 +125,14 @@ export default function BankTransactionsPage() {
   const [txDialogMode, setTxDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedTx, setSelectedTx] = useState<BankTransaction | null>(null);
 
+  const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'account' | 'tx', id: string, amount?: number, accId?: string, txType?: string } | null>(null);
 
   const accountForm = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
-    defaultValues: { accountName: '', bankName: '', lastFourDigits: '', initialBalance: '0' },
+    defaultValues: { accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '' },
   });
 
   const txForm = useForm<TransactionFormValues>({
@@ -137,6 +143,7 @@ export default function BankTransactionsPage() {
       description: '',
       type: 'Deposit',
       bankAccountId: '',
+      proofUrl: '',
     },
   });
 
@@ -174,9 +181,7 @@ export default function BankTransactionsPage() {
   const onAccountSubmit = (values: AccountFormValues) => {
     if (!firestore || !userData?.organizationId) return;
     const accountData = {
-      accountName: values.accountName,
-      bankName: values.bankName,
-      lastFourDigits: values.lastFourDigits,
+      ...values,
       currentBalance: Number(values.initialBalance),
       organizationId: userData.organizationId,
     };
@@ -194,11 +199,9 @@ export default function BankTransactionsPage() {
     if (!firestore || !userData?.organizationId || !user) return;
     const amount = Number(values.amount);
     const txData = {
+      ...values,
       amount,
       date: Timestamp.fromDate(new Date(values.date)),
-      description: values.description,
-      type: values.type,
-      bankAccountId: values.bankAccountId,
       organizationId: userData.organizationId,
       userId: user.uid,
     };
@@ -206,23 +209,59 @@ export default function BankTransactionsPage() {
     const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, values.bankAccountId);
     const cashAccRef = cashAccount ? doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id) : null;
 
-    addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then(() => {
-      // Balance Logic
-      if (values.type === 'Deposit') {
-        updateDoc(bankAccRef, { currentBalance: increment(amount) });
-        if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-amount) });
-      } else if (values.type === 'Withdraw') {
-        updateDoc(bankAccRef, { currentBalance: increment(-amount) });
-        if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(amount) });
-      } else if (values.type === 'Charges') {
-        updateDoc(bankAccRef, { currentBalance: increment(-amount) });
-      } else if (values.type === 'Profit') {
-        updateDoc(bankAccRef, { currentBalance: increment(amount) });
-      }
+    if (txDialogMode === 'add') {
+      addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then(() => {
+        // Balance Logic
+        if (values.type === 'Deposit') {
+          updateDoc(bankAccRef, { currentBalance: increment(amount) });
+          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-amount) });
+        } else if (values.type === 'Withdraw') {
+          updateDoc(bankAccRef, { currentBalance: increment(-amount) });
+          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(amount) });
+        } else if (values.type === 'Charges') {
+          updateDoc(bankAccRef, { currentBalance: increment(-amount) });
+        } else if (values.type === 'Profit') {
+          updateDoc(bankAccRef, { currentBalance: increment(amount) });
+        }
 
-      toast({ title: 'Transaction recorded' });
-      setIsTransactionDialogOpen(false);
-    });
+        toast({ title: 'Transaction recorded' });
+        setIsTransactionDialogOpen(false);
+      });
+    } else if (selectedTx) {
+        const oldAmount = selectedTx.amount;
+        const oldType = selectedTx.type;
+        const oldBankAccountId = selectedTx.bankAccountId;
+        const oldBankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, oldBankAccountId);
+        
+        updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, selectedTx.id), txData).then(() => {
+          // Revert old balance
+          if (oldType === 'Deposit') {
+            updateDoc(oldBankAccRef, { currentBalance: increment(-oldAmount) });
+            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(oldAmount) });
+          } else if (oldType === 'Withdraw') {
+            updateDoc(oldBankAccRef, { currentBalance: increment(oldAmount) });
+            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-oldAmount) });
+          } else if (oldType === 'Charges') {
+            updateDoc(oldBankAccRef, { currentBalance: increment(oldAmount) });
+          } else if (oldType === 'Profit') {
+            updateDoc(oldBankAccRef, { currentBalance: increment(-oldAmount) });
+          }
+          // Apply new balance
+          if (values.type === 'Deposit') {
+            updateDoc(bankAccRef, { currentBalance: increment(amount) });
+            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-amount) });
+          } else if (values.type === 'Withdraw') {
+            updateDoc(bankAccRef, { currentBalance: increment(-amount) });
+            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(amount) });
+          } else if (values.type === 'Charges') {
+            updateDoc(bankAccRef, { currentBalance: increment(-amount) });
+          } else if (values.type === 'Profit') {
+            updateDoc(bankAccRef, { currentBalance: increment(amount) });
+          }
+          toast({ title: 'Transaction updated' });
+          setIsTransactionDialogOpen(false);
+        });
+    }
   };
 
   const handleDelete = () => {
@@ -255,14 +294,32 @@ export default function BankTransactionsPage() {
     }
     setIsDeleteDialogOpen(false);
   };
+  
+  const handleOpenEditTx = (tx: BankTransaction) => {
+    setTxDialogMode('edit');
+    setSelectedTx(tx);
+    const dateStr = (tx.date as any).toDate
+      ? (tx.date as any).toDate().toISOString().split('T')[0]
+      : new Date(tx.date).toISOString().split('T')[0];
+
+    txForm.reset({
+      amount: tx.amount.toString(),
+      date: dateStr,
+      description: tx.description,
+      type: tx.type,
+      bankAccountId: tx.bankAccountId,
+      proofUrl: tx.proofUrl || '',
+    });
+    setIsTransactionDialogOpen(true);
+  };
 
   return (
     <>
       <PageHeader title="Bank Transactions" description="Manage deposits, withdrawals, and bank accounts.">
-        <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', bankName: '', lastFourDigits: '', initialBalance: '0' }); setIsAccountDialogOpen(true); }}>
+        <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '' }); setIsAccountDialogOpen(true); }}>
           <Landmark className="mr-2 h-4 w-4" /> Add Account
         </Button>
-        <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', bankAccountId: accounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
+        <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: accounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
         </Button>
       </PageHeader>
@@ -275,12 +332,12 @@ export default function BankTransactionsPage() {
               <div key={acc.id} className="flex items-center justify-between p-3 rounded-lg border bg-accent/5">
                 <div className="min-w-0">
                   <p className="font-bold truncate text-sm">{acc.accountName}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{acc.lastFourDigits}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{acc.accountNumber.slice(-4)}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
                   {!acc.accountName.toLowerCase().includes('cash') && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, bankName: acc.bankName, lastFourDigits: acc.lastFourDigits, initialBalance: acc.currentBalance.toString() }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: acc.currentBalance.toString() }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
                   )}
                 </div>
               </div>
@@ -298,7 +355,7 @@ export default function BankTransactionsPage() {
           <CardContent>
             {txLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
               <Table>
-                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Account</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Account</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Proof</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {filteredTransactions.map(t => {
                     const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
@@ -319,9 +376,13 @@ export default function BankTransactionsPage() {
                         <TableCell className="max-w-[150px] truncate italic text-muted-foreground">{t.description}</TableCell>
                         <TableCell className={`text-right font-bold ${['Withdraw', 'Charges'].includes(t.type) ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(t.amount)}</TableCell>
                         <TableCell>
+                          {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
+                        </TableCell>
+                        <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                               <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -329,13 +390,19 @@ export default function BankTransactionsPage() {
                       </TableRow>
                     );
                   })}
-                  {filteredTransactions.length === 0 && <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground italic">No bank records found.</TableCell></TableRow>}
+                  {filteredTransactions.length === 0 && <TableRow><TableCell colSpan={7} className="text-center py-10 text-muted-foreground italic">No bank records found.</TableCell></TableRow>}
                 </TableBody>
               </Table>
             )}
           </CardContent>
         </Card>
       </div>
+      
+      <ProofViewerDialog
+        isOpen={isProofViewOpen}
+        onOpenChange={setIsProofViewOpen}
+        url={selectedTx?.proofUrl}
+      />
 
       {/* Account Dialog */}
       <Dialog open={isAccountDialogOpen} onOpenChange={setIsAccountDialogOpen}>
@@ -344,10 +411,34 @@ export default function BankTransactionsPage() {
           <Form {...accountForm}>
             <form onSubmit={accountForm.handleSubmit(onAccountSubmit)} className="space-y-4">
               <FormField control={accountForm.control} name="accountName" render={({ field }) => ( <FormItem><FormLabel>Display Name (e.g. Savings Account)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField
+                control={accountForm.control}
+                name="accountType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Account Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select an account type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Savings">Savings Account</SelectItem>
+                        <SelectItem value="Current">Current Account</SelectItem>
+                        <SelectItem value="FDR">FDR Account</SelectItem>
+                        <SelectItem value="DPS">DPS Account</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={accountForm.control} name="bankName" render={({ field }) => ( <FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={accountForm.control} name="lastFourDigits" render={({ field }) => ( <FormItem><FormLabel>Last 4 Digits</FormLabel><FormControl><Input maxLength={4} {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={accountForm.control} name="bankBranch" render={({ field }) => ( <FormItem><FormLabel>Bank Branch</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
               </div>
+              <FormField control={accountForm.control} name="accountNumber" render={({ field }) => ( <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={accountForm.control} name="initialBalance" render={({ field }) => ( <FormItem><FormLabel>Initial/Adjusted Balance</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <DialogFooter><Button type="submit">Save Account</Button></DialogFooter>
             </form>
@@ -358,7 +449,7 @@ export default function BankTransactionsPage() {
       {/* Transaction Dialog */}
       <Dialog open={isTxDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Record Bank Transaction</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{txDialogMode === 'add' ? 'Add' : 'Edit'} Transaction</DialogTitle></DialogHeader>
           <Form {...txForm}>
             <form onSubmit={txForm.handleSubmit(onTxSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -380,12 +471,13 @@ export default function BankTransactionsPage() {
               <FormField control={txForm.control} name="bankAccountId" render={({ field }) => (
                 <FormItem><FormLabel>Bank Account</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
-                    <SelectContent>{accounts?.filter(a => !a.accountName.toLowerCase().includes('cash')).map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{acc.lastFourDigits})</SelectItem>)}</SelectContent>
+                    <SelectContent>{accounts?.filter(a => !a.accountName.toLowerCase().includes('cash')).map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{acc.accountNumber.slice(-4)})</SelectItem>)}</SelectContent>
                   </Select>
                 </FormItem>
               )} />
               <FormField control={txForm.control} name="description" render={({ field }) => ( <FormItem><FormLabel>Description/Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <DialogFooter><Button type="submit">Post Transaction</Button></DialogFooter>
+              <FormField control={txForm.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <DialogFooter><Button type="submit">{txDialogMode === 'add' ? 'Post' : 'Save'} Transaction</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
