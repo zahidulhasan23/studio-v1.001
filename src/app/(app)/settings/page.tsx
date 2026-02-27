@@ -184,7 +184,7 @@ const colorPalettes = [
 
 const textures = [
   { id: 'none', name: 'Clean (None)' },
-  { id: 'dots', name: 'Micro Dots' },
+  { id: 'cubes', name: 'Cubes' },
   { id: 'grid', name: 'Modern Grid' },
   { id: 'squares', name: 'Glass Squares' },
   { id: 'topography', name: 'Topography' },

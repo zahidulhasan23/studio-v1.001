@@ -361,7 +361,7 @@ export default function BankTransactionsPage() {
                     const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
                     const acc = accounts?.find(a => a.id === t.bankAccountId);
                     return (
-                      <TableRow key={t.id} className="text-xs">
+                      <TableRow key={t.id} className="text-sm">
                         <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">

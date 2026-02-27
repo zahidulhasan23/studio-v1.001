@@ -537,7 +537,7 @@ export default function StudentFeesPage() {
         </div>
       </PageHeader>
 
-      <Card className="overflow-hidden">
+      <Card className="w-full overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -618,7 +618,7 @@ export default function StudentFeesPage() {
             {allStudentsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1700px] text-sm">
+              <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[100px]">ID</TableHead>
@@ -886,8 +886,7 @@ export default function StudentFeesPage() {
                   <FormItem>
                     <FormLabel>Note</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Enter any relevant notes for this student." {...field} />
-                    </FormControl>
+                      <Textarea placeholder="Enter any relevant notes for this student." {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

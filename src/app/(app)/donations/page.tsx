@@ -495,7 +495,7 @@ export default function MonthlyDonationsPage() {
         </div>
       </PageHeader>
 
-      <Card className="overflow-hidden">
+      <Card className="w-full overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -559,7 +559,7 @@ export default function MonthlyDonationsPage() {
             {allDonorsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1400px] text-sm">
+              <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[250px]">Name</TableHead>
