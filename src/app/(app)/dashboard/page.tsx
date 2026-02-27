@@ -174,96 +174,96 @@ export default function DashboardPage() {
     <>
       <PageHeader title="Dashboard" description="Overview of your organization's financials." />
       
-      <div className="space-y-8">
-        {/* Top Stats - Lifetime & Annual */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-6">
+        {/* Top Stats - Responsive Grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lifetime Income</CardTitle>
               <TrendingUp className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.lifetimeIncome)}</div>
+              <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.lifetimeIncome)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lifetime Expenses</CardTitle>
               <TrendingDown className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.lifetimeExpenses)}</div>
+              <div className="text-xl sm:text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.lifetimeExpenses)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{new Date().getFullYear()} Income</CardTitle>
               <Calendar className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.yearIncome)}</div>
+              <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.yearIncome)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{new Date().getFullYear()} Expenses</CardTitle>
               <Calendar className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.yearExpenses)}</div>
+              <div className="text-xl sm:text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.yearExpenses)}</div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Liquidity & Liability Stats */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Liquidity Stats */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="bg-orange-50/50">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-orange-600">Net Liability</CardTitle>
               <Scale className="h-4 w-4 text-orange-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-orange-700" suppressHydrationWarning>{formatCurrency(stats.netLiability)}</div>
+              <div className="text-xl sm:text-2xl font-bold text-orange-700" suppressHydrationWarning>{formatCurrency(stats.netLiability)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cash in Hand</CardTitle>
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.cashInHand)}</div>
+              <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.cashInHand)}</div>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bank Balance</CardTitle>
               <Landmark className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.bankBalance)}</div>
+              <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.bankBalance)}</div>
             </CardContent>
           </Card>
           <Card className="bg-primary/5">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-primary">Total Liquidity</CardTitle>
               <DollarSign className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary" suppressHydrationWarning>{formatCurrency(stats.totalBalance)}</div>
+              <div className="text-xl sm:text-2xl font-bold text-primary" suppressHydrationWarning>{formatCurrency(stats.totalBalance)}</div>
               <p className="text-[10px] text-muted-foreground mt-1">Cash + Bank Accounts</p>
             </CardContent>
           </Card>
         </div>
 
-        {/* Chart & Recent Transactions */}
+        {/* Charts and Tables */}
         <div className="grid gap-4 lg:grid-cols-7">
-          <Card className="lg:col-span-4">
+          <Card className="lg:col-span-4 overflow-hidden">
             <CardHeader>
               <CardTitle>Income vs Expenses Trend</CardTitle>
               <CardDescription>Monthly overview for {new Date().getFullYear()}</CardDescription>
             </CardHeader>
-            <CardContent className="h-[350px] pl-2">
+            <CardContent className="h-[300px] sm:h-[350px] pl-2">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -279,24 +279,8 @@ export default function DashboardPage() {
                     contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                   />
                   <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey="income"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={2}
-                    dot={{ r: 4 }}
-                    activeDot={{ r: 6 }}
-                    name="Income"
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="expense"
-                    stroke="hsl(var(--destructive))"
-                    strokeWidth={2}
-                    dot={{ r: 4 }}
-                    activeDot={{ r: 6 }}
-                    name="Expenses"
-                  />
+                  <Line type="monotone" dataKey="income" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} name="Income" />
+                  <Line type="monotone" dataKey="expense" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} name="Expenses" />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -305,7 +289,7 @@ export default function DashboardPage() {
           <Card className="lg:col-span-3">
             <CardHeader>
               <CardTitle>Recent Transactions</CardTitle>
-              <CardDescription>The 5 most recent financial entries.</CardDescription>
+              <CardDescription>Latest financial activities.</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -337,13 +321,6 @@ export default function DashboardPage() {
                       </TableRow>
                     );
                   })}
-                  {recentTransactions.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-center py-10 text-muted-foreground italic">
-                        No transactions found.
-                      </TableCell>
-                    </TableRow>
-                  )}
                 </TableBody>
               </Table>
             </CardContent>

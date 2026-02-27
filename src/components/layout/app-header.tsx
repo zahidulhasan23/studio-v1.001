@@ -29,21 +29,22 @@ export default function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-4 sm:px-6 shrink-0">
+      {/* Show hamburger on mobile/tablet, hidden on large desktop if sidebar is fixed */}
       <SidebarTrigger className="-ml-1" />
       
       <div className="flex-1 flex items-center gap-4 md:gap-8">
-        <div className="relative hidden md:flex items-center w-full max-w-sm">
+        <div className="relative hidden sm:flex items-center w-full max-w-sm">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search financial records..."
+            placeholder="Search..."
             className="pl-8 h-9 bg-muted/50 border-none focus-visible:ring-1"
           />
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground">
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hidden xs:flex">
           <Bell className="h-4 w-4" />
         </Button>
         
