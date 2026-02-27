@@ -154,11 +154,11 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pt-[18px]">
-        <div className="flex items-center gap-2 p-2 text-primary cursor-default justify-center group-data-[collapsible=icon]:p-0">
+        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default justify-center group-data-[collapsible=icon]:p-0">
           <Landmark className="shrink-0 size-6" />
           <div className="flex flex-col leading-[1.2] group-data-[collapsible=icon]:hidden">
-            <span className="font-semibold text-lg text-primary">GreenByte</span>
-            <span className="font-semibold text-lg text-primary">Finance</span>
+            <span className="font-bold text-lg">GreenByte</span>
+            <span className="font-bold text-lg">Finance</span>
           </div>
         </div>
 
@@ -166,9 +166,9 @@ export default function AppSidebar() {
           {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-full justify-between items-center text-sm h-8">
+                <Button variant="outline" className="w-full justify-between items-center text-sm h-8 bg-transparent text-sidebar-foreground border-sidebar-foreground/20 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground">
                   <span className="truncate pr-2">{currentOrganization?.name ?? 'Select Org...'}</span>
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4 opacity-50" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4">
@@ -184,7 +184,7 @@ export default function AppSidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : mounted ? (
-            <div className="h-8 w-full border rounded-md bg-muted animate-pulse" />
+            <div className="h-8 w-full border rounded-md bg-sidebar-foreground/10 animate-pulse" />
           ) : null}
         </div>
       </SidebarHeader>
@@ -207,7 +207,7 @@ export default function AppSidebar() {
               ) : (
                 [1, 2, 3, 4, 5].map((i) => (
                   <SidebarMenuItem key={i}>
-                    <div className="h-8 w-full bg-muted/20 animate-pulse rounded-md group-data-[collapsible=icon]:size-8" />
+                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[collapsible=icon]:size-8" />
                   </SidebarMenuItem>
                 ))
               )}

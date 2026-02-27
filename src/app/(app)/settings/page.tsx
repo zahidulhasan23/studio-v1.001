@@ -83,7 +83,7 @@ import {
   doc, 
   getDocs, 
 } from 'firebase/firestore';
-import type { Organization, UserProfile } from '@/lib/types';
+import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -139,13 +139,13 @@ const fonts = [
 ];
 
 const colorPalettes = [
-  { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#ffffff]', 'bg-[#1a4d2e]'] },
-  { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#ffffff]', 'bg-[#2563eb]'] },
-  { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#ffffff]', 'bg-[#9333ea]'] },
-  { id: 'orange', name: 'Sunset Glow', colors: ['bg-[#fff7f0]', 'bg-[#ffffff]', 'bg-[#f97316]'] },
-  { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#ffffff]', 'bg-[#e11d48]'] },
-  { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#f8fafc]', 'bg-[#334155]'] },
-  { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#0f172a]', 'bg-[#3b82f6]'] },
+  { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#1a4d2e]', 'bg-[#1a4d2e]'] },
+  { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#2563eb]', 'bg-[#2563eb]'] },
+  { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#9333ea]', 'bg-[#9333ea]'] },
+  { id: 'orange', name: 'Sunset Glow', colors: ['bg-[#fff7f0]', 'bg-[#f97316]', 'bg-[#f97316]'] },
+  { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#e11d48]', 'bg-[#e11d48]'] },
+  { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#334155]', 'bg-[#334155]'] },
+  { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#3b82f6]', 'bg-[#3b82f6]'] },
 ];
 
 function ManagePagesDialog({
@@ -306,7 +306,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette (3-Color Sets)</div>
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette (Environment Theme)</div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {colorPalettes.map((p) => (
                   <button
@@ -326,7 +326,7 @@ export default function SettingsPage() {
                       <span className="font-bold text-sm">{p.name}</span>
                     </div>
                     <div className="w-full flex items-center justify-between">
-                       <span className="text-[10px] text-muted-foreground">Bg, Card, & Primary</span>
+                       <span className="text-[10px] text-muted-foreground">Bg, Primary & Sidebar</span>
                        {userData?.appearance?.color === p.id && <Check className="h-4 w-4 text-primary" />}
                     </div>
                   </button>
