@@ -139,17 +139,6 @@ export default function LiabilitiesPage() {
     setIsDeleteDialogOpen(false);
   };
 
-  const handleDeleteProof = () => {
-    if (!firestore || !userData?.organizationId || !viewingLiability) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, viewingLiability.id);
-    updateDoc(docRef, { proofUrl: "" })
-      .then(() => {
-        toast({ title: "Proof removed" });
-        setIsProofViewOpen(false);
-      })
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
-  };
-
   const onSubmit = (values: LiabilityFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
     const liabilityData: any = { personOrOrganizationName: values.personOrOrganizationName, originalAmount: Number(values.originalAmount), currentBalance: dialogMode === 'add' ? Number(values.originalAmount) : (selectedLiability?.currentBalance || Number(values.originalAmount)), date: Timestamp.fromDate(new Date(values.date)), description: values.description, proofUrl: values.proofUrl || '', organizationId: userData.organizationId, userId: user.uid };
@@ -242,7 +231,6 @@ export default function LiabilitiesPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingLiability?.proofUrl}
-        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

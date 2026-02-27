@@ -189,17 +189,6 @@ export default function ExpensesPage() {
     setIsDeleteDialogOpen(false);
   };
 
-  const handleDeleteProof = () => {
-    if (!firestore || !userData?.organizationId || !viewingExpense) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingExpense.id);
-    updateDoc(docRef, { proofUrl: "" })
-      .then(() => {
-        toast({ title: "Proof removed" });
-        setIsProofViewOpen(false);
-      })
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
-  };
-
   const onSubmit = (values: ExpenseFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
     const expenseData = {
@@ -297,7 +286,6 @@ export default function ExpensesPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingExpense?.proofUrl}
-        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

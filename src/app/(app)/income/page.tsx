@@ -226,17 +226,6 @@ export default function IncomePage() {
     setIsDeleteDialogOpen(false);
   };
 
-  const handleDeleteProof = () => {
-    if (!firestore || !userData?.organizationId || !viewingIncome) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, viewingIncome.id);
-    updateDoc(docRef, { proofUrl: "" })
-      .then(() => {
-        toast({ title: "Proof removed" });
-        setIsProofViewOpen(false);
-      })
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
-  };
-
   const onSubmit = (values: IncomeFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
@@ -379,7 +368,6 @@ export default function IncomePage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingIncome?.proofUrl}
-        onDelete={handleDeleteProof}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

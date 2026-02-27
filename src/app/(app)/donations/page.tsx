@@ -283,17 +283,6 @@ export default function DonationsPage() {
     setIsDeleteDialogOpen(false);
   };
 
-  const handleDeleteProof = () => {
-    if (!firestore || !userData?.organizationId || !viewingPayment) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id);
-    updateDoc(docRef, { proofUrl: "" })
-      .then(() => {
-        toast({ title: "Proof removed" });
-        setIsProofViewOpen(false);
-      })
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'update' })));
-  };
-
   const handleImport = () => {
     if (!firestore || !userData?.organizationId || selectedImportIds.length === 0) return;
     const promises = selectedImportIds.map(id => {
@@ -509,7 +498,6 @@ export default function DonationsPage() {
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
         url={viewingPayment?.proofUrl}
-        onDelete={handleDeleteProof}
       />
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>

@@ -3,7 +3,7 @@
 import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, ZoomIn, ZoomOut, RotateCcw, Trash2 } from 'lucide-react';
+import { ExternalLink, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 export type ProofViewerHandle = {
   zoomIn: () => void;
@@ -92,10 +92,9 @@ interface ProofViewerDialogProps {
   onOpenChange: (open: boolean) => void;
   url?: string;
   title?: string;
-  onDelete?: () => void;
 }
 
-export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Proof", onDelete }: ProofViewerDialogProps) {
+export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Proof" }: ProofViewerDialogProps) {
   const viewerRef = useRef<ProofViewerHandle>(null);
   if (!url) return null;
 
@@ -112,23 +111,8 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
         </div>
         <div className="p-4 border-t flex justify-between items-center bg-background">
           <div className="flex items-center gap-2">
-            {onDelete && (
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="text-destructive h-9 w-9 hover:bg-destructive/10" 
-                onClick={() => {
-                  if (window.confirm("Are you sure you want to remove this proof attachment?")) {
-                    onDelete();
-                  }
-                }}
-              >
-                <Trash2 className="h-5 w-5" />
-                <span className="sr-only">Remove Proof</span>
-              </Button>
-            )}
             {!isPdf && (
-              <div className="flex items-center gap-1 border-l pl-2 ml-1">
+              <div className="flex items-center gap-1 pl-2 ml-1">
                 <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => viewerRef.current?.zoomIn()}>
                   <ZoomIn className="h-5 w-5" />
                 </Button>
