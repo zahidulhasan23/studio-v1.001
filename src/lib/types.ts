@@ -81,6 +81,17 @@ export type LiabilityPayment = {
   userId: string;
 };
 
+export type BankTransaction = {
+  id: string;
+  bankAccountId: string;
+  amount: number;
+  date: Timestamp | Date;
+  description: string;
+  type: 'Deposit' | 'Withdraw' | 'Charges' | 'Profit';
+  organizationId: string;
+  userId: string;
+};
+
 export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
 
 export type Category = {
