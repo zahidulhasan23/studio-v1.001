@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -89,7 +88,7 @@ export default function AppSidebar() {
     return collection(firestore, 'organizations');
   }, [firestore, user, isUserLoading]);
 
-  const { data: allOrganizations, isLoading: isOrgLoading } = useCollection<Organization>(
+  const { data: allOrganizations } = useCollection<Organization>(
     organizationsQuery,
     isUserLoading || !user
   );
@@ -133,69 +132,48 @@ export default function AppSidebar() {
 
   const filteredNavItems = useMemo(() => {
     if (!userData) return [];
-    const role = userData.role;
     const activePages = currentOrganization?.activePages || [];
     
     return navItems.filter(item => {
       if (isGlobalAdmin) return true;
-
-      // Check if page is explicitly allowed for this organization
-      if (activePages.length > 0 && !activePages.includes(item.href)) {
-        return false;
-      }
-
-      const commonPages = [
-        '/dashboard', 
-        '/income', 
-        '/expenses', 
-        '/donations', 
-        '/student-fees',
-        '/bank-transactions', 
-        '/liabilities', 
-        '/balance-sheet', 
-        '/reports',
-        '/reports/summary',
-        '/profile'
-      ];
-
-      if (item.href === '/upload-file') {
-        return role === 'Admin' || role === 'Contributor';
-      }
-
-      return commonPages.includes(item.href);
+      if (activePages.length > 0 && !activePages.includes(item.href)) return false;
+      return true;
     });
   }, [userData, isGlobalAdmin, currentOrganization]);
 
   return (
-    <Sidebar collapsible="icon">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute top-4 right-0 translate-x-1/2 rounded-full z-20 bg-background border text-foreground hover:bg-background"
-          onClick={toggleSidebar}
-        >
-          {isCollapsed ? <PanelRightClose size={18} /> : <PanelLeftClose size={18} />}
-        </Button>
+    <Sidebar collapsible="icon" className="border-r">
+      {/* Desktop-only toggle button inside the sidebar rail */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="hidden lg:flex absolute top-4 right-0 translate-x-1/2 rounded-full z-20 bg-background border text-foreground hover:bg-accent h-6 w-6"
+        onClick={toggleSidebar}
+      >
+        {isCollapsed ? <PanelRightClose size={14} /> : <PanelLeftClose size={14} />}
+      </Button>
 
-      <SidebarHeader className="pt-[18px]">
-        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default group-data-[state=collapsed]:justify-center">
-          <Landmark className="shrink-0 size-6" />
-          <div className="flex flex-col leading-[1.2] group-data-[state=collapsed]:hidden">
-            <span className="font-bold text-lg text-sidebar-foreground">GreenByte</span>
-            <span className="font-bold text-lg text-sidebar-foreground">Finance</span>
+      <SidebarHeader className="pt-6">
+        <div className="flex items-center gap-3 px-3 mb-2 group-data-[state=collapsed]:justify-center">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Landmark className="h-5 w-5" />
+          </div>
+          <div className="flex flex-col leading-tight group-data-[state=collapsed]:hidden">
+            <span className="font-bold text-base truncate">GreenByte</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Financials</span>
           </div>
         </div>
 
-        <div className="px-4 pb-2 group-data-[state=collapsed]:hidden h-10">
+        <div className="px-3 pb-2 group-data-[state=collapsed]:hidden">
           {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-full justify-between items-center text-sm h-8 bg-transparent text-sidebar-foreground border-sidebar-foreground/20 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground">
-                  <span className="truncate pr-2">{currentOrganization?.name ?? 'Select Org...'}</span>
-                  <ChevronDown className="h-4 w-4 opacity-50" />
+                <Button variant="outline" className="w-full justify-between items-center text-xs h-8 bg-muted/50 border-none hover:bg-muted">
+                  <span className="truncate pr-2">{currentOrganization?.name ?? 'Select Organization'}</span>
+                  <ChevronDown className="h-3 w-3 opacity-50 shrink-0" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-[calc(var(--sidebar-width)_-_2rem)] ml-4">
+              <DropdownMenuContent className="w-[calc(var(--sidebar-width)_-_1.5rem)] ml-3">
                 {accessibleOrganizations.map((org) => (
                   <DropdownMenuItem
                     key={org.id}
@@ -208,7 +186,7 @@ export default function AppSidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : mounted ? (
-            <div className="h-8 w-full border rounded-md bg-sidebar-foreground/10 animate-pulse" />
+            <div className="h-8 w-full border rounded-md bg-muted/50 animate-pulse" />
           ) : null}
         </div>
       </SidebarHeader>
@@ -222,8 +200,8 @@ export default function AppSidebar() {
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
                       <Link href={item.href}>
-                        <item.icon />
-                        <span className="group-data-[state=collapsed]:hidden">{item.label}</span>
+                        <item.icon className="h-4 w-4" />
+                        <span className="group-data-[state=collapsed]:hidden font-medium">{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -231,7 +209,7 @@ export default function AppSidebar() {
               ) : (
                 [1, 2, 3, 4, 5].map((i) => (
                   <SidebarMenuItem key={i}>
-                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[state=collapsed]:w-8" />
+                    <div className="h-8 w-full bg-muted/30 animate-pulse rounded-md group-data-[state=collapsed]:w-8" />
                   </SidebarMenuItem>
                 ))
               )}
@@ -240,8 +218,8 @@ export default function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarGroup>
+      <SidebarFooter className="p-4 border-t">
+        <SidebarGroup className="p-0">
           <SidebarGroupContent>
             <SidebarMenu>
               {mounted && !isUserLoading && (
@@ -249,8 +227,8 @@ export default function AppSidebar() {
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
                       <Link href="/profile">
-                        <CircleUser />
-                        <span className="truncate group-data-[state=collapsed]:hidden">{userData?.name || 'Profile'}</span>
+                        <CircleUser className="h-4 w-4" />
+                        <span className="truncate group-data-[state=collapsed]:hidden font-medium">{userData?.name || 'Profile'}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -260,16 +238,16 @@ export default function AppSidebar() {
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
                           <Link href="/users">
-                            <Users />
-                            <span className="group-data-[state=collapsed]:hidden">Users</span>
+                            <Users className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">System Users</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
                           <Link href="/settings">
-                            <Settings />
-                            <span className="group-data-[state=collapsed]:hidden">Settings</span>
+                            <Settings className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">System Settings</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -277,9 +255,9 @@ export default function AppSidebar() {
                   )}
                   
                   <SidebarMenuItem>
-                    <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
-                      <LogOut />
-                      <span className="group-data-[state=collapsed]:hidden">Logout</span>
+                    <SidebarMenuButton onClick={handleLogout} tooltip="Logout" className="text-destructive hover:text-destructive">
+                      <LogOut className="h-4 w-4" />
+                      <span className="group-data-[state=collapsed]:hidden font-medium">Sign Out</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </>

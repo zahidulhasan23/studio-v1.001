@@ -12,7 +12,7 @@ export default function AppLayout({
       <AppSidebar />
       <SidebarInset>
         <AppHeader />
-        <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-6 overflow-y-auto">
+        <main className="flex flex-1 flex-col gap-4 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           {children}
         </main>
       </SidebarInset>
