@@ -178,15 +178,15 @@ export default function AppSidebar() {
         </Button>
 
       <SidebarHeader className="pt-[18px]">
-        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default">
+        <div className="flex items-center gap-2 p-2 text-sidebar-foreground cursor-default group-data-[state=collapsed]:justify-center">
           <Landmark className="shrink-0 size-6" />
-          <div className="flex flex-col leading-[1.2] group-data-[collapsed=true]:hidden">
-            <span className="font-bold text-lg">GreenByte</span>
-            <span className="font-bold text-lg">Finance</span>
+          <div className="flex flex-col leading-[1.2] group-data-[state=collapsed]:hidden">
+            <span className="font-bold text-lg text-sidebar-foreground">GreenByte</span>
+            <span className="font-bold text-lg text-sidebar-foreground">Finance</span>
           </div>
         </div>
 
-        <div className="px-4 pb-2 group-data-[collapsed=true]:hidden h-10">
+        <div className="px-4 pb-2 group-data-[state=collapsed]:hidden h-10">
           {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -223,7 +223,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
                       <Link href={item.href}>
                         <item.icon />
-                        <span className="group-data-[collapsed=true]:hidden">{item.label}</span>
+                        <span className="group-data-[state=collapsed]:hidden">{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -231,7 +231,7 @@ export default function AppSidebar() {
               ) : (
                 [1, 2, 3, 4, 5].map((i) => (
                   <SidebarMenuItem key={i}>
-                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[collapsed=true]:w-8" />
+                    <div className="h-8 w-full bg-sidebar-foreground/5 animate-pulse rounded-md group-data-[state=collapsed]:w-8" />
                   </SidebarMenuItem>
                 ))
               )}
@@ -250,7 +250,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
                       <Link href="/profile">
                         <CircleUser />
-                        <span className="truncate group-data-[collapsed=true]:hidden">{userData?.name || 'Profile'}</span>
+                        <span className="truncate group-data-[state=collapsed]:hidden">{userData?.name || 'Profile'}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -261,7 +261,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
                           <Link href="/users">
                             <Users />
-                            <span className="group-data-[collapsed=true]:hidden">Users</span>
+                            <span className="group-data-[state=collapsed]:hidden">Users</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -269,7 +269,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
                           <Link href="/settings">
                             <Settings />
-                            <span className="group-data-[collapsed=true]:hidden">Settings</span>
+                            <span className="group-data-[state=collapsed]:hidden">Settings</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -279,7 +279,7 @@ export default function AppSidebar() {
                   <SidebarMenuItem>
                     <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
                       <LogOut />
-                      <span className="group-data-[collapsed=true]:hidden">Logout</span>
+                      <span className="group-data-[state=collapsed]:hidden">Logout</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </>
