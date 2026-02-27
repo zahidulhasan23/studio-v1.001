@@ -1,7 +1,7 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -36,6 +36,11 @@ import {
   ScrollText,
   Sheet,
   PieChart,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  Trash2,
+  Loader2,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -66,13 +71,23 @@ import {
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useUser } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
-import type { Organization } from '@/lib/types';
+import { 
+  collection, 
+  addDoc, 
+  updateDoc, 
+  deleteDoc, 
+  doc, 
+  getDocs, 
+  writeBatch 
+} from 'firebase/firestore';
+import type { Organization, UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
@@ -232,6 +247,7 @@ function ManagePagesDialog({
 }
 
 export default function SettingsPage() {
+  const { user } = useUser();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
@@ -239,8 +255,16 @@ export default function SettingsPage() {
   const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
 
+  // Danger Zone States
+  const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
+  const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
+  const [showDangerConfirm, setShowDangerConfirm] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
   const organizationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -341,83 +365,217 @@ export default function SettingsPage() {
     setDeleteDialogOpen(false);
   };
 
+  const handleFactoryReset = async () => {
+    if (!firestore || !isGlobalAdmin) return;
+    setIsResetting(true);
+    
+    try {
+      // 1. Clear Organizations and all subcollections
+      const orgsSnap = await getDocs(collection(firestore, 'organizations'));
+      for (const orgDoc of orgsSnap.docs) {
+        const orgId = orgDoc.id;
+        const subcollections = [
+          'income', 'expenses', 'donors', 'categories', 
+          'bankAccounts', 'liabilities', 'userOrganizationRoles'
+        ];
+
+        for (const sub of subcollections) {
+          const snap = await getDocs(collection(firestore, `organizations/${orgId}/${sub}`));
+          for (const d of snap.docs) {
+            // Nested sub-subcollections (like liability payments)
+            if (sub === 'liabilities') {
+                const paymentsSnap = await getDocs(collection(firestore, `organizations/${orgId}/liabilities/${d.id}/payments`));
+                for (const p of paymentsSnap.docs) await deleteDoc(p.ref);
+            }
+            if (sub === 'bankAccounts') {
+                const transSnap = await getDocs(collection(firestore, `organizations/${orgId}/bankAccounts/${d.id}/transactions`));
+                for (const t of transSnap.docs) await deleteDoc(t.ref);
+            }
+            await deleteDoc(d.ref);
+          }
+        }
+        await deleteDoc(orgDoc.ref);
+      }
+
+      // 2. Clear Users except global admin
+      const usersSnap = await getDocs(collection(firestore, 'users'));
+      for (const uDoc of usersSnap.docs) {
+        if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
+          await deleteDoc(uDoc.ref);
+        }
+      }
+
+      toast({
+        title: 'Factory Reset Complete',
+        description: 'The database has been wiped. Please refresh to start fresh.',
+      });
+      window.location.reload();
+    } catch (err) {
+      console.error("Factory reset failed:", err);
+      toast({
+        variant: 'destructive',
+        title: 'Reset Failed',
+        description: 'An error occurred during the reset process.',
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         title="Settings"
         description="Manage your account and organization settings."
       />
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Manage Organizations</CardTitle>
-              <CardDescription>
-                Add, edit, and manage your organizations.
-              </CardDescription>
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Manage Organizations</CardTitle>
+                <CardDescription>
+                  Add, edit, and manage your organizations.
+                </CardDescription>
+              </div>
+              <Button onClick={handleAddNew}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Organization
+              </Button>
             </div>
-            <Button onClick={handleAddNew}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Organization
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Organization Name</TableHead>
-                <TableHead className="text-right w-[400px]">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={2}>Loading organizations...</TableCell>
+                  <TableHead>Organization Name</TableHead>
+                  <TableHead className="text-right w-[400px]">Actions</TableHead>
                 </TableRow>
-              ) : (
-                organizations?.map((org) => (
-                  <TableRow key={org.id}>
-                    <TableCell className="font-semibold">{org.name}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center space-x-2">
-                        <Button variant="outline" disabled>Manage Heading</Button>
-                        <Button variant="outline" onClick={() => handleManagePages(org)}>
-                          Manage Pages
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              aria-haspopup="true"
-                              size="icon"
-                              variant="ghost"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Toggle menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onSelect={() => handleEdit(org)}>
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onSelect={() => handleDeleteConfirm(org)}
-                            >
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </TableCell>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={2}>Loading organizations...</TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                ) : (
+                  organizations?.map((org) => (
+                    <TableRow key={org.id}>
+                      <TableCell className="font-semibold">{org.name}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center space-x-2">
+                          <Button variant="outline" disabled>Manage Heading</Button>
+                          <Button variant="outline" onClick={() => handleManagePages(org)}>
+                            Manage Pages
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                aria-haspopup="true"
+                                size="icon"
+                                variant="ghost"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuItem onSelect={() => handleEdit(org)}>
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onSelect={() => handleDeleteConfirm(org)}
+                              >
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {isGlobalAdmin && (
+          <div className="pt-10 border-t">
+            <div className="flex justify-start">
+              <Button 
+                variant={isDangerZoneVisible ? "outline" : "destructive"} 
+                onClick={() => isDangerZoneVisible ? setIsDangerZoneVisible(false) : setShowDangerConfirm(true)}
+                className="font-bold"
+              >
+                {isDangerZoneVisible ? (
+                  <><EyeOff className="mr-2 h-4 w-4" /> HIDE DANGER ZONE</>
+                ) : (
+                  <><AlertTriangle className="mr-2 h-4 w-4" /> DANGER</>
+                )}
+              </Button>
+            </div>
+
+            {isDangerZoneVisible && (
+              <Card className="mt-6 border-destructive bg-destructive/5">
+                <CardHeader>
+                  <CardTitle className="text-destructive flex items-center gap-2">
+                    <AlertTriangle className="h-6 w-6" /> Danger Zone
+                  </CardTitle>
+                  <CardDescription>
+                    Irreversible administrative actions that affect the entire system.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="flex flex-col space-y-2">
+                    <h3 className="text-lg font-bold">Factory Reset</h3>
+                    <p className="text-sm text-muted-foreground">
+                      This will permanently delete all financial data, organizations, categories, and users (except you).
+                      This action cannot be undone and will reset the system to its initial state.
+                    </p>
+                    
+                    <div className="pt-4">
+                      {!isResetButtonVisible ? (
+                        <Button 
+                          variant="link" 
+                          className="text-muted-foreground p-0 h-auto" 
+                          onClick={() => setIsResetButtonVisible(true)}
+                        >
+                          <Eye className="mr-1 h-3 w-3" /> Show Reset Button
+                        </Button>
+                      ) : (
+                        <div className="flex flex-col items-start gap-4">
+                           <Button 
+                            variant="destructive" 
+                            size="lg"
+                            className="font-black px-10 animate-pulse hover:animate-none"
+                            onClick={handleFactoryReset}
+                            disabled={isResetting}
+                          >
+                            {isResetting ? (
+                              <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> WIPING DATABASE...</>
+                            ) : (
+                              <><Trash2 className="mr-2 h-5 w-5" /> PERFORM FACTORY RESET</>
+                            )}
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setIsResetButtonVisible(false)}
+                          >
+                            Hide Reset Button
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
@@ -466,6 +624,27 @@ export default function SettingsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You are about to access sensitive system administrative tools. 
+              Be extremely careful while performing actions in this section.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Enter Zone
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
