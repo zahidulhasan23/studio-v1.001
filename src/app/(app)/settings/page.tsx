@@ -126,20 +126,26 @@ const availablePages = [
 ];
 
 const fonts = [
-  { id: 'inter', name: 'Inter', description: 'Clean and Modern' },
-  { id: 'roboto', name: 'Roboto', description: 'Highly Readable' },
-  { id: 'montserrat', name: 'Montserrat', description: 'Bold and Stylish' },
-  { id: 'playfair', name: 'Playfair Display', description: 'Sophisticated Serif' },
-  { id: 'fira', name: 'Fira Code', description: 'Technical Monospace' },
+  { id: 'inter', name: 'Inter', description: 'Modern Default' },
+  { id: 'roboto', name: 'Roboto', description: 'Functional' },
+  { id: 'poppins', name: 'Poppins', description: 'Friendly' },
+  { id: 'nunito', name: 'Nunito', description: 'Rounded' },
+  { id: 'montserrat', name: 'Montserrat', description: 'Bold' },
+  { id: 'lato', name: 'Lato', description: 'Professional' },
+  { id: 'oswald', name: 'Oswald', description: 'Condensed' },
+  { id: 'merriweather', name: 'Merriweather', description: 'Classic Serif' },
+  { id: 'playfair', name: 'Playfair', description: 'Sophisticated' },
+  { id: 'fira', name: 'Fira Code', description: 'Technical' },
 ];
 
-const colors = [
-  { id: 'green', name: 'Forest Green', class: 'bg-[#1a4d2e]' },
-  { id: 'blue', name: 'Ocean Blue', class: 'bg-[#2563eb]' },
-  { id: 'purple', name: 'Royal Purple', class: 'bg-[#9333ea]' },
-  { id: 'orange', name: 'Sunset Orange', class: 'bg-[#f97316]' },
-  { id: 'rose', name: 'Sophisticated Rose', class: 'bg-[#e11d48]' },
-  { id: 'slate', name: 'Minimalist Slate', class: 'bg-[#334155]' },
+const colorPalettes = [
+  { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#ffffff]', 'bg-[#1a4d2e]'] },
+  { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#ffffff]', 'bg-[#2563eb]'] },
+  { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#ffffff]', 'bg-[#9333ea]'] },
+  { id: 'orange', name: 'Sunset Glow', colors: ['bg-[#fff7f0]', 'bg-[#ffffff]', 'bg-[#f97316]'] },
+  { id: 'rose', name: 'Vintage Rose', colors: ['bg-[#fff0f5]', 'bg-[#ffffff]', 'bg-[#e11d48]'] },
+  { id: 'slate', name: 'Clean Slate', colors: ['bg-[#f1f5f9]', 'bg-[#f8fafc]', 'bg-[#334155]'] },
+  { id: 'midnight', name: 'Deep Night', colors: ['bg-[#020617]', 'bg-[#0f172a]', 'bg-[#3b82f6]'] },
 ];
 
 function ManagePagesDialog({
@@ -233,22 +239,6 @@ export default function SettingsPage() {
 
   const { data: organizations, loading } = useCollection<Organization>(organizationsQuery);
 
-  const appearanceForm = useForm({
-    defaultValues: {
-      font: userData?.appearance?.font || 'inter',
-      color: userData?.appearance?.color || 'green',
-    }
-  });
-
-  useEffect(() => {
-    if (userData?.appearance) {
-      appearanceForm.reset({
-        font: userData.appearance.font || 'inter',
-        color: userData.appearance.color || 'green',
-      });
-    }
-  }, [userData, appearanceForm]);
-
   const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
     const userRef = doc(firestore, 'users', user.uid);
@@ -295,42 +285,50 @@ export default function SettingsPage() {
             <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
             <CardDescription>Customize the application's font and color theme.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-8">
+          <CardContent className="space-y-10">
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> Font Family</div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
                 {fonts.map((f) => (
                   <button
                     key={f.id}
                     onClick={() => handleUpdateAppearance({ font: f.id })}
                     className={cn(
-                      "flex flex-col items-start p-4 rounded-lg border text-left transition-all hover:bg-accent/50",
-                      userData?.appearance?.font === f.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
+                      "flex flex-col items-center justify-center p-4 rounded-xl border text-center transition-all hover:bg-accent/50 group",
+                      userData?.appearance?.font === f.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-sm" : "border-border bg-card"
                     )}
                   >
-                    <span className="font-bold text-sm">{f.name}</span>
-                    <span className="text-xs text-muted-foreground">{f.description}</span>
+                    <span className="font-bold text-base block group-hover:scale-110 transition-transform">Aa</span>
+                    <span className="text-[10px] text-muted-foreground mt-1 truncate w-full">{f.name}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette</div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {colors.map((c) => (
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette (3-Color Sets)</div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {colorPalettes.map((p) => (
                   <button
-                    key={c.id}
-                    onClick={() => handleUpdateAppearance({ color: c.id })}
+                    key={p.id}
+                    onClick={() => handleUpdateAppearance({ color: p.id })}
                     className={cn(
-                      "flex items-center gap-3 p-3 rounded-lg border text-left transition-all hover:bg-accent/50",
-                      userData?.appearance?.color === c.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
+                      "flex flex-col items-start p-4 rounded-xl border text-left transition-all hover:bg-accent/50 relative overflow-hidden",
+                      userData?.appearance?.color === p.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-md" : "border-border bg-card"
                     )}
                   >
-                    <div className={cn("h-6 w-6 rounded-full shadow-sm flex items-center justify-center", c.class)}>
-                      {userData?.appearance?.color === c.id && <Check className="h-3 w-3 text-white" />}
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="flex -space-x-2">
+                        {p.colors.map((c, i) => (
+                          <div key={i} className={cn("h-6 w-6 rounded-full border border-white/20 shadow-sm", c)} />
+                        ))}
+                      </div>
+                      <span className="font-bold text-sm">{p.name}</span>
                     </div>
-                    <span className="font-medium text-sm">{c.name}</span>
+                    <div className="w-full flex items-center justify-between">
+                       <span className="text-[10px] text-muted-foreground">Bg, Card, & Primary</span>
+                       {userData?.appearance?.color === p.id && <Check className="h-4 w-4 text-primary" />}
+                    </div>
                   </button>
                 ))}
               </div>
