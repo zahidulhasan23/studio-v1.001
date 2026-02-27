@@ -31,6 +31,17 @@ const colorPalettes: Record<string, Palette> = {
   'ghost': { background: '0 0% 98%', card: '0 0% 100%', primary: '0 0% 15%', primaryForeground: '0 0% 100%' },
   'royal': { background: '220 40% 10%', card: '220 40% 14%', primary: '45 70% 50%', primaryForeground: '220 40% 10%' },
   'indigo': { background: '240 20% 96%', card: '240 20% 100%', primary: '240 60% 50%', primaryForeground: '240 20% 98%' },
+  // New Palettes
+  'apple-light': { background: '0 0% 98%', card: '0 0% 100%', primary: '0 0% 0%', primaryForeground: '0 0% 100%' },
+  'apple-dark': { background: '0 0% 5%', card: '0 0% 10%', primary: '0 0% 95%', primaryForeground: '0 0% 5%' },
+  'windows-light': { background: '210 20% 98%', card: '210 20% 100%', primary: '210 100% 40%', primaryForeground: '0 0% 100%' },
+  'windows-dark': { background: '210 20% 10%', card: '210 20% 15%', primary: '210 100% 60%', primaryForeground: '0 0% 5%' },
+  'pixel-light': { background: '30 20% 98%', card: '30 20% 100%', primary: '12 80% 50%', primaryForeground: '0 0% 100%' },
+  'pixel-dark': { background: '30 10% 10%', card: '30 10% 15%', primary: '12 80% 70%', primaryForeground: '0 0% 5%' },
+  'material-deep': { background: '260 20% 8%', card: '260 20% 12%', primary: '260 80% 60%', primaryForeground: '0 0% 100%' },
+  'titanium': { background: '0 0% 15%', card: '0 0% 20%', primary: '0 0% 85%', primaryForeground: '0 0% 10%' },
+  'midnight-oled': { background: '0 0% 0%', card: '0 0% 4%', primary: '217 91% 60%', primaryForeground: '0 0% 100%' },
+  'nordic-night': { background: '220 20% 12%', card: '220 20% 16%', primary: '190 60% 50%', primaryForeground: '0 0% 100%' },
 };
 
 const fontMap: Record<string, string> = {
@@ -58,7 +69,7 @@ export function ThemeManager() {
   useEffect(() => {
     if (!userData?.appearance) return;
 
-    const { font, color } = userData.appearance;
+    const { font, color, texture } = userData.appearance;
     const root = document.documentElement;
 
     // Apply Fonts
@@ -67,11 +78,10 @@ export function ThemeManager() {
       root.style.setProperty('--font-headline', fontMap[font]);
     }
 
-    // Apply 3-Color Palette
+    // Apply Color Palette
     if (color && colorPalettes[color]) {
       const palette = colorPalettes[color];
       
-      // Global Background & Surface
       root.style.setProperty('--background', palette.background);
       root.style.setProperty('--card', palette.card);
       root.style.setProperty('--popover', palette.card);
@@ -79,7 +89,6 @@ export function ThemeManager() {
       root.style.setProperty('--ring', palette.primary);
       root.style.setProperty('--chart-1', palette.primary);
 
-      // SIDEBAR: SET TO PRIMARY COLOR
       root.style.setProperty('--sidebar-background', palette.primary);
       root.style.setProperty('--sidebar-foreground', palette.primaryForeground);
       root.style.setProperty('--sidebar-primary', palette.primaryForeground);
@@ -89,8 +98,6 @@ export function ThemeManager() {
       root.style.setProperty('--sidebar-border', '0 0% 100% / 0.1');
       root.style.setProperty('--sidebar-ring', palette.primaryForeground);
 
-      // Smart Foreground Detection
-      // Logic: If lightness (3rd HSL value) is less than 50, use light text
       const parts = palette.background.split(' ');
       const lightness = parseInt(parts[2].replace('%', ''));
       
@@ -100,13 +107,22 @@ export function ThemeManager() {
         root.style.setProperty('--muted-foreground', '215 20% 65%');
         root.style.setProperty('--border', '217 32% 17%');
         root.style.setProperty('--input', '217 32% 17%');
+        root.style.setProperty('--texture-opacity', '0.05');
       } else {
         root.style.setProperty('--foreground', '224 71% 4%');
         root.style.setProperty('--card-foreground', '224 71% 4%');
         root.style.setProperty('--muted-foreground', '145 15% 55%');
         root.style.setProperty('--border', '145 20% 80%');
         root.style.setProperty('--input', '145 20% 86%');
+        root.style.setProperty('--texture-opacity', '0.03');
       }
+    }
+
+    // Apply Texture
+    if (texture) {
+      root.setAttribute('data-texture', texture);
+    } else {
+      root.removeAttribute('data-texture');
     }
   }, [userData]);
 

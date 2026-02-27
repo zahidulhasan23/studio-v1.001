@@ -22,6 +22,7 @@ export type UserProfile = {
   appearance?: {
     font?: string;
     color?: string;
+    texture?: string;
   };
 };
 
