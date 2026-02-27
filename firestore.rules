@@ -13,112 +13,54 @@ service cloud.firestore {
     }
 
     function isGlobalAdmin() {
-      return isSignedIn() && request.auth.token.email.lower() == 'zahidulhasan23@gmail.com';
-    }
-
-    function getOrgData(orgId) {
-      return get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      let adminEmail = 'zahidulhasan23@gmail.com';
+      return isSignedIn() && 
+             request.auth.token.email != null && 
+             request.auth.token.email.lower() == adminEmail;
     }
 
     function isOrgMember(orgId) {
-      return isSignedIn() && (isGlobalAdmin() || (request.auth.uid in getOrgData(orgId).members));
+      // Check if signed in
+      if (!isSignedIn()) return false;
+      
+      // Global admin always has access
+      if (isGlobalAdmin()) return true;
+      
+      // Fetch organization and check membership
+      // Using get() here is safe because the organization's own get rule is non-recursive
+      let orgData = get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      return orgData != null && request.auth.uid in orgData.members;
     }
 
     function isOrgAdmin(orgId) {
-      return isSignedIn() && (isGlobalAdmin() || (getOrgData(orgId).members[request.auth.uid] == 'admin'));
+      if (!isSignedIn()) return false;
+      if (isGlobalAdmin()) return true;
+      
+      let orgData = get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      return orgData != null && orgData.members[request.auth.uid] == 'admin';
     }
 
     // --- COLLECTION RULES ---
 
     match /users/{userId} {
-      allow get: if isOwner(userId) || isGlobalAdmin();
+      allow get, update, delete: if isSignedIn() && (request.auth.uid == userId || isGlobalAdmin());
       allow list: if isGlobalAdmin();
-      allow create: if isSignedIn() && request.resource.data.id == userId;
-      allow update: if (isOwner(userId) && request.resource.data.id == resource.data.id) || isGlobalAdmin();
-      allow delete: if isOwner(userId) || isGlobalAdmin();
-
-      function isOwner(uId) {
-        return isSignedIn() && request.auth.uid == uId;
-      }
+      allow create: if isSignedIn();
     }
 
     match /organizations/{organizationId} {
-      // Direct check to avoid recursion: use resource.data instead of getOrgData()
+      // Direct check to avoid recursion: use resource.data for the document being accessed
       allow get: if isSignedIn() && (isGlobalAdmin() || (request.auth.uid in resource.data.members));
       allow list: if isSignedIn();
       allow create: if isSignedIn();
       
-      // For updates/deletes, check membership directly on the current document
+      // Administrative actions on the organization itself
       allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource.data.members[request.auth.uid] == 'admin'));
 
-      // Subcollections
-      
-      match /userOrganizationRoles/{roleId} {
+      // Hierarchical protection for all organizational data
+      match /{path=**} {
         allow get, list: if isOrgMember(organizationId);
-        allow create, update, delete: if isOrgAdmin(organizationId);
-      }
-
-      match /categories/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-      }
-
-      match /bankAccounts/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-        
-        match /transactions/{transactionId} {
-          allow get, list: if isOrgMember(organizationId);
-          allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-          allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-          allow delete: if isOrgMember(organizationId) && resource != null;
-        }
-      }
-
-      match /income/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-      }
-
-      match /expenses/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-      }
-
-      match /donors/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-      }
-
-      match /recurringDonationPledges/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-      }
-
-      match /liabilities/{docId} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-        allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-        allow delete: if isOrgMember(organizationId) && resource != null;
-
-        match /payments/{paymentId} {
-          allow get, list: if isOrgMember(organizationId);
-          allow create: if isOrgMember(organizationId) && request.resource.data.organizationId == organizationId;
-          allow update: if isOrgMember(organizationId) && resource != null && request.resource.data.organizationId == resource.data.organizationId;
-          allow delete: if isOrgMember(organizationId) && resource != null;
-        }
+        allow create, update, delete: if isOrgMember(organizationId);
       }
     }
   }
