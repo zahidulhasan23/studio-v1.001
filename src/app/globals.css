@@ -4,6 +4,10 @@
 
 @layer base {
   :root {
+    /* Font Variables */
+    --font-body: 'Inter', sans-serif;
+    --font-headline: 'Inter', sans-serif;
+
     --background: 145 23% 94%;
     --foreground: 224 71% 4%;
     --card: 145 23% 98%;
@@ -83,5 +87,9 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-body);
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-headline);
   }
 }

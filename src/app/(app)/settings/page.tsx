@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -41,6 +40,9 @@ import {
   EyeOff,
   Trash2,
   Loader2,
+  Palette,
+  Type,
+  Check,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -80,12 +82,12 @@ import {
   deleteDoc, 
   doc, 
   getDocs, 
-  writeBatch 
 } from 'firebase/firestore';
 import type { Organization, UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { cn } from '@/lib/utils';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
@@ -123,13 +125,22 @@ const availablePages = [
   { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
 ];
 
-const pagesFormSchema = z.object({
-  pages: z.array(z.string()).refine((value) => value.length > 0, {
-    message: 'You have to select at least one page.',
-  }),
-});
+const fonts = [
+  { id: 'inter', name: 'Inter', description: 'Clean and Modern' },
+  { id: 'roboto', name: 'Roboto', description: 'Highly Readable' },
+  { id: 'montserrat', name: 'Montserrat', description: 'Bold and Stylish' },
+  { id: 'playfair', name: 'Playfair Display', description: 'Sophisticated Serif' },
+  { id: 'fira', name: 'Fira Code', description: 'Technical Monospace' },
+];
 
-type PagesFormValues = z.infer<typeof pagesFormSchema>;
+const colors = [
+  { id: 'green', name: 'Forest Green', class: 'bg-[#1a4d2e]' },
+  { id: 'blue', name: 'Ocean Blue', class: 'bg-[#2563eb]' },
+  { id: 'purple', name: 'Royal Purple', class: 'bg-[#9333ea]' },
+  { id: 'orange', name: 'Sunset Orange', class: 'bg-[#f97316]' },
+  { id: 'rose', name: 'Sophisticated Rose', class: 'bg-[#e11d48]' },
+  { id: 'slate', name: 'Minimalist Slate', class: 'bg-[#334155]' },
+];
 
 function ManagePagesDialog({
   isOpen,
@@ -143,10 +154,9 @@ function ManagePagesDialog({
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const form = useForm<PagesFormValues>({
-    resolver: zodResolver(pagesFormSchema),
+  const form = useForm({
     defaultValues: {
-      pages: [],
+      pages: [] as string[],
     },
   });
 
@@ -158,28 +168,16 @@ function ManagePagesDialog({
     }
   }, [organization, form]);
 
-  const onSubmit = (data: PagesFormValues) => {
+  const onSubmit = (data: { pages: string[] }) => {
     if (!firestore || !organization) return;
     const orgDocRef = doc(firestore, 'organizations', organization.id);
     
-    const dataToSave = { activePages: data.pages };
-
-    updateDoc(orgDocRef, dataToSave)
+    updateDoc(orgDocRef, { activePages: data.pages })
         .then(() => {
-            toast({
-                title: 'Pages Updated',
-                description: `Active pages for ${organization?.name} have been saved.`,
-            });
+            toast({ title: 'Pages Updated', description: `Active pages for ${organization?.name} have been saved.` });
             onOpenChange(false);
         })
-        .catch((serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: orgDocRef.path,
-                operation: 'update',
-                requestResourceData: dataToSave,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        });
+        .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: orgDocRef.path, operation: 'update' })));
   };
 
   return (
@@ -187,58 +185,21 @@ function ManagePagesDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Manage Pages for {organization?.name}</DialogTitle>
-          <DialogDescription>
-            Select which pages are accessible for this organization.
-          </DialogDescription>
+          <DialogDescription>Select accessible pages.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <FormField
-              control={form.control}
-              name="pages"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="space-y-2 max-h-80 overflow-y-auto">
-                    {availablePages.map((item) => (
-                      <FormItem
-                        key={item.id}
-                        className="flex flex-row items-center justify-between rounded-lg border p-4"
-                      >
-                        <div className="flex items-center space-x-3">
-                          <item.icon className="h-5 w-5 text-muted-foreground" />
-                          <FormLabel className="font-normal !mt-0">
-                            {item.label}
-                          </FormLabel>
-                        </div>
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value?.includes(item.id)}
-                            onCheckedChange={(checked) => {
-                              return checked
-                                ? field.onChange([...(field.value || []), item.id])
-                                : field.onChange(
-                                    (field.value || []).filter(
-                                      (value) => value !== item.id
-                                    )
-                                  )
-                            }}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    ))}
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-               <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-              </Button>
-            </DialogFooter>
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              {availablePages.map((item) => (
+                <FormField key={item.id} control={form.control} name="pages" render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                    <div className="flex items-center space-x-3"><item.icon className="h-5 w-5 text-muted-foreground" /><FormLabel className="font-normal !mt-0">{item.label}</FormLabel></div>
+                    <FormControl><Checkbox checked={field.value?.includes(item.id)} onCheckedChange={(checked) => checked ? field.onChange([...field.value, item.id]) : field.onChange(field.value.filter(v => v !== item.id))} /></FormControl>
+                  </FormItem>
+                )} />
+              ))}
+            </div>
+            <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save Changes</Button></DialogFooter>
           </form>
         </Form>
       </DialogContent>
@@ -247,7 +208,10 @@ function ManagePagesDialog({
 }
 
 export default function SettingsPage() {
-  const { user } = useUser();
+  const { user, userData } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
@@ -255,14 +219,10 @@ export default function SettingsPage() {
   const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
 
-  // Danger Zone States
   const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
   const [showDangerConfirm, setShowDangerConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-
-  const firestore = useFirestore();
-  const { toast } = useToast();
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -273,299 +233,162 @@ export default function SettingsPage() {
 
   const { data: organizations, loading } = useCollection<Organization>(organizationsQuery);
 
-  const form = useForm<OrgFormValues>({
-    resolver: zodResolver(orgFormSchema),
-    defaultValues: { name: '' },
+  const appearanceForm = useForm({
+    defaultValues: {
+      font: userData?.appearance?.font || 'inter',
+      color: userData?.appearance?.color || 'green',
+    }
   });
 
   useEffect(() => {
-    if (dialogMode === 'edit' && currentOrganization) {
-      form.reset({ name: currentOrganization.name });
-    } else {
-      form.reset({ name: '' });
-    }
-  }, [dialogMode, currentOrganization, form]);
-
-  const handleAddNew = () => {
-    setDialogMode('add');
-    setCurrentOrganization(null);
-    setDialogOpen(true);
-  };
-
-  const handleEdit = (org: Organization) => {
-    setDialogMode('edit');
-    setCurrentOrganization(org);
-    setDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = (org: Organization) => {
-    setCurrentOrganization(org);
-    setDeleteDialogOpen(true);
-  };
-
-  const handleManagePages = (org: Organization) => {
-    setPagesDialogOrg(org);
-    setPagesDialogOpen(true);
-  };
-  
-  const onSubmit = (values: OrgFormValues) => {
-    if (!firestore) return;
-
-    if (dialogMode === 'add') {
-      const dataToSave = { 
-        name: values.name, 
-        logo: 'Landmark',
-        activePages: availablePageIds,
-     };
-      addDoc(collection(firestore, 'organizations'), dataToSave)
-        .then(() => {
-          toast({ title: 'Organization added', description: `${values.name} has been created.` });
-        })
-        .catch((serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: 'organizations',
-            operation: 'create',
-            requestResourceData: dataToSave,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        });
-    } else if (currentOrganization) {
-      const docRef = doc(firestore, 'organizations', currentOrganization.id);
-      const dataToSave = { name: values.name };
-      updateDoc(docRef, dataToSave)
-        .then(() => {
-          toast({ title: 'Organization updated', description: 'Your changes have been saved.' });
-        })
-        .catch((serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: docRef.path,
-            operation: 'update',
-            requestResourceData: dataToSave,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        });
-    }
-    setDialogOpen(false);
-  };
-
-  const handleDelete = () => {
-    if (!firestore || !currentOrganization) return;
-    const docRef = doc(firestore, 'organizations', currentOrganization.id);
-    deleteDoc(docRef)
-      .then(() => {
-        toast({ title: 'Organization deleted', description: `${currentOrganization.name} has been removed.`, variant: 'destructive' });
-      })
-      .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        });
-        errorEmitter.emit('permission-error', permissionError);
+    if (userData?.appearance) {
+      appearanceForm.reset({
+        font: userData.appearance.font || 'inter',
+        color: userData.appearance.color || 'green',
       });
-    setDeleteDialogOpen(false);
+    }
+  }, [userData, appearanceForm]);
+
+  const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
+    if (!firestore || !user) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    const newAppearance = { ...userData?.appearance, ...values };
+    
+    updateDoc(userRef, { appearance: newAppearance }).then(() => {
+      toast({ title: 'Appearance Updated', description: 'Your theme preferences have been saved.' });
+    });
   };
+
+  const handleAddNew = () => { setDialogMode('add'); setCurrentOrganization(null); setDialogOpen(true); };
+  const handleEdit = (org: Organization) => { setDialogMode('edit'); setCurrentOrganization(org); setDialogOpen(true); };
+  const handleDeleteConfirm = (org: Organization) => { setCurrentOrganization(org); setDeleteDialogOpen(true); };
+  const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
 
   const handleFactoryReset = async () => {
     if (!firestore || !isGlobalAdmin) return;
     setIsResetting(true);
-    
     try {
-      // 1. Clear Organizations and all subcollections
       const orgsSnap = await getDocs(collection(firestore, 'organizations'));
       for (const orgDoc of orgsSnap.docs) {
-        const orgId = orgDoc.id;
-        const subcollections = [
-          'income', 'expenses', 'donors', 'categories', 
-          'bankAccounts', 'liabilities', 'userOrganizationRoles'
-        ];
-
+        const subcollections = ['income', 'expenses', 'donors', 'categories', 'bankAccounts', 'liabilities', 'userOrganizationRoles'];
         for (const sub of subcollections) {
-          const snap = await getDocs(collection(firestore, `organizations/${orgId}/${sub}`));
-          for (const d of snap.docs) {
-            // Nested sub-subcollections (like liability payments)
-            if (sub === 'liabilities') {
-                const paymentsSnap = await getDocs(collection(firestore, `organizations/${orgId}/liabilities/${d.id}/payments`));
-                for (const p of paymentsSnap.docs) await deleteDoc(p.ref);
-            }
-            if (sub === 'bankAccounts') {
-                const transSnap = await getDocs(collection(firestore, `organizations/${orgId}/bankAccounts/${d.id}/transactions`));
-                for (const t of transSnap.docs) await deleteDoc(t.ref);
-            }
-            await deleteDoc(d.ref);
-          }
+          const snap = await getDocs(collection(firestore, `organizations/${orgDoc.id}/${sub}`));
+          for (const d of snap.docs) await deleteDoc(d.ref);
         }
         await deleteDoc(orgDoc.ref);
       }
-
-      // 2. Clear Users except global admin
       const usersSnap = await getDocs(collection(firestore, 'users'));
-      for (const uDoc of usersSnap.docs) {
-        if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
-          await deleteDoc(uDoc.ref);
-        }
-      }
-
-      toast({
-        title: 'Factory Reset Complete',
-        description: 'The database has been wiped. Please refresh to start fresh.',
-      });
+      for (const uDoc of usersSnap.docs) if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) await deleteDoc(uDoc.ref);
+      toast({ title: 'Factory Reset Complete' });
       window.location.reload();
-    } catch (err) {
-      console.error("Factory reset failed:", err);
-      toast({
-        variant: 'destructive',
-        title: 'Reset Failed',
-        description: 'An error occurred during the reset process.',
-      });
-    } finally {
-      setIsResetting(false);
-    }
+    } catch (err) { toast({ variant: 'destructive', title: 'Reset Failed' }); } finally { setIsResetting(false); }
   };
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Manage your account and organization settings."
-      />
+      <PageHeader title="Settings" description="Manage your account, organization, and look and feel." />
       <div className="space-y-6">
+        
+        {/* Appearance Card */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
+            <CardDescription>Customize the application's font and color theme.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-8">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> Font Family</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {fonts.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => handleUpdateAppearance({ font: f.id })}
+                    className={cn(
+                      "flex flex-col items-start p-4 rounded-lg border text-left transition-all hover:bg-accent/50",
+                      userData?.appearance?.font === f.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
+                    )}
+                  >
+                    <span className="font-bold text-sm">{f.name}</span>
+                    <span className="text-xs text-muted-foreground">{f.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Color Palette</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {colors.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => handleUpdateAppearance({ color: c.id })}
+                    className={cn(
+                      "flex items-center gap-3 p-3 rounded-lg border text-left transition-all hover:bg-accent/50",
+                      userData?.appearance?.color === c.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
+                    )}
+                  >
+                    <div className={cn("h-6 w-6 rounded-full shadow-sm flex items-center justify-center", c.class)}>
+                      {userData?.appearance?.color === c.id && <Check className="h-3 w-3 text-white" />}
+                    </div>
+                    <span className="font-medium text-sm">{c.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Organizations Card */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Manage Organizations</CardTitle>
-                <CardDescription>
-                  Add, edit, and manage your organizations.
-                </CardDescription>
-              </div>
-              <Button onClick={handleAddNew}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Add Organization
-              </Button>
+              <div><CardTitle>Manage Organizations</CardTitle><CardDescription>Add, edit, and manage your organizations.</CardDescription></div>
+              <Button onClick={handleAddNew}><PlusCircle className="mr-2 h-4 w-4" /> Add Organization</Button>
             </div>
           </CardHeader>
           <CardContent>
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Organization Name</TableHead>
-                  <TableHead className="text-right w-[400px]">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
+              <TableHeader><TableRow><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
               <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={2}>Loading organizations...</TableCell>
+                {loading ? <TableRow><TableCell colSpan={2}>Loading...</TableCell></TableRow> : organizations?.map((org) => (
+                  <TableRow key={org.id}>
+                    <TableCell className="font-semibold">{org.name}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center space-x-2">
+                        <Button variant="outline" onClick={() => handleManagePages(org)}>Manage Pages</Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild><Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => handleEdit(org)}>Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteConfirm(org)}>Delete</DropdownMenuItem></DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </TableCell>
                   </TableRow>
-                ) : (
-                  organizations?.map((org) => (
-                    <TableRow key={org.id}>
-                      <TableCell className="font-semibold">{org.name}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex items-center space-x-2">
-                          <Button variant="outline" disabled>Manage Heading</Button>
-                          <Button variant="outline" onClick={() => handleManagePages(org)}>
-                            Manage Pages
-                          </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                aria-haspopup="true"
-                                size="icon"
-                                variant="ghost"
-                              >
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">Toggle menu</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                              <DropdownMenuItem onSelect={() => handleEdit(org)}>
-                                Edit
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-destructive"
-                                onSelect={() => handleDeleteConfirm(org)}
-                              >
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
+                ))}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
 
+        {/* Danger Zone */}
         {isGlobalAdmin && (
           <div className="pt-10 border-t">
-            <div className="flex justify-start">
-              <Button 
-                variant={isDangerZoneVisible ? "outline" : "destructive"} 
-                onClick={() => isDangerZoneVisible ? setIsDangerZoneVisible(false) : setShowDangerConfirm(true)}
-                className="font-bold"
-              >
-                {isDangerZoneVisible ? (
-                  <><EyeOff className="mr-2 h-4 w-4" /> HIDE DANGER ZONE</>
-                ) : (
-                  <><AlertTriangle className="mr-2 h-4 w-4" /> DANGER</>
-                )}
-              </Button>
-            </div>
-
+            <Button variant={isDangerZoneVisible ? "outline" : "destructive"} onClick={() => isDangerZoneVisible ? setIsDangerZoneVisible(false) : setShowDangerConfirm(true)} className="font-bold">
+              {isDangerZoneVisible ? <><EyeOff className="mr-2 h-4 w-4" /> HIDE DANGER ZONE</> : <><AlertTriangle className="mr-2 h-4 w-4" /> DANGER</>}
+            </Button>
             {isDangerZoneVisible && (
               <Card className="mt-6 border-destructive bg-destructive/5">
-                <CardHeader>
-                  <CardTitle className="text-destructive flex items-center gap-2">
-                    <AlertTriangle className="h-6 w-6" /> Danger Zone
-                  </CardTitle>
-                  <CardDescription>
-                    Irreversible administrative actions that affect the entire system.
-                  </CardDescription>
-                </CardHeader>
+                <CardHeader><CardTitle className="text-destructive flex items-center gap-2"><AlertTriangle className="h-6 w-6" /> Danger Zone</CardTitle><CardDescription>Irreversible administrative actions.</CardDescription></CardHeader>
                 <CardContent className="space-y-6">
                   <div className="flex flex-col space-y-2">
                     <h3 className="text-lg font-bold">Factory Reset</h3>
-                    <p className="text-sm text-muted-foreground">
-                      This will permanently delete all financial data, organizations, categories, and users (except you).
-                      This action cannot be undone and will reset the system to its initial state.
-                    </p>
-                    
+                    <p className="text-sm text-muted-foreground">This will permanently delete all financial data and users (except you).</p>
                     <div className="pt-4">
-                      {!isResetButtonVisible ? (
-                        <Button 
-                          variant="link" 
-                          className="text-muted-foreground p-0 h-auto" 
-                          onClick={() => setIsResetButtonVisible(true)}
-                        >
-                          <Eye className="mr-1 h-3 w-3" /> Show Reset Button
-                        </Button>
-                      ) : (
+                      {!isResetButtonVisible ? <Button variant="link" className="text-muted-foreground p-0 h-auto" onClick={() => setIsResetButtonVisible(true)}><Eye className="mr-1 h-3 w-3" /> Show Reset Button</Button> : (
                         <div className="flex flex-col items-start gap-4">
-                           <Button 
-                            variant="destructive" 
-                            size="lg"
-                            className="font-black px-10 animate-pulse hover:animate-none"
-                            onClick={handleFactoryReset}
-                            disabled={isResetting}
-                          >
-                            {isResetting ? (
-                              <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> WIPING DATABASE...</>
-                            ) : (
-                              <><Trash2 className="mr-2 h-5 w-5" /> PERFORM FACTORY RESET</>
-                            )}
+                           <Button variant="destructive" size="lg" className="font-black px-10 animate-pulse hover:animate-none" onClick={handleFactoryReset} disabled={isResetting}>
+                            {isResetting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> WIPING...</> : <><Trash2 className="mr-2 h-5 w-5" /> PERFORM FACTORY RESET</>}
                           </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setIsResetButtonVisible(false)}
-                          >
-                            Hide Reset Button
-                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setIsResetButtonVisible(false)}>Hide</Button>
                         </div>
                       )}
                     </div>
@@ -577,83 +400,9 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
-            <DialogDescription>
-              {dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Organization Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. GreenByte Financial" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-      
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You are about to access sensitive system administrative tools. 
-              Be extremely careful while performing actions in this section.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              Enter Zone
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <ManagePagesDialog 
-        isOpen={pagesDialogOpen}
-        onOpenChange={setPagesDialogOpen}
-        organization={pagesDialogOrg}
-      />
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete organization?</AlertDialogTitle></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+      <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+      <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
     </>
   );
 }

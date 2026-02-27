@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { FirebaseClientProvider } from '@/firebase';
+import { ThemeManager } from '@/components/ThemeManager';
 
 export const metadata: Metadata = {
   title: 'GreenByte Finance',
@@ -21,12 +22,13 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;700&family=Fira+Code:wght@400;500&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className={cn('font-body antialiased')} suppressHydrationWarning={true}>
+      <body className={cn('antialiased')} suppressHydrationWarning={true}>
         <FirebaseClientProvider>
+          <ThemeManager />
           {children}
         </FirebaseClientProvider>
         <Toaster />

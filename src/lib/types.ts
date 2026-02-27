@@ -19,6 +19,10 @@ export type UserProfile = {
   organizationId: string; // Active organization
   organizationIds: string[]; // List of organizations member belongs to
   phone?: string;
+  appearance?: {
+    font?: string;
+    color?: string;
+  };
 };
 
 export type BankAccount = {
