@@ -28,6 +28,7 @@ import {
   ChevronRight,
   ArrowDownToLine,
   Eye,
+  Filter,
 } from 'lucide-react';
 import {
   Dialog,
@@ -56,12 +57,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
@@ -75,21 +84,25 @@ import {
   Timestamp,
   orderBy,
   increment,
-  arrayUnion,
-  where,
 } from 'firebase/firestore';
-import type { Donor, Income, BankAccount } from '@/lib/types';
+import type { Student, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const studentFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
+  fatherName: z.string().optional(),
   phone: z.string().optional(),
-  email: z.string().email('Invalid email.').optional().or(z.literal('')),
-  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
-    message: 'Amount must be a positive number.',
+  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && /^-?\d+$/.test(val), {
+    message: 'Amount must be a whole number.',
   }),
+  note: z.string().optional(),
+  className: z.string().optional(),
+  studentId: z.string().optional(),
+  classRoll: z.string().optional(),
+  address: z.string().optional(),
+  status: z.enum(['Active', 'Inactive']),
 });
 
 type StudentFormValues = z.infer<typeof studentFormSchema>;
@@ -98,6 +111,7 @@ const paymentFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
     message: 'Amount must be positive.',
   }),
+  others: z.string().optional(),
   date: z.string(),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
   description: z.string(),
@@ -122,32 +136,47 @@ export default function StudentFeesPage() {
   const [isViewPaymentOpen, setIsViewPaymentOpen] = useState(false);
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isStudentDetailsOpen, setIsStudentDetailsOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+
   
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [paymentDialogMode, setPaymentDialogMode] = useState<'add' | 'edit'>('add');
   
-  const [selectedStudent, setSelectedStudent] = useState<Donor | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState<number | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Income | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'student' | 'payment', id: string, amount?: number } | null>(null);
   
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Active');
+  const [classFilter, setClassFilter] = useState('All');
+  const [sortBy, setSortBy] = useState('studentId');
+  const [monthFilter, setMonthFilter] = useState('All');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
   const studentForm = useForm<StudentFormValues>({
     resolver: zodResolver(studentFormSchema),
     defaultValues: {
       name: '',
+      fatherName: '',
       phone: '',
-      email: '',
-      monthlyAmount: '0',
+      monthlyAmount: '',
+      note: '',
+      className: '',
+      studentId: '',
+      classRoll: '',
+      address: '',
+      status: 'Active',
     },
   });
 
   const paymentForm = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: {
-      amount: '0',
+      amount: '',
+      others: '',
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
       description: '',
@@ -157,29 +186,63 @@ export default function StudentFeesPage() {
   const allStudentsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
-      collection(firestore, `organizations/${userData.organizationId}/donors`), 
-      where('type', '==', 'Student'),
+      collection(firestore, `organizations/${userData.organizationId}/donors`),
       orderBy('name', 'asc')
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allStudents, loading: allStudentsLoading } = useCollection<Donor>(allStudentsQuery);
+  const { data: allStudents, loading: allStudentsLoading } = useCollection<Student>(allStudentsQuery);
 
-  const activeStudents = useMemo(() => {
+  const { activeStudents, uniqueClasses } = useMemo(() => {
+    if (!allStudents) return { activeStudents: [], uniqueClasses: [] };
+    
+    const studentsInYear = allStudents.filter(d => d.type === 'Student' && d.activeYears?.includes(selectedYear));
+    const classes = ['All', ...new Set(studentsInYear.map(s => s.className).filter(Boolean) as string[])];
+
+    let filtered = studentsInYear;
+    if (statusFilter !== 'All') {
+      filtered = filtered.filter(d => (d.status || 'Active') === statusFilter);
+    }
+    if (classFilter !== 'All') {
+      filtered = filtered.filter(s => s.className === classFilter);
+    }
+
+    return { activeStudents: filtered, uniqueClasses: classes };
+  }, [allStudents, selectedYear, statusFilter, classFilter]);
+
+  const availableToImport = useMemo(() => {
     if (!allStudents) return [];
-    return allStudents.filter(d => d.activeYears?.includes(selectedYear));
-  }, [allStudents, selectedYear]);
+    const activeStudentKeys = new Set(
+      activeStudents.map(s => `${s.name}|${s.fatherName || ''}`)
+    );
+    const latestStudentRecords = new Map<string, Student>();
+    allStudents
+      .filter(s => s.type === 'Student')
+      .forEach(student => {
+        const key = `${student.name}|${student.fatherName || ''}`;
+        const existing = latestStudentRecords.get(key);
+        if (!existing || Math.max(...(student.activeYears || [0])) > Math.max(...(existing.activeYears || [0]))) {
+          latestStudentRecords.set(key, student);
+        }
+      });
+    const importable = [];
+    for (const [key, student] of latestStudentRecords.entries()) {
+        if (!activeStudentKeys.has(key)) {
+            importable.push(student);
+        }
+    }
+    return importable;
+  }, [allStudents, activeStudents]);
 
-  const feesQuery = useMemoFirebase(() => {
+  const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
-      where('category', '==', 'Student Fees'),
       orderBy('date', 'desc')
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allIncome, loading: feesLoading } = useCollection<Income>(feesQuery);
+  const { data: allIncome, loading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -188,71 +251,104 @@ export default function StudentFeesPage() {
 
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 
-  const matrix = useMemo(() => {
-    return activeStudents
+  const donationMatrix = useMemo(() => {
+    const studentRows = activeStudents
       .filter(d => 
-        d.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        d.phone?.includes(searchTerm)
+        d.name.toLowerCase().includes(searchTerm.toLowerCase())
       )
+      .sort((a, b) => {
+        if (sortBy === 'studentId') {
+          return (a.studentId || '').localeCompare(b.studentId || '');
+        } else if (sortBy === 'classRoll') {
+          return (a.classRoll || '').localeCompare(b.classRoll || '');
+        }
+        return 0;
+      })
       .map((student) => {
-        const row: any = { student, months: Array(12).fill(null), total: 0 };
-        const studentPayments = allIncome?.filter((d) => d.donorId === student.id) || [];
-
-        studentPayments.forEach((payment) => {
-          const match = payment.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
-          if (match) {
-            const mStr = match[1];
-            const yStr = match[2];
-            const mIdx = months.indexOf(mStr);
-            if (mIdx !== -1 && Number(yStr) === selectedYear) {
-              row.months[mIdx] = payment;
-              row.total += payment.amount;
+          const row: any = { student, months: Array(12).fill(null), total: 0 };
+          const studentDonations = allIncome?.filter((d) => d.donorId === student.id) || [];
+  
+          studentDonations.forEach((donation) => {
+            const match = donation.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
+            if (match) {
+              const mStr = match[1];
+              const yStr = match[2];
+              const mIdx = months.indexOf(mStr);
+              if (mIdx !== -1 && Number(yStr) === selectedYear) {
+                row.months[mIdx] = donation;
+                row.total += donation.amount;
+              }
             }
-          }
+          });
+  
+          return row;
         });
 
-        return row;
-      });
-  }, [activeStudents, allIncome, searchTerm, selectedYear]);
+      if (monthFilter !== 'All' && paymentStatusFilter !== 'All') {
+        const monthIndex = parseInt(monthFilter, 10);
+        return studentRows.filter(row => {
+          const hasPayment = row.months[monthIndex] !== null;
+          if (paymentStatusFilter === 'Paid') {
+            return hasPayment;
+          }
+          if (paymentStatusFilter === 'Unpaid') {
+            return !hasPayment;
+          }
+          return true; 
+        });
+      }
+  
+      return studentRows;
+
+  }, [activeStudents, allIncome, searchTerm, selectedYear, sortBy, monthFilter, paymentStatusFilter]);
 
   const handleOpenAddStudent = () => {
     setDialogMode('add');
     setSelectedStudent(null);
-    studentForm.reset({ name: '', phone: '', email: '', monthlyAmount: '0' });
+    studentForm.reset({ name: '', fatherName: '', phone: '', monthlyAmount: '', note: '', className: '', studentId: '', classRoll: '', address: '', status: 'Active' });
     setIsStudentDialogOpen(true);
   };
 
-  const handleOpenEditStudent = (student: Donor) => {
+  const handleOpenEditStudent = (student: Student) => {
     setDialogMode('edit');
     setSelectedStudent(student);
     studentForm.reset({
       name: student.name,
+      fatherName: student.fatherName || '',
       phone: student.phone || '',
-      email: student.email || '',
-      monthlyAmount: student.monthlyAmount.toString(),
+      monthlyAmount: Math.floor(student.monthlyAmount).toString(),
+      note: student.note || '',
+      className: student.className || '',
+      studentId: student.studentId || '',
+      classRoll: student.classRoll || '',
+      address: student.address || '',
+      status: student.status || 'Active',
     });
+    setIsStudentDetailsOpen(false);
     setIsStudentDialogOpen(true);
   };
 
   const onStudentSubmit = (values: StudentFormValues) => {
     if (!firestore || !userData?.organizationId) return;
 
-    const studentData: any = {
-      ...values,
-      monthlyAmount: Number(values.monthlyAmount),
-      organizationId: userData.organizationId,
-      status: 'Active',
-      type: 'Student',
-    };
-
     if (dialogMode === 'add') {
-      studentData.activeYears = [selectedYear];
+      const studentData = {
+        ...values,
+        monthlyAmount: Number(values.monthlyAmount) || 0,
+        organizationId: userData.organizationId,
+        type: 'Student' as const,
+        activeYears: [selectedYear],
+      };
       addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), studentData)
         .then(() => {
           toast({ title: 'Student added' });
           setIsStudentDialogOpen(false);
         });
     } else if (selectedStudent) {
+      const studentData = {
+        ...values,
+        monthlyAmount: Number(values.monthlyAmount) || 0,
+      };
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedStudent.id);
       updateDoc(docRef, studentData)
         .then(() => {
@@ -272,7 +368,7 @@ export default function StudentFeesPage() {
 
     if (deleteTarget.type === 'student') {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, deleteTarget.id);
-      deleteDoc(docRef).then(() => toast({ title: 'Student removed' }));
+      deleteDoc(docRef).then(() => toast({ title: 'Student deleted' }));
     } else {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
       deleteDoc(docRef)
@@ -291,12 +387,36 @@ export default function StudentFeesPage() {
   };
 
   const handleImport = () => {
-    if (!firestore || !userData?.organizationId || selectedImportIds.length === 0) return;
-    const promises = selectedImportIds.map(id => {
-      return updateDoc(doc(firestore, `organizations/${userData.organizationId}/donors`, id), {
-        activeYears: arrayUnion(selectedYear)
-      });
+    if (!firestore || !userData?.organizationId || !allStudents || selectedImportIds.length === 0) return;
+
+    const studentsToImport = allStudents.filter(student => selectedImportIds.includes(student.id));
+
+    const promises = studentsToImport.map(student => {
+      const {
+        monthlyAmount,
+        className,
+        classRoll,
+        studentId,
+        activeYears,
+        id,
+        ...rest
+      } = student;
+
+      const newStudentData = {
+        ...rest,
+        monthlyAmount: 0,
+        className: '',
+        classRoll: '',
+        studentId: '',
+        activeYears: [selectedYear],
+        type: 'Student' as const,
+        organizationId: userData.organizationId,
+        status: 'Active',
+      };
+
+      return addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), newStudentData);
     });
+
     Promise.all(promises).then(() => {
       toast({ title: 'Students imported' });
       setIsImportDialogOpen(false);
@@ -304,28 +424,33 @@ export default function StudentFeesPage() {
     });
   };
 
-  const openRecordPayment = (student: Donor, monthIndex: number) => {
+  const openRecordPayment = (student: Student, monthIndex: number) => {
     setPaymentDialogMode('add');
     setSelectedStudent(student);
     setSelectedMonthIndex(monthIndex);
     paymentForm.reset({
-      amount: student.monthlyAmount.toString(),
+      amount: (Math.floor(student.monthlyAmount) || 0).toString(),
+      others: '',
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
-      description: `Monthly Fee: ${student.name} (${months[monthIndex]} ${selectedYear})`,
+      description: '',
     });
     setIsPaymentDialogOpen(true);
   };
 
   const openEditPayment = () => {
-    if (!viewingPayment) return;
+    if (!viewingPayment || !selectedStudent) return;
     setPaymentDialogMode('edit');
-    const dateStr = (viewingPayment.date as any).toDate 
+    const dateStr = (viewingPayment.date as any).toDate
       ? (viewingPayment.date as any).toDate().toISOString().split('T')[0]
       : new Date(viewingPayment.date).toISOString().split('T')[0];
 
+    const studentBaseFee = Math.floor(selectedStudent.monthlyAmount) || 0;
+    const othersAmount = viewingPayment.amount - studentBaseFee;
+
     paymentForm.reset({
-      amount: viewingPayment.amount.toString(),
+      amount: studentBaseFee.toString(),
+      others: othersAmount > 0 ? othersAmount.toString() : '',
       date: dateStr,
       proofUrl: viewingPayment.proofUrl || '',
       description: viewingPayment.description,
@@ -338,12 +463,22 @@ export default function StudentFeesPage() {
     if (!firestore || !userData?.organizationId || !user || !selectedStudent || selectedMonthIndex === null) return;
 
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-    const amountNum = Number(values.amount);
+    const amountNum = (Number(values.amount) || 0) + (Number(values.others) || 0);
+
+    const monthYearStr = `(${months[selectedMonthIndex]} ${selectedYear})`;
+    let description = values.description.trim();
+    if (description) {
+      if (!description.includes(monthYearStr)) {
+        description = `${description} ${monthYearStr}`;
+      }
+    } else {
+      description = `Monthly fee ${monthYearStr}`;
+    }
 
     const incomeData: any = {
       amount: amountNum,
       date: Timestamp.fromDate(new Date(values.date)),
-      description: values.description,
+      description: description,
       category: 'Student Fees',
       organizationId: userData.organizationId,
       userId: user.uid,
@@ -378,17 +513,95 @@ export default function StudentFeesPage() {
     }
   };
 
+  const handleSelectAllImport = (checked: boolean | 'indeterminate') => {
+    if (checked) {
+      setSelectedImportIds(availableToImport.map(s => s.id));
+    } else {
+      setSelectedImportIds([]);
+    }
+  };
+
+  const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
+
   return (
     <>
-      <PageHeader title="Student Fees" description="Track monthly student fee collections by year.">
-        <div className="flex items-center gap-2 mr-4 bg-muted/50 p-1 rounded-lg border">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y - 1)}><ChevronLeft className="h-4 w-4" /></Button>
-          <div className="px-3 font-bold text-sm">{selectedYear}</div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
+      <PageHeader title="Student Fees" description="Track recurring student fees by year.">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <div className="px-3 font-bold text-sm">{selectedYear}</div>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          </div>
+          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
+          <Button onClick={handleOpenAddStudent}><PlusCircle className="mr-2 h-4 w-4" /> Add Student</Button>
         </div>
-        <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
-        <Button onClick={handleOpenAddStudent}><PlusCircle className="mr-2 h-4 w-4" /> Add Student</Button>
       </PageHeader>
+
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <div className="w-full flex items-center gap-2 mt-2">
+          <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+            <Filter className="mr-2 h-4 w-4" />
+            Filter
+          </Button>
+          {showFilters && (
+            <>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[120px] h-9">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Inactive">Inactive</SelectItem>
+                  <SelectItem value="All">All</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={classFilter} onValueChange={setClassFilter}>
+                <SelectTrigger className="w-[120px] h-9">
+                  <SelectValue placeholder="Class" />
+                </SelectTrigger>
+                <SelectContent>
+                  {uniqueClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-[120px] h-9">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="studentId">Sort by ID</SelectItem>
+                  <SelectItem value="classRoll">Sort by Roll</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={monthFilter} onValueChange={(value) => {
+                setMonthFilter(value);
+                if (value === 'All') {
+                  setPaymentStatusFilter('All');
+                }
+              }}>
+                <SelectTrigger className="w-[140px] h-9">
+                  <SelectValue placeholder="Filter by Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Months</SelectItem>
+                  {months.map((m, idx) => (
+                    <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
+                <SelectTrigger className="w-[140px] h-9">
+                  <SelectValue placeholder="Payment Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Statuses</SelectItem>
+                  <SelectItem value="Paid">Paid</SelectItem>
+                  <SelectItem value="Unpaid">Unpaid</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </div>
+      </div>
 
       <Card className="overflow-hidden">
         <CardHeader className="pb-4">
@@ -399,21 +612,24 @@ export default function StudentFeesPage() {
             </div>
             <div className="relative w-full md:w-[300px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search students..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <Input placeholder="Search by name..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto w-full border-t">
-            {allStudentsLoading || feesLoading ? (
+            {allStudentsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1400px] text-sm">
+              <Table className="min-w-[1700px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[200px]">Student Name</TableHead>
-                    <TableHead className="w-[120px]">Phone</TableHead>
-                    <TableHead className="text-right w-[100px]">Monthly Fee</TableHead>
+                    <TableHead className="w-[100px]">ID</TableHead>
+                    <TableHead className="w-[200px]">Name</TableHead>
+                    <TableHead className="w-[100px]">Status</TableHead>
+                    <TableHead className="w-[100px]">Class</TableHead>
+                    <TableHead className="w-[100px]">Roll</TableHead>
+                    <TableHead className="text-right w-[100px]">Fee</TableHead>
                     {months.map((m) => (
                       <TableHead key={m} className="text-center w-[85px] px-1">{m}</TableHead>
                     ))}
@@ -422,12 +638,21 @@ export default function StudentFeesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {matrix.map((row) => (
-                    <TableRow key={row.student.id} className="hover:bg-muted/5 transition-colors group">
+                  {donationMatrix.map((row) => (
+                    <TableRow key={row.student.id} className={`hover:bg-muted/5 transition-colors group ${row.student.status === 'Inactive' ? 'opacity-50' : ''}`}>
+                      <TableCell className="text-muted-foreground">{row.student.studentId || '-'}</TableCell>
                       <TableCell className="font-semibold py-3">
-                        {row.student.name}
+                        <button onClick={() => {setSelectedStudent(row.student); setIsStudentDetailsOpen(true);}} className="hover:underline">
+                          {row.student.name}
+                        </button>
                       </TableCell>
-                      <TableCell className="text-muted-foreground whitespace-nowrap">{row.student.phone || '-'}</TableCell>
+                      <TableCell>
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${row.student.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                          {row.student.status}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{row.student.className || '-'}</TableCell>
+                      <TableCell className="text-muted-foreground">{row.student.classRoll || '-'}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatCurrency(row.student.monthlyAmount)}</TableCell>
                       {row.months.map((payment: Income | null, idx: number) => (
                         <TableCell key={idx} className="text-center p-0 border-x border-muted/10">
@@ -444,6 +669,7 @@ export default function StudentFeesPage() {
                               variant="ghost"
                               className="w-full h-14 rounded-none hover:bg-muted/50 group/cell"
                               onClick={() => openRecordPayment(row.student, idx)}
+                              disabled={row.student.status === 'Inactive'}
                             >
                               <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover/cell:opacity-100" />
                             </Button>
@@ -464,10 +690,10 @@ export default function StudentFeesPage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {matrix.length === 0 && (
+                  {donationMatrix.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
-                        No students tracked for {selectedYear}. Use "Import" or "Add Student" to get started.
+                      <TableCell colSpan={19} className="text-center py-20 text-muted-foreground">
+                        No students found for the selected filters.
                       </TableCell>
                     </TableRow>
                   )}
@@ -501,6 +727,32 @@ export default function StudentFeesPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={isStudentDetailsOpen} onOpenChange={setIsStudentDetailsOpen}>
+        <DialogContent className="max-w-lg">
+            <DialogHeader>
+                <DialogTitle>{selectedStudent?.name}</DialogTitle>
+            </DialogHeader>
+            {selectedStudent && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                    <div><strong>ID:</strong> {selectedStudent.studentId || '-'}</div>
+                    <div><strong>Status:</strong> <span className={`px-2 py-1 rounded-full text-xs font-semibold ${selectedStudent.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>{selectedStudent.status}</span></div>
+                    <div><strong>Class:</strong> {selectedStudent.className || '-'}</div>
+                    <div><strong>Class Roll:</strong> {selectedStudent.classRoll || '-'}</div>
+                    <div><strong>Father's Name:</strong> {selectedStudent.fatherName || '-'}</div>
+                    <div><strong>Guardian Phone:</strong> {selectedStudent.phone || '-'}</div>
+                    <div><strong>Monthly Fee:</strong> {formatCurrency(selectedStudent.monthlyAmount)}</div>
+                    <div className="md:col-span-2"><strong>Address:</strong> {selectedStudent.address || '-'}</div>
+                    <div className="md:col-span-2"><strong>Note:</strong> {selectedStudent.note || '-'}</div>
+                </div>
+            )}
+            <DialogFooter>
+                <Button onClick={() => handleOpenEditStudent(selectedStudent!)}>
+                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
       <ProofViewerDialog
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
@@ -510,21 +762,47 @@ export default function StudentFeesPage() {
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Payment</DialogTitle>
+            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Fee</DialogTitle>
             <DialogDescription>{selectedStudent?.name} - {months[selectedMonthIndex ?? 0]} {selectedYear}</DialogDescription>
           </DialogHeader>
           <Form {...paymentForm}>
             <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                  <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem>
+                    <FormLabel>Monthly Fee</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="1"
+                        placeholder="0"
+                        {...field}
+                        disabled
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
                 )} />
-                <FormField control={paymentForm.control} name="date" render={({ field }) => (
-                  <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormField control={paymentForm.control} name="others" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Others</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="1"
+                        placeholder="0"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
                 )} />
               </div>
+              <FormField control={paymentForm.control} name="date" render={({ field }) => (
+                  <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
               <FormField control={paymentForm.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Monthly fee" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
                 <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
@@ -536,21 +814,87 @@ export default function StudentFeesPage() {
       </Dialog>
 
       <Dialog open={isStudentDialogOpen} onOpenChange={setIsStudentDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Student</DialogTitle></DialogHeader>
           <Form {...studentForm}>
             <form onSubmit={studentForm.handleSubmit(onStudentSubmit)} className="space-y-4">
-              <FormField control={studentForm.control} name="name" render={({ field }) => (
-                <FormItem><FormLabel>Student Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
               <div className="grid grid-cols-2 gap-4">
-                <FormField control={studentForm.control} name="phone" render={({ field }) => (
-                  <FormItem><FormLabel>Guardian Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormField control={studentForm.control} name="name" render={({ field }) => (
+                  <FormItem><FormLabel>Student Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <FormField control={studentForm.control} name="monthlyAmount" render={({ field }) => (
-                  <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                 <FormField control={studentForm.control} name="fatherName" render={({ field }) => (
+                  <FormItem><FormLabel>Father's Name</FormLabel><FormControl><Input placeholder="e.g. Richard Roe" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
+              <div className="grid grid-cols-3 gap-4 items-center">
+                <FormField control={studentForm.control} name="studentId" render={({ field }) => (
+                  <FormItem><FormLabel>ID</FormLabel><FormControl><Input placeholder="e.g. S-101" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={studentForm.control} name="className" render={({ field }) => (
+                  <FormItem><FormLabel>Class</FormLabel><FormControl><Input placeholder="e.g. 10th" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <div className="flex items-center gap-2 pt-6">
+                  <FormLabel>Roll:</FormLabel>
+                  <FormField control={studentForm.control} name="classRoll" render={({ field }) => (
+                    <FormItem><FormControl><Input placeholder="e.g. 25" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={studentForm.control} name="phone" render={({ field }) => (
+                  <FormItem><FormLabel>Guardian Phone</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={studentForm.control} name="monthlyAmount" render={({ field }) => (
+                  <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+              </div>
+              <FormField
+                control={studentForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={studentForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Enter full address" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={studentForm.control}
+                name="note"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Enter any relevant notes for this student." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <DialogFooter><Button type="submit">Save Student</Button></DialogFooter>
             </form>
           </Form>
@@ -561,13 +905,22 @@ export default function StudentFeesPage() {
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Import Students to {selectedYear}</DialogTitle></DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
-            {allStudents?.filter(d => !d.activeYears?.includes(selectedYear)).map(student => (
+            <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
+                <Checkbox id="select-all-import" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
+                <label htmlFor="select-all-import" className="flex-1 cursor-pointer font-semibold">Select All</label>
+            </div>
+            {availableToImport.map(student => (
               <div key={student.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
                 <Checkbox id={student.id} checked={selectedImportIds.includes(student.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, student.id] : prev.filter(id => id !== student.id))} />
-                <label htmlFor={student.id} className="flex-1 cursor-pointer"><strong>{student.name}</strong> • {formatCurrency(student.monthlyAmount)}/mo</label>
+                <label htmlFor={student.id} className="flex-1 cursor-pointer">
+                  <strong>{student.name}</strong>
+                  <span className="text-muted-foreground text-xs ml-2">
+                    (ID: {student.studentId || 'N/A'}, Roll: {student.classRoll || 'N/A'})
+                  </span>
+                </label>
               </div>
             ))}
-            {allStudents?.filter(d => !d.activeYears?.includes(selectedYear)).length === 0 && (
+            {availableToImport.length === 0 && (
               <p className="text-center py-4 text-muted-foreground italic">No students available to import.</p>
             )}
           </div>
@@ -579,7 +932,7 @@ export default function StudentFeesPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'student' ? 'student and all their history' : 'payment record'}. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'student' ? 'student and all their history' : 'fee record'}. This action cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

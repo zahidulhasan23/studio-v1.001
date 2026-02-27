@@ -1,115 +1,79 @@
-import type { Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 
-export type Organization = {
-  id: string;
-  name: string;
-  logo: string; // Icon name from lucide-react
-  activePages?: string[];
-  members?: Record<string, Role>;
-};
-
-export type Role = 'Admin' | 'Contributor' | 'Viewer';
-
-export type UserProfile = {
-  id: string;
+export interface UserData {
+  organizationId: string;
   name: string;
   email: string;
-  avatarUrl: string;
-  role: Role;
-  organizationId: string; // Active organization
-  organizationIds: string[]; // List of organizations member belongs to
-  phone?: string;
-  appearance?: {
-    font?: string;
-    color?: string;
-    texture?: string;
-  };
-};
+}
 
-export type BankAccount = {
+export interface Organization {
   id: string;
-  organizationId: string;
+  name: string;
+  ownerId: string;
+}
+
+export interface BankAccount {
+  id: string;
   accountName: string;
+  accountNumber: string;
   bankName: string;
-  lastFourDigits: string;
+  branchName: string;
   currentBalance: number;
-};
+  organizationId: string;
+}
 
-export type Income = {
+export interface Income {
   id: string;
   amount: number;
-  date: Timestamp | Date;
-  description: string;
-  category: string;
-  organizationId: string;
-  userId: string;
-  proofUrl?: string;
-  donorId?: string; // Link to donor/student for monthly tracking
-};
-
-export type Expense = {
-  id: string;
-  amount: number;
-  date: Timestamp | Date;
-  description: string;
-  category: string;
-  organizationId: string;
-  userId: string;
-  proofUrl?: string;
-};
-
-export type Liability = {
-  id: string;
-  personOrOrganizationName: string;
-  description: string;
-  originalAmount: number;
-  currentBalance: number;
-  date: Timestamp | Date;
-  dueDate?: Timestamp | Date;
-  organizationId: string;
-  userId: string;
-  proofUrl?: string;
-};
-
-export type LiabilityPayment = {
-  id: string;
-  liabilityId: string;
-  amount: number;
-  date: Timestamp | Date;
+  date: Timestamp | Date | string;
+  category: 'Donation' | 'Student Fees' | 'Other';
   description: string;
   organizationId: string;
   userId: string;
-};
-
-export type BankTransaction = {
-  id: string;
+  donorId?: string;
   bankAccountId: string;
+  proofUrl?: string;
+}
+
+export interface Expense {
+  id: string;
   amount: number;
-  date: Timestamp | Date;
+  date: Timestamp | Date | string;
+  category: string;
   description: string;
-  type: 'Deposit' | 'Withdraw' | 'Charges' | 'Profit';
   organizationId: string;
   userId: string;
-};
+  bankAccountId: string;
+  proofUrl?: string;
+}
 
-export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
-
-export type Category = {
+export interface Donor {
   id: string;
   name: string;
-  type: 'Income' | 'Expense';
-  icon: string; // Icon name from lucide-react
-  organizationId: string;
-};
-
-export type Donor = {
-  id: string;
-  organizationId: string;
-  name: string;
-  email?: string;
+  fatherName?: string;
   phone?: string;
   monthlyAmount: number;
-  status: 'Active' | 'Inactive';
-  activeYears?: number[]; // Years this donor is actively participating in
-  type?: 'Donor' | 'Student'; // To distinguish between standard donors and students
-};
+  note?: string;
+  organizationId: string;
+  type: 'Donor' | 'Student';
+  activeYears?: number[];
+  status?: 'Active' | 'Inactive';
+}
+
+export interface Student extends Donor {
+  className?: string;
+  studentId?: string;
+  classRoll?: string;
+  address?: string;
+}
+
+export interface Liability {
+  id: string;
+  lenderName: string;
+  amount: number;
+  dueDate: Timestamp | Date | string;
+  description?: string;
+  organizationId: string;
+  userId: string;
+  proofUrl?: string;
+}

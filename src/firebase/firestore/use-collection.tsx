@@ -86,11 +86,24 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
+        // --- LOG THE REAL ERROR FOR DEBUGGING ---
+        console.error("ACTUAL FIRESTORE ERROR:", error);
+        // ----------------------------------------
+
         // This logic extracts the path from either a ref or a query
         const path: string =
           memoizedTargetRefOrQuery.type === 'collection'
             ? (memoizedTargetRefOrQuery as CollectionReference).path
             : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
+
+        // If the error code is not 'permission-denied', the simulated error message
+        // will be misleading.
+        if (error.code !== 'permission-denied') {
+           setError(error);
+           setIsLoading(false);
+           setData(null);
+           return;
+        }
 
         const contextualError = new FirestorePermissionError({
           operation: 'list',

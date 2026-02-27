@@ -2,64 +2,41 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * GreenByte Financials Security Rules
-     */
-
-    // --- HELPER FUNCTIONS ---
-
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isGlobalAdmin() {
-      // Primary check: UID (most stable)
-      // Secondary check: Email (convenient)
-      let adminEmail = 'zahidulhasan23@gmail.com';
-      let adminUid = '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
-      return isSignedIn() && (
-        request.auth.uid == adminUid || 
-        (request.auth.token.email != null && request.auth.token.email.lower() == adminEmail)
-      );
+      return request.auth.uid == '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
     }
 
-    // --- GLOBAL OVERRIDE ---
-    // Grants the Global Admin full access to the entire database structure.
-    match /{document=**} {
-      allow read, write: if isGlobalAdmin();
+    function isOrgMember(orgId) {
+      // This function uses get() and cannot be used in 'list' rules.
+      let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
+      return isSignedIn() && orgDoc.data.members[request.auth.uid] != null;
     }
-
-    // --- COLLECTION RULES ---
 
     match /users/{userId} {
-      allow get, update, delete: if isSignedIn() && (request.auth.uid == userId);
+      allow read, write: if request.auth.uid == userId;
       allow create: if isSignedIn();
       allow list: if isGlobalAdmin();
     }
 
     match /organizations/{orgId} {
-      // Access to the organization document itself
-      // Use resource.data to check membership map without recursive get() calls
-      allow get: if isSignedIn() && (isGlobalAdmin() || (resource != null && request.auth.uid in resource.data.members));
+      // Rules for the organization document itself
+      allow get: if isGlobalAdmin() || isOrgMember(orgId);
       allow list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource != null && resource.data.members[request.auth.uid] == 'admin'));
+      allow update, delete: if isGlobalAdmin();
 
-      // Helper for all organizational sub-data
-      function isOrgMember() {
-        if (isGlobalAdmin()) return true;
-        if (!isSignedIn()) return false;
-        
-        // Use get() to check membership map in the parent organization document
-        let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
-        return orgDoc != null && 
-               orgDoc.data != null && 
-               request.auth.uid in orgDoc.data.members;
-      }
-
-      // Recursive match for all financial data (Income, Expenses, Donors, Categories, etc.)
+      // Rules for all sub-collections within an organization
       match /{path=**} {
-        allow read, write: if isOrgMember();
+        // 'get' and 'write' rules can use get() because they operate on a single document.
+        allow get, write: if isGlobalAdmin() || isOrgMember(orgId);
+        
+        // 'list' rules CANNOT use get(). We use a direct, explicit check on the admin UID.
+        // This is the most reliable way to grant list permissions to the admin.
+        allow list: if request.auth.uid == '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
       }
     }
   }

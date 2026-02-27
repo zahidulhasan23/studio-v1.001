@@ -56,12 +56,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
@@ -75,8 +83,6 @@ import {
   Timestamp,
   orderBy,
   increment,
-  arrayUnion,
-  where,
 } from 'firebase/firestore';
 import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -85,18 +91,20 @@ import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const donorFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
+  fatherName: z.string().optional(),
   phone: z.string().optional(),
-  email: z.string().email('Invalid email.').optional().or(z.literal('')),
-  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
-    message: 'Amount must be a positive number.',
+  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && /^-?\d+$/.test(val), {
+    message: 'Amount must be a whole number.',
   }),
+  note: z.string().optional(),
+  status: z.enum(['Active', 'Inactive']),
 });
 
 type DonorFormValues = z.infer<typeof donorFormSchema>;
 
 const paymentFormSchema = z.object({
-  amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
-    message: 'Amount must be positive.',
+  amount: z.string().refine((val) => !isNaN(Number(val)) &&  /^-?\d+$/.test(val) && Number(val) > 0, {
+    message: 'Amount must be a positive whole number.',
   }),
   date: z.string(),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
@@ -110,7 +118,7 @@ const months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
 
-export default function DonationsPage() {
+export default function MonthlyDonationsPage() {
   const { userData, user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -122,32 +130,38 @@ export default function DonationsPage() {
   const [isViewPaymentOpen, setIsViewPaymentOpen] = useState(false);
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  
+  const [isDonorDetailsOpen, setIsDonorDetailsOpen] = useState(false);
+
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [paymentDialogMode, setPaymentDialogMode] = useState<'add' | 'edit'>('add');
-  
+
   const [selectedDonor, setSelectedDonor] = useState<Donor | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState<number | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Income | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'donor' | 'payment', id: string, amount?: number } | null>(null);
-  
+
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Active');
+  const [monthFilter, setMonthFilter] = useState('All');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
   const donorForm = useForm<DonorFormValues>({
     resolver: zodResolver(donorFormSchema),
     defaultValues: {
       name: '',
+      fatherName: '',
       phone: '',
-      email: '',
-      monthlyAmount: '0',
+      monthlyAmount: '',
+      note: '',
+      status: 'Active',
     },
   });
 
   const paymentForm = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: {
-      amount: '0',
+      amount: '',
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
       description: '',
@@ -157,8 +171,7 @@ export default function DonationsPage() {
   const allDonorsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
-      collection(firestore, `organizations/${userData.organizationId}/donors`), 
-      where('type', '==', 'Donor'),
+      collection(firestore, `organizations/${userData.organizationId}/donors`),
       orderBy('name', 'asc')
     );
   }, [firestore, userData?.organizationId]);
@@ -167,8 +180,39 @@ export default function DonationsPage() {
 
   const activeDonors = useMemo(() => {
     if (!allDonors) return [];
-    return allDonors.filter(d => d.activeYears?.includes(selectedYear));
-  }, [allDonors, selectedYear]);
+    let filtered = allDonors.filter(d => d.type === 'Donor' && d.activeYears?.includes(selectedYear));
+    if (statusFilter !== 'All') {
+      filtered = filtered.filter(d => (d.status || 'Active') === statusFilter);
+    }
+    return filtered;
+  }, [allDonors, selectedYear, statusFilter]);
+  
+  const availableToImport = useMemo(() => {
+    if (!allDonors) return [];
+
+    const activeDonorKeys = new Set(
+      activeDonors.map(d => `${d.name}|${d.fatherName || ''}`)
+    );
+
+    const latestDonorRecords = new Map<string, Donor>();
+    allDonors
+      .filter(d => d.type === 'Donor')
+      .forEach(donor => {
+        const key = `${donor.name}|${donor.fatherName || ''}`;
+        const existing = latestDonorRecords.get(key);
+        if (!existing || Math.max(...(donor.activeYears || [0])) > Math.max(...(existing.activeYears || [0]))) {
+          latestDonorRecords.set(key, donor);
+        }
+      });
+
+    const importable = [];
+    for (const [key, donor] of latestDonorRecords.entries()) {
+        if (!activeDonorKeys.has(key)) {
+            importable.push(donor);
+        }
+    }
+    return importable;
+  }, [allDonors, activeDonors]);
 
   const donationsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -188,7 +232,7 @@ export default function DonationsPage() {
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 
   const donationMatrix = useMemo(() => {
-    return activeDonors
+    const donorRows = activeDonors
       .filter(d => 
         d.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
         d.phone?.includes(searchTerm)
@@ -212,12 +256,29 @@ export default function DonationsPage() {
 
         return row;
       });
-  }, [activeDonors, allIncome, searchTerm, selectedYear]);
+
+    if (monthFilter !== 'All' && paymentStatusFilter !== 'All') {
+      const monthIndex = parseInt(monthFilter, 10);
+      return donorRows.filter(row => {
+        const hasPayment = row.months[monthIndex] !== null;
+        if (paymentStatusFilter === 'Paid') {
+          return hasPayment;
+        }
+        if (paymentStatusFilter === 'Unpaid') {
+          return !hasPayment;
+        }
+        return true; 
+      });
+    }
+
+    return donorRows;
+
+  }, [activeDonors, allIncome, searchTerm, selectedYear, monthFilter, paymentStatusFilter]);
 
   const handleOpenAddDonor = () => {
     setDialogMode('add');
     setSelectedDonor(null);
-    donorForm.reset({ name: '', phone: '', email: '', monthlyAmount: '0' });
+    donorForm.reset({ name: '', fatherName: '', phone: '', monthlyAmount: '', note: '', status: 'Active' });
     setIsDonorDialogOpen(true);
   };
 
@@ -226,32 +287,37 @@ export default function DonationsPage() {
     setSelectedDonor(donor);
     donorForm.reset({
       name: donor.name,
+      fatherName: donor.fatherName || '',
       phone: donor.phone || '',
-      email: donor.email || '',
-      monthlyAmount: donor.monthlyAmount.toString(),
+      monthlyAmount: Math.floor(donor.monthlyAmount).toString(),
+      note: donor.note || '',
+      status: donor.status || 'Active',
     });
+    setIsDonorDetailsOpen(false);
     setIsDonorDialogOpen(true);
   };
 
   const onDonorSubmit = (values: DonorFormValues) => {
     if (!firestore || !userData?.organizationId) return;
 
-    const donorData: any = {
-      ...values,
-      monthlyAmount: Number(values.monthlyAmount),
-      organizationId: userData.organizationId,
-      status: 'Active',
-      type: 'Donor',
-    };
-
     if (dialogMode === 'add') {
-      donorData.activeYears = [selectedYear];
+      const donorData = {
+        ...values,
+        monthlyAmount: Number(values.monthlyAmount) || 0,
+        organizationId: userData.organizationId,
+        type: 'Donor' as const,
+        activeYears: [selectedYear],
+      };
       addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), donorData)
         .then(() => {
           toast({ title: 'Donor added' });
           setIsDonorDialogOpen(false);
         });
     } else if (selectedDonor) {
+      const donorData = {
+        ...values,
+        monthlyAmount: Number(values.monthlyAmount) || 0,
+      };
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedDonor.id);
       updateDoc(docRef, donorData)
         .then(() => {
@@ -290,12 +356,28 @@ export default function DonationsPage() {
   };
 
   const handleImport = () => {
-    if (!firestore || !userData?.organizationId || selectedImportIds.length === 0) return;
-    const promises = selectedImportIds.map(id => {
-      return updateDoc(doc(firestore, `organizations/${userData.organizationId}/donors`, id), {
-        activeYears: arrayUnion(selectedYear)
-      });
+    if (!firestore || !userData?.organizationId || !allDonors || selectedImportIds.length === 0) return;
+
+    const donorsToImport = allDonors.filter(donor => selectedImportIds.includes(donor.id));
+
+    const promises = donorsToImport.map(donor => {
+      const {
+        activeYears,
+        id,
+        ...rest
+      } = donor;
+
+      const newDonorData = {
+        ...rest,
+        activeYears: [selectedYear],
+        type: 'Donor' as const,
+        organizationId: userData.organizationId,
+        status: 'Active',
+      };
+
+      return addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), newDonorData);
     });
+
     Promise.all(promises).then(() => {
       toast({ title: 'Donors imported' });
       setIsImportDialogOpen(false);
@@ -308,10 +390,10 @@ export default function DonationsPage() {
     setSelectedDonor(donor);
     setSelectedMonthIndex(monthIndex);
     paymentForm.reset({
-      amount: donor.monthlyAmount.toString(),
+      amount: Math.floor(donor.monthlyAmount || 0).toString(),
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
-      description: `Monthly donation: ${donor.name} (${months[monthIndex]} ${selectedYear})`,
+      description: '',
     });
     setIsPaymentDialogOpen(true);
   };
@@ -319,12 +401,12 @@ export default function DonationsPage() {
   const openEditPayment = () => {
     if (!viewingPayment) return;
     setPaymentDialogMode('edit');
-    const dateStr = (viewingPayment.date as any).toDate 
+    const dateStr = (viewingPayment.date as any).toDate
       ? (viewingPayment.date as any).toDate().toISOString().split('T')[0]
       : new Date(viewingPayment.date).toISOString().split('T')[0];
 
     paymentForm.reset({
-      amount: viewingPayment.amount.toString(),
+      amount: Math.floor(viewingPayment.amount).toString(),
       date: dateStr,
       proofUrl: viewingPayment.proofUrl || '',
       description: viewingPayment.description,
@@ -337,13 +419,23 @@ export default function DonationsPage() {
     if (!firestore || !userData?.organizationId || !user || !selectedDonor || selectedMonthIndex === null) return;
 
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-    const amountNum = Number(values.amount);
+    const amountNum = Number(values.amount) || 0;
+
+    const monthYearStr = `(${months[selectedMonthIndex]} ${selectedYear})`;
+    let description = values.description.trim();
+    if (description) {
+      if (!description.includes(monthYearStr)) {
+        description = `${description} ${monthYearStr}`;
+      }
+    } else {
+      description = `Monthly donation ${monthYearStr}`;
+    }
 
     const incomeData: any = {
       amount: amountNum,
       date: Timestamp.fromDate(new Date(values.date)),
-      description: values.description,
-      category: 'Donations',
+      description,
+      category: 'Donation',
       organizationId: userData.organizationId,
       userId: user.uid,
       donorId: selectedDonor.id,
@@ -359,7 +451,7 @@ export default function DonationsPage() {
               currentBalance: increment(amountNum)
             });
           }
-          toast({ title: 'Payment recorded' });
+          toast({ title: 'Donation recorded' });
           setIsPaymentDialogOpen(false);
         });
     } else if (viewingPayment) {
@@ -371,22 +463,72 @@ export default function DonationsPage() {
               currentBalance: increment(diff)
             });
           }
-          toast({ title: 'Payment updated' });
+          toast({ title: 'Donation updated' });
           setIsPaymentDialogOpen(false);
         });
     }
   };
+  
+  const handleSelectAllImport = (checked: boolean | 'indeterminate') => {
+    if (checked) {
+      setSelectedImportIds(availableToImport.map(d => d.id));
+    } else {
+      setSelectedImportIds([]);
+    }
+  };
+
+  const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
   return (
     <>
-      <PageHeader title="Monthly Donations" description="Track recurring contributions by year.">
-        <div className="flex items-center gap-2 mr-4 bg-muted/50 p-1 rounded-lg border">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y - 1)}><ChevronLeft className="h-4 w-4" /></Button>
-          <div className="px-3 font-bold text-sm">{selectedYear}</div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
+      <PageHeader title="Monthly Donations" description="Track recurring donations by year.">
+        <div className="flex items-center gap-2">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[120px] h-9">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Inactive">Inactive</SelectItem>
+              <SelectItem value="All">All</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={monthFilter} onValueChange={(value) => {
+            setMonthFilter(value);
+            if (value === 'All') {
+              setPaymentStatusFilter('All');
+            }
+          }}>
+            <SelectTrigger className="w-[140px] h-9">
+              <SelectValue placeholder="Filter by Month" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All Months</SelectItem>
+              {months.map((m, idx) => (
+                <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
+            <SelectTrigger className="w-[140px] h-9">
+              <SelectValue placeholder="Payment Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All Statuses</SelectItem>
+              <SelectItem value="Paid">Paid</SelectItem>
+              <SelectItem value="Unpaid">Unpaid</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
-        <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Donor</Button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <div className="px-3 font-bold text-sm">{selectedYear}</div>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          </div>
+          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
+          <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Donor</Button>
+        </div>
       </PageHeader>
 
       <Card className="overflow-hidden">
@@ -394,11 +536,11 @@ export default function DonationsPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <CardTitle className="text-lg">Donation Matrix - {selectedYear}</CardTitle>
-              <CardDescription>Visual tracker for monthly recurring donations.</CardDescription>
+              <CardDescription>Visual tracker for monthly donations.</CardDescription>
             </div>
             <div className="relative w-full md:w-[300px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search donors..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <Input placeholder="Search by name or phone..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
           </div>
         </CardHeader>
@@ -410,9 +552,10 @@ export default function DonationsPage() {
               <Table className="min-w-[1400px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[200px]">Name</TableHead>
-                    <TableHead className="w-[120px]">Phone</TableHead>
-                    <TableHead className="text-right w-[100px]">Commitment</TableHead>
+                    <TableHead className="w-[250px]">Name</TableHead>
+                    <TableHead className="w-[100px]">Status</TableHead>
+                    <TableHead className="w-[150px]">Phone</TableHead>
+                    <TableHead className="text-right w-[100px]">Pledge</TableHead>
                     {months.map((m) => (
                       <TableHead key={m} className="text-center w-[85px] px-1">{m}</TableHead>
                     ))}
@@ -422,9 +565,16 @@ export default function DonationsPage() {
                 </TableHeader>
                 <TableBody>
                   {donationMatrix.map((row) => (
-                    <TableRow key={row.donor.id} className="hover:bg-muted/5 transition-colors group">
+                    <TableRow key={row.donor.id} className={`hover:bg-muted/5 transition-colors group ${row.donor.status === 'Inactive' ? 'opacity-50' : ''}`}>
                       <TableCell className="font-semibold py-3">
-                        {row.donor.name}
+                        <button onClick={() => {setSelectedDonor(row.donor); setIsDonorDetailsOpen(true);}} className="hover:underline">
+                          {row.donor.name}
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${row.donor.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                          {row.donor.status}
+                        </span>
                       </TableCell>
                       <TableCell className="text-muted-foreground whitespace-nowrap">{row.donor.phone || '-'}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatCurrency(row.donor.monthlyAmount)}</TableCell>
@@ -443,6 +593,7 @@ export default function DonationsPage() {
                               variant="ghost"
                               className="w-full h-14 rounded-none hover:bg-muted/50 group/cell"
                               onClick={() => openRecordPayment(row.donor, idx)}
+                              disabled={row.donor.status === 'Inactive'}
                             >
                               <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover/cell:opacity-100" />
                             </Button>
@@ -466,7 +617,7 @@ export default function DonationsPage() {
                   {donationMatrix.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
-                        No donors tracked for {selectedYear}. Use "Import" or "Add Donor" to get started.
+                        No {statusFilter.toLowerCase()} donors found for {selectedYear}.
                       </TableCell>
                     </TableRow>
                   )}
@@ -500,6 +651,28 @@ export default function DonationsPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={isDonorDetailsOpen} onOpenChange={setIsDonorDetailsOpen}>
+        <DialogContent className="max-w-lg">
+            <DialogHeader>
+                <DialogTitle>{selectedDonor?.name}</DialogTitle>
+            </DialogHeader>
+            {selectedDonor && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                    <div><strong>Status:</strong> <span className={`px-2 py-1 rounded-full text-xs font-semibold ${selectedDonor.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>{selectedDonor.status}</span></div>
+                    <div><strong>Father's Name:</strong> {selectedDonor.fatherName || '-'}</div>
+                    <div><strong>Phone:</strong> {selectedDonor.phone || '-'}</div>
+                    <div><strong>Monthly Pledge:</strong> {formatCurrency(selectedDonor.monthlyAmount)}</div>
+                    <div className="md:col-span-2"><strong>Note:</strong> {selectedDonor.note || '-'}</div>
+                </div>
+            )}
+            <DialogFooter>
+                <Button onClick={() => handleOpenEditDonor(selectedDonor!)}>
+                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
       <ProofViewerDialog
         isOpen={isProofViewOpen}
         onOpenChange={setIsProofViewOpen}
@@ -509,47 +682,78 @@ export default function DonationsPage() {
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Payment</DialogTitle>
+            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Donation</DialogTitle>
             <DialogDescription>{selectedDonor?.name} - {months[selectedMonthIndex ?? 0]} {selectedYear}</DialogDescription>
           </DialogHeader>
           <Form {...paymentForm}>
             <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
                 <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                  <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem>
+                    <FormLabel>Amount</FormLabel>
+                    <FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
                 )} />
-                <FormField control={paymentForm.control} name="date" render={({ field }) => (
+              <FormField control={paymentForm.control} name="date" render={({ field }) => (
                   <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-              </div>
               <FormField control={paymentForm.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Monthly donation" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
                 <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
-              <DialogFooter><Button type="submit">Save Payment</Button></DialogFooter>
+              <DialogFooter><Button type="submit">Save Donation</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isDonorDialogOpen} onOpenChange={setIsDonorDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Donor</DialogTitle></DialogHeader>
           <Form {...donorForm}>
             <form onSubmit={donorForm.handleSubmit(onDonorSubmit)} className="space-y-4">
-              <FormField control={donorForm.control} name="name" render={({ field }) => (
-                <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
               <div className="grid grid-cols-2 gap-4">
-                <FormField control={donorForm.control} name="phone" render={({ field }) => (
-                  <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormField control={donorForm.control} name="name" render={({ field }) => (
+                  <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <FormField control={donorForm.control} name="monthlyAmount" render={({ field }) => (
-                  <FormItem><FormLabel>Monthly Commitment</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                 <FormField control={donorForm.control} name="fatherName" render={({ field }) => (
+                  <FormItem><FormLabel>Father's Name</FormLabel><FormControl><Input placeholder="e.g. Richard Roe" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={donorForm.control} name="phone" render={({ field }) => (
+                  <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={donorForm.control} name="monthlyAmount" render={({ field }) => (
+                  <FormItem><FormLabel>Monthly Pledge</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+              </div>
+               <FormField
+                control={donorForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField control={donorForm.control} name="note" render={({ field }) => (
+                <FormItem><FormLabel>Note</FormLabel><FormControl><Textarea placeholder="Enter any relevant notes for this donor." {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
               <DialogFooter><Button type="submit">Save Donor</Button></DialogFooter>
             </form>
           </Form>
@@ -560,13 +764,17 @@ export default function DonationsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Import Donors to {selectedYear}</DialogTitle></DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
-            {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).map(donor => (
+            <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
+                <Checkbox id="select-all-import" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
+                <label htmlFor="select-all-import" className="flex-1 cursor-pointer font-semibold">Select All</label>
+            </div>
+            {availableToImport.map(donor => (
               <div key={donor.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
                 <Checkbox id={donor.id} checked={selectedImportIds.includes(donor.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, donor.id] : prev.filter(id => id !== donor.id))} />
-                <label htmlFor={donor.id} className="flex-1 cursor-pointer"><strong>{donor.name}</strong> • {formatCurrency(donor.monthlyAmount)}/mo</label>
+                <label htmlFor={donor.id} className="flex-1 cursor-pointer"><strong>{donor.name}</strong><span className="text-muted-foreground text-xs ml-2">({donor.fatherName || 'N/A'})</span></label>
               </div>
             ))}
-            {allDonors?.filter(d => !d.activeYears?.includes(selectedYear)).length === 0 && (
+            {availableToImport.length === 0 && (
               <p className="text-center py-4 text-muted-foreground italic">No donors available to import.</p>
             )}
           </div>

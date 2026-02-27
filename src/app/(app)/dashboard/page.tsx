@@ -183,7 +183,7 @@ export default function DashboardPage() {
               <TrendingUp className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.lifetimeIncome)}</div>
+              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.lifetimeIncome)}</div>
             </CardContent>
           </Card>
           <Card>
@@ -192,7 +192,7 @@ export default function DashboardPage() {
               <TrendingDown className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.lifetimeExpenses)}</div>
+              <div className="text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.lifetimeExpenses)}</div>
             </CardContent>
           </Card>
           <Card>
@@ -201,7 +201,7 @@ export default function DashboardPage() {
               <Calendar className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.yearIncome)}</div>
+              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.yearIncome)}</div>
             </CardContent>
           </Card>
           <Card>
@@ -210,7 +210,7 @@ export default function DashboardPage() {
               <Calendar className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.yearExpenses)}</div>
+              <div className="text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.yearExpenses)}</div>
             </CardContent>
           </Card>
         </div>
@@ -223,7 +223,7 @@ export default function DashboardPage() {
               <Scale className="h-4 w-4 text-orange-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-orange-700">{formatCurrency(stats.netLiability)}</div>
+              <div className="text-2xl font-bold text-orange-700" suppressHydrationWarning>{formatCurrency(stats.netLiability)}</div>
             </CardContent>
           </Card>
           <Card>
@@ -232,7 +232,7 @@ export default function DashboardPage() {
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.cashInHand)}</div>
+              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.cashInHand)}</div>
             </CardContent>
           </Card>
           <Card>
@@ -241,7 +241,7 @@ export default function DashboardPage() {
               <Landmark className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.bankBalance)}</div>
+              <div className="text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.bankBalance)}</div>
             </CardContent>
           </Card>
           <Card className="bg-primary/5">
@@ -250,7 +250,7 @@ export default function DashboardPage() {
               <DollarSign className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">{formatCurrency(stats.totalBalance)}</div>
+              <div className="text-2xl font-bold text-primary" suppressHydrationWarning>{formatCurrency(stats.totalBalance)}</div>
               <p className="text-[10px] text-muted-foreground mt-1">Cash + Bank Accounts</p>
             </CardContent>
           </Card>
@@ -329,7 +329,7 @@ export default function DashboardPage() {
                             {tx.type}
                           </span>
                         </TableCell>
-                        <TableCell className={`text-right text-[12px] font-medium ${
+                        <TableCell suppressHydrationWarning className={`text-right text-[12px] font-medium ${
                           tx.type === 'Income' ? 'text-primary' : 'text-destructive'
                         }`}>
                           {formatCurrency(tx.amount)}
