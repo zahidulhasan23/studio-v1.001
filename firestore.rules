@@ -27,6 +27,7 @@ service cloud.firestore {
       if (!isSignedIn()) return false;
       
       // Check membership in the organization's member map
+      // Note: This 'get' call is safe because the Global Admin bypass happens above.
       let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
       return orgDoc != null && 
              orgDoc.data != null && 
@@ -49,11 +50,17 @@ service cloud.firestore {
 
     match /organizations/{organizationId} {
       // Direct access to the organization document
+      // We allow 'get' if the user is in the members map or is global admin.
+      // We check members map using 'resource.data' to avoid recursion if possible.
       allow get: if isSignedIn() && (isGlobalAdmin() || (request.auth.uid in resource.data.members));
+      
+      // Allow listing organizations for any signed-in user (needed for org switcher)
       allow list: if isSignedIn();
+      
+      // Allow creation for signed-in users (initial setup)
       allow create: if isSignedIn();
       
-      // Admin-only updates to the organization itself
+      // Admin-only updates to the organization itself (managed by role in members map)
       allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource.data.members[request.auth.uid] == 'admin'));
 
       // All data within an organization (Income, Expenses, Donors, Student Fees, etc.)
