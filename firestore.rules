@@ -14,24 +14,10 @@ service cloud.firestore {
 
     function isGlobalAdmin() {
       let adminEmail = 'zahidulhasan23@gmail.com';
+      let adminUid = '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
       return isSignedIn() && 
-             request.auth.token.email != null && 
-             request.auth.token.email.lower() == adminEmail;
-    }
-
-    function isOrgMember(orgId) {
-      // Global admin always has access, checked first to avoid unnecessary lookups
-      if (isGlobalAdmin()) return true;
-      
-      // Basic sign-in check
-      if (!isSignedIn()) return false;
-      
-      // Check membership in the organization's member map
-      // Note: This 'get' call is safe because the Global Admin bypass happens above.
-      let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
-      return orgDoc != null && 
-             orgDoc.data != null && 
-             request.auth.uid in orgDoc.data.members;
+             ((request.auth.token.email != null && request.auth.token.email.lower() == adminEmail) || 
+              (request.auth.uid == adminUid));
     }
 
     // --- GLOBAL OVERRIDE ---
@@ -48,24 +34,27 @@ service cloud.firestore {
       allow list: if isGlobalAdmin();
     }
 
-    match /organizations/{organizationId} {
+    match /organizations/{orgId} {
       // Direct access to the organization document
-      // We allow 'get' if the user is in the members map or is global admin.
-      // We check members map using 'resource.data' to avoid recursion if possible.
+      // Use resource.data to check membership without recursive get() calls
       allow get: if isSignedIn() && (isGlobalAdmin() || (request.auth.uid in resource.data.members));
-      
-      // Allow listing organizations for any signed-in user (needed for org switcher)
       allow list: if isSignedIn();
-      
-      // Allow creation for signed-in users (initial setup)
       allow create: if isSignedIn();
-      
-      // Admin-only updates to the organization itself (managed by role in members map)
       allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource.data.members[request.auth.uid] == 'admin'));
 
-      // All data within an organization (Income, Expenses, Donors, Student Fees, etc.)
+      // Helper for subcollection access
+      function isOrgMember() {
+        if (isGlobalAdmin()) return true;
+        if (!isSignedIn()) return false;
+        let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
+        return orgDoc != null && 
+               orgDoc.data != null && 
+               request.auth.uid in orgDoc.data.members;
+      }
+
+      // Recursive match for all financial data (Income, Expenses, Donors, etc.)
       match /{path=**} {
-        allow read, write: if isOrgMember(organizationId);
+        allow read, write: if isOrgMember();
       }
     }
   }

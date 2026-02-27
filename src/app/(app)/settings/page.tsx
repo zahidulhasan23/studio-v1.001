@@ -84,6 +84,7 @@ import {
   deleteDoc, 
   doc, 
   getDocs, 
+  setDoc,
 } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -293,6 +294,19 @@ export default function SettingsPage() {
 
   const { data: organizations, loading } = useCollection<Organization>(organizationsQuery);
 
+  const form = useForm<OrgFormValues>({
+    resolver: zodResolver(orgFormSchema),
+    defaultValues: { name: '' },
+  });
+
+  useEffect(() => {
+    if (dialogMode === 'edit' && currentOrganization) {
+      form.reset({ name: currentOrganization.name });
+    } else {
+      form.reset({ name: '' });
+    }
+  }, [dialogMode, currentOrganization, form]);
+
   const handleUpdateAppearance = (values: { font?: string; color?: string; texture?: string }) => {
     if (!firestore || !user) return;
     const userRef = doc(firestore, 'users', user.uid);
@@ -307,6 +321,47 @@ export default function SettingsPage() {
   const handleEdit = (org: Organization) => { setDialogMode('edit'); setCurrentOrganization(org); setDialogOpen(true); };
   const handleDeleteConfirm = (org: Organization) => { setCurrentOrganization(org); setDeleteDialogOpen(true); };
   const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
+
+  const onSubmit = (values: OrgFormValues) => {
+    if (!firestore || !user) return;
+
+    if (dialogMode === 'add') {
+      const orgData = { 
+        name: values.name, 
+        logo: 'Landmark',
+        activePages: availablePageIds,
+        members: { [user.uid]: 'Admin' } // Add creator as admin
+      };
+      addDoc(collection(firestore, 'organizations'), orgData)
+        .then(() => {
+          toast({ title: 'Organization added', description: `${values.name} has been created.` });
+        })
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: 'organizations',
+            operation: 'create',
+            requestResourceData: orgData,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+    } else if (currentOrganization) {
+      const docRef = doc(firestore, 'organizations', currentOrganization.id);
+      const dataToSave = { name: values.name };
+      updateDoc(docRef, dataToSave)
+        .then(() => {
+          toast({ title: 'Organization updated', description: 'Your changes have been saved.' });
+        })
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'update',
+            requestResourceData: dataToSave,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+    }
+    setDialogOpen(false);
+  };
 
   const handleFactoryReset = async () => {
     if (!firestore || !isGlobalAdmin) return;
@@ -476,9 +531,69 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete organization?</AlertDialogTitle></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-      <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-      <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Organization Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. GreenByte Financial" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <ManagePagesDialog 
+        isOpen={pagesDialogOpen}
+        onOpenChange={setPagesDialogOpen}
+        organization={pagesDialogOrg}
+      />
     </>
   );
 }

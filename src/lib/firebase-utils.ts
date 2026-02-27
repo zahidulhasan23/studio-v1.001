@@ -27,6 +27,7 @@ export const createUserProfile = async (user: User) => {
         const newOrg = await addDoc(orgsRef, {
           name: DEFAULT_ORGANIZATION_NAME,
           logo: 'Landmark',
+          members: { [user.uid]: 'Admin' }, // Initialize membership for the creator
           activePages: [
             '/dashboard',
             '/income',
@@ -55,6 +56,9 @@ export const createUserProfile = async (user: User) => {
 
       } else {
         orgId = querySnapshot.docs[0].id;
+        // Ensure user is added to the members map of the existing default org
+        const orgRef = doc(firestore, 'organizations', orgId);
+        await setDoc(orgRef, { members: { [user.uid]: 'Admin' } }, { merge: true });
       }
 
       const { email, photoURL, displayName } = user;
@@ -80,6 +84,12 @@ export const createUserProfile = async (user: User) => {
       
       if (Object.keys(updates).length > 0) {
         await setDoc(userDocRef, updates, { merge: true });
+      }
+
+      // Keep membership map in sync if orgId exists
+      if (currentData.organizationId) {
+        const orgRef = doc(firestore, 'organizations', currentData.organizationId);
+        await setDoc(orgRef, { members: { [user.uid]: currentData.role || 'Admin' } }, { merge: true });
       }
     }
   } catch (error: any) {
