@@ -20,47 +20,45 @@ service cloud.firestore {
     }
 
     function isOrgMember(orgId) {
-      // Check if signed in
-      if (!isSignedIn()) return false;
-      
-      // Global admin always has access
+      // Global admin always has access, checked first to avoid unnecessary lookups
       if (isGlobalAdmin()) return true;
       
-      // Fetch organization and check membership
-      // Using get() here is safe because the organization's own get rule is non-recursive
-      let orgData = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      return orgData != null && request.auth.uid in orgData.members;
+      // Basic sign-in check
+      if (!isSignedIn()) return false;
+      
+      // Check membership in the organization's member map
+      let orgDoc = get(/databases/$(database)/documents/organizations/$(orgId));
+      return orgDoc != null && 
+             orgDoc.data != null && 
+             request.auth.uid in orgDoc.data.members;
     }
 
-    function isOrgAdmin(orgId) {
-      if (!isSignedIn()) return false;
-      if (isGlobalAdmin()) return true;
-      
-      let orgData = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      return orgData != null && orgData.members[request.auth.uid] == 'admin';
+    // --- GLOBAL OVERRIDE ---
+    // Grants the Global Admin full access to the entire database structure.
+    match /{document=**} {
+      allow read, write: if isGlobalAdmin();
     }
 
     // --- COLLECTION RULES ---
 
     match /users/{userId} {
-      allow get, update, delete: if isSignedIn() && (request.auth.uid == userId || isGlobalAdmin());
-      allow list: if isGlobalAdmin();
+      allow get, update, delete: if isSignedIn() && (request.auth.uid == userId);
       allow create: if isSignedIn();
+      allow list: if isGlobalAdmin();
     }
 
     match /organizations/{organizationId} {
-      // Direct check to avoid recursion: use resource.data for the document being accessed
+      // Direct access to the organization document
       allow get: if isSignedIn() && (isGlobalAdmin() || (request.auth.uid in resource.data.members));
       allow list: if isSignedIn();
       allow create: if isSignedIn();
       
-      // Administrative actions on the organization itself
+      // Admin-only updates to the organization itself
       allow update, delete: if isSignedIn() && (isGlobalAdmin() || (resource.data.members[request.auth.uid] == 'admin'));
 
-      // Hierarchical protection for all organizational data
+      // All data within an organization (Income, Expenses, Donors, Student Fees, etc.)
       match /{path=**} {
-        allow get, list: if isOrgMember(organizationId);
-        allow create, update, delete: if isOrgMember(organizationId);
+        allow read, write: if isOrgMember(organizationId);
       }
     }
   }
