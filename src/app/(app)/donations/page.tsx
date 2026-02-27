@@ -482,7 +482,7 @@ export default function MonthlyDonationsPage() {
   const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
   return (
-    <>
+    <div className="flex flex-col gap-4 w-full min-w-0">
       <PageHeader title="Monthly Donations" description="Track recurring donations by year.">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
@@ -554,12 +554,12 @@ export default function MonthlyDonationsPage() {
             </div>
           )}
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-hidden">
           <div className="overflow-x-auto w-full border-t">
             {allDonorsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-max text-sm">
+              <Table className="min-w-[1200px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[250px]">Name</TableHead>
@@ -633,7 +633,7 @@ export default function MonthlyDonationsPage() {
                   )}
                 </TableBody>
               </Table>
-            )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -804,6 +804,6 @@ export default function MonthlyDonationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

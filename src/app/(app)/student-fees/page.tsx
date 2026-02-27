@@ -524,7 +524,7 @@ export default function StudentFeesPage() {
   const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
   return (
-    <>
+    <div className="flex flex-col gap-4 w-full min-w-0">
       <PageHeader title="Student Fees" description="Track recurring student fees by year.">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
@@ -613,12 +613,12 @@ export default function StudentFeesPage() {
             </div>
           )}
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-hidden">
           <div className="overflow-x-auto w-full border-t">
             {allStudentsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-max text-sm">
+              <Table className="min-w-[1400px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[100px]">ID</TableHead>
@@ -696,7 +696,7 @@ export default function StudentFeesPage() {
                   )}
                 </TableBody>
               </Table>
-            )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -936,6 +936,6 @@ export default function StudentFeesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }
