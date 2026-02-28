@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -43,9 +44,10 @@ import {
   Palette,
   Type,
   Check,
-  Layers,
   GraduationCap,
   Settings2,
+  Paintbrush,
+  X,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -73,6 +75,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
@@ -84,7 +87,7 @@ import {
   doc, 
   getDocs, 
 } from 'firebase/firestore';
-import type { Organization } from '@/lib/types';
+import type { Organization, CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -102,8 +105,16 @@ const headingFormSchema = z.object({
   line3: z.string().optional(),
 });
 
+const customPaletteFormSchema = z.object({
+  name: z.string().min(2, 'Palette name must be at least 2 characters.'),
+  background: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
+  card: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
+  primary: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
+});
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
+type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
 
 const availablePageIds = [
     '/dashboard',
@@ -154,7 +165,7 @@ const fonts = [
   { id: 'fira', name: 'Fira Code', description: 'Technical' },
 ];
 
-const colorPalettes = [
+const presetPalettes = [
   { id: 'green', name: 'Emerald Forest', colors: ['bg-[#ecf4f0]', 'bg-[#ffffff]', 'bg-[#1a4d2e]'] },
   { id: 'blue', name: 'Ocean Blue', colors: ['bg-[#f0f7ff]', 'bg-[#ffffff]', 'bg-[#2563eb]'] },
   { id: 'purple', name: 'Royal Purple', colors: ['bg-[#f5f0ff]', 'bg-[#ffffff]', 'bg-[#9333ea]'] },
@@ -185,27 +196,6 @@ const colorPalettes = [
   { id: 'titanium', name: 'Titanium', colors: ['bg-[#262626]', 'bg-[#333333]', 'bg-[#d4d4d4]'] },
   { id: 'midnight-oled', name: 'Midnight OLED', colors: ['bg-[#000000]', 'bg-[#0a0a0a]', 'bg-[#2196f3]'] },
   { id: 'nordic-night', name: 'Nordic Night', colors: ['bg-[#1a1b26]', 'bg-[#24283b]', 'bg-[#7aa2f7]'] },
-];
-
-const textures = [
-  { id: 'none', name: 'Clean (None)' },
-  { id: 'cubes', name: 'Cubes' },
-  { id: 'grid', name: 'Modern Grid' },
-  { id: 'squares', name: 'Glass Squares' },
-  { id: 'topography', name: 'Topography' },
-  { id: 'paper', name: 'Felt Paper' },
-  { id: 'lines', name: 'Diagonal' },
-  { id: 'honeycomb', name: 'Honeycomb' },
-  { id: 'waves', name: 'Soft Waves' },
-  { id: 'hexagons', name: 'Hexagons' },
-  { id: 'circuit', name: 'Circuit' },
-  { id: 'zigzag', name: 'ZigZag' },
-  { id: 'crosshatch', name: 'Crosshatch' },
-  { id: 'stripes', name: 'Thick Stripes' },
-  { id: 'polka', name: 'Polka Dots' },
-  { id: 'bamboo', name: 'Bamboo' },
-  { id: 'stars', name: 'Night Sky' },
-  { id: 'bricks', name: 'Bricks' },
 ];
 
 function ManageHeadingDialog({
@@ -354,6 +344,12 @@ export default function SettingsPage() {
   const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
   const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
+  const [customPaletteDialogOpen, setCustomPaletteDialogOpen] = useState(false);
+  const paletteForm = useForm<CustomPaletteFormValues>({
+    resolver: zodResolver(customPaletteFormSchema),
+    defaultValues: { name: '', background: '#ffffff', card: '#ffffff', primary: '#1a4d2e' },
+  });
+
   const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
   const [showDangerConfirm, setShowDangerConfirm] = useState(false);
@@ -383,13 +379,52 @@ export default function SettingsPage() {
     }
   }, [dialogMode, currentOrganization, form]);
 
-  const handleUpdateAppearance = (values: { font?: string; color?: string; texture?: string }) => {
+  const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
     const userRef = doc(firestore, 'users', user.uid);
     const newAppearance = { ...userData?.appearance, ...values };
     
     updateDoc(userRef, { appearance: newAppearance }).then(() => {
-      toast({ title: 'Appearance Updated', description: 'Your theme preferences have been saved.' });
+      toast({ title: 'Appearance Updated' });
+    });
+  };
+
+  const handleAddCustomPalette = (values: CustomPaletteFormValues) => {
+    if (!firestore || !user) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    const newPalette: CustomPalette = {
+      id: `custom-${Date.now()}`,
+      ...values,
+    };
+    
+    const existingPalettes = userData?.appearance?.customPalettes || [];
+    const newAppearance = {
+      ...userData?.appearance,
+      customPalettes: [...existingPalettes, newPalette],
+      color: newPalette.id, // Automatically select the new palette
+    };
+
+    updateDoc(userRef, { appearance: newAppearance }).then(() => {
+      toast({ title: 'Palette Created' });
+      setCustomPaletteDialogOpen(false);
+      paletteForm.reset();
+    });
+  };
+
+  const handleDeleteCustomPalette = (id: string) => {
+    if (!firestore || !user) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    const existingPalettes = userData?.appearance?.customPalettes || [];
+    const updatedPalettes = existingPalettes.filter(p => p.id !== id);
+    
+    // If the deleted palette was active, revert to green preset
+    const activeColor = userData?.appearance?.color === id ? 'green' : userData?.appearance?.color;
+
+    updateDoc(userRef, { 
+      'appearance.customPalettes': updatedPalettes,
+      'appearance.color': activeColor
+    }).then(() => {
+      toast({ title: 'Palette Removed' });
     });
   };
 
@@ -483,12 +518,12 @@ export default function SettingsPage() {
         }
       }
 
-      toast({ title: 'Factory Reset Complete', description: 'The application has been reset to its initial state.' });
+      toast({ title: 'Factory Reset Complete' });
       window.location.reload();
 
     } catch (err) {
       console.error("Factory Reset failed:", err);
-      toast({ variant: 'destructive', title: 'Reset Failed', description: 'Could not reset the application. Check console for details.' });
+      toast({ variant: 'destructive', title: 'Reset Failed' });
     } finally {
       setIsResetting(false);
       setIsResetConfirmationOpen(false);
@@ -504,7 +539,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
-            <CardDescription>Customize typography, deep color environments, and background textures.</CardDescription>
+            <CardDescription>Customize typography and colors.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-12">
             
@@ -528,11 +563,11 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Colors */}
+            {/* Colors Preset */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Palette className="h-4 w-4" /> Deep Color Environments (3-Color Layers)</div>
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Preset Palettes</div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {colorPalettes.map((p) => (
+                {presetPalettes.map((p) => (
                   <button
                     key={p.id}
                     onClick={() => handleUpdateAppearance({ color: p.id })}
@@ -549,33 +584,52 @@ export default function SettingsPage() {
                       </div>
                       <span className="font-bold text-sm truncate">{p.name}</span>
                     </div>
-                    <div className="w-full flex items-center justify-between">
-                       <span className="text-[10px] text-muted-foreground">Adaptive Sync</span>
-                       {userData?.appearance?.color === p.id && <Check className="h-4 w-4 text-primary" />}
-                    </div>
+                    {userData?.appearance?.color === p.id && <Check className="absolute top-2 right-2 h-4 w-4 text-primary" />}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Textures */}
+            {/* Custom Palettes */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Layers className="h-4 w-4" /> Canvas Texture (18 Patterns)</div>
-              <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-6">
-                {textures.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => handleUpdateAppearance({ texture: t.id })}
-                    className={cn(
-                      "flex flex-col items-center justify-center p-4 rounded-xl border text-center transition-all hover:bg-accent/50 relative overflow-hidden",
-                      userData?.appearance?.texture === t.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-sm" : "border-border bg-card"
-                    )}
-                  >
-                    <div className={cn("absolute inset-0 opacity-10", t.id !== 'none' && `texture-preview-${t.id}`)} />
-                    <span className="font-medium text-xs relative z-10">{t.name}</span>
-                    {userData?.appearance?.texture === t.id && <Check className="h-3 w-3 text-primary mt-1 relative z-10" />}
-                  </button>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Your Custom Palettes</div>
+                <Button variant="outline" size="sm" onClick={() => setCustomPaletteDialogOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Create New</Button>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                {userData?.appearance?.customPalettes?.map((p) => (
+                  <div key={p.id} className="relative group">
+                    <button
+                      onClick={() => handleUpdateAppearance({ color: p.id })}
+                      className={cn(
+                        "flex flex-col items-start p-4 rounded-xl border text-left transition-all hover:bg-accent/50 w-full",
+                        userData?.appearance?.color === p.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-md" : "border-border bg-card"
+                      )}
+                    >
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="flex -space-x-2">
+                          <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.background }} />
+                          <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.card }} />
+                          <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.primary }} />
+                        </div>
+                        <span className="font-bold text-sm truncate">{p.name}</span>
+                      </div>
+                      {userData?.appearance?.color === p.id && <Check className="absolute top-2 right-2 h-4 w-4 text-primary" />}
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteCustomPalette(p.id); }}
+                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-md hover:scale-110"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
                 ))}
+                {(!userData?.appearance?.customPalettes || userData?.appearance?.customPalettes.length === 0) && (
+                  <div className="col-span-full py-10 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-muted-foreground">
+                    <Paintbrush className="h-8 w-8 mb-2 opacity-20" />
+                    <p className="text-xs">No custom palettes yet.</p>
+                  </div>
+                )}
               </div>
             </div>
           </CardContent>
@@ -646,37 +700,47 @@ export default function SettingsPage() {
         )}
       </div>
 
+      {/* Custom Palette Dialog */}
+      <Dialog open={customPaletteDialogOpen} onOpenChange={setCustomPaletteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Custom Palette</DialogTitle>
+            <DialogDescription>Define your own 3-color environment. The system will automatically calculate contrast colors.</DialogDescription>
+          </DialogHeader>
+          <Form {...paletteForm}>
+            <form onSubmit={paletteForm.handleSubmit(handleAddCustomPalette)} className="space-y-4">
+              <FormField control={paletteForm.control} name="name" render={({ field }) => (
+                <FormItem><FormLabel>Palette Name</FormLabel><FormControl><Input placeholder="e.g. My Brand Colors" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <div className="grid grid-cols-3 gap-4">
+                <FormField control={paletteForm.control} name="background" render={({ field }) => (
+                  <FormItem><FormLabel>Background</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                )} />
+                <FormField control={paletteForm.control} name="card" render={({ field }) => (
+                  <FormItem><FormLabel>Card</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                )} />
+                <FormField control={paletteForm.control} name="primary" render={({ field }) => (
+                  <FormItem><FormLabel>Primary</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                )} />
+              </div>
+              <DialogFooter><Button type="submit">Create Palette</Button></DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
-            <DialogDescription>
-              {dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}
-            </DialogDescription>
+            <DialogDescription>{dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Organization Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. GreenByte Financial" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
-                </Button>
-              </DialogFooter>
+              <FormField control={form.control} name="name" render={({ field }) => (
+                <FormItem><FormLabel>Organization Name</FormLabel><FormControl><Input placeholder="e.g. GreenByte Financial" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save Organization</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -684,31 +748,15 @@ export default function SettingsPage() {
       
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-          </AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will show irreversible administrative actions. Please be careful.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction>
-          </AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle><AlertDialogDescription>This will show irreversible administrative actions. Please be careful.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
@@ -716,42 +764,18 @@ export default function SettingsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-destructive">Confirm Factory Reset</AlertDialogTitle>
-            <AlertDialogDescription>
-              This is an irreversible action. All organizations, financial data, and non-admin users will be permanently deleted.
-              To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.
-            </AlertDialogDescription>
+            <AlertDialogDescription>This is an irreversible action. All organizations, financial data, and non-admin users will be permanently deleted. To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
           </AlertDialogHeader>
-          <Input
-            value={resetConfirmText}
-            onChange={(e) => setResetConfirmText(e.target.value)}
-            onPaste={(e) => e.preventDefault()}
-            placeholder="FACTORY RESET"
-            className="my-4"
-          />
+          <Input value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} onPaste={(e) => e.preventDefault()} placeholder="FACTORY RESET" className="my-4" />
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setResetConfirmText('')}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleFactoryReset}
-              disabled={resetConfirmText !== 'FACTORY RESET' || isResetting}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              {isResetting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Resetting...</> : 'Confirm Reset'}
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleFactoryReset} disabled={resetConfirmText !== 'FACTORY RESET' || isResetting} className="bg-destructive hover:bg-destructive/90">{isResetting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Resetting...</> : 'Confirm Reset'}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <ManagePagesDialog 
-        isOpen={pagesDialogOpen}
-        onOpenChange={setPagesDialogOpen}
-        organization={pagesDialogOrg}
-      />
-
-      <ManageHeadingDialog
-        isOpen={headingDialogOpen}
-        onOpenChange={setHeadingDialogOpen}
-        organization={headingDialogOrg}
-      />
+      <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
+      <ManageHeadingDialog isOpen={headingDialogOpen} onOpenChange={setHeadingDialogOpen} organization={headingDialogOrg} />
     </>
   );
 }

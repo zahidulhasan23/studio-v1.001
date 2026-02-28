@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -42,9 +43,6 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
-      {/* Canvas Texture Layer */}
-      <div className="texture-overlay" />
-      
       <Card className="w-full max-w-sm relative z-10 shadow-2xl">
         <CardHeader className="text-center">
           <div className="mb-4 flex justify-center">

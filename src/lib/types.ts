@@ -21,6 +21,14 @@ export interface Organization {
   members?: Record<string, string>;
 }
 
+export interface CustomPalette {
+  id: string;
+  name: string;
+  background: string;
+  card: string;
+  primary: string;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -32,7 +40,7 @@ export interface UserProfile {
   appearance?: {
     font?: string;
     color?: string;
-    texture?: string;
+    customPalettes?: CustomPalette[];
   };
 }
 

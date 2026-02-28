@@ -1,7 +1,9 @@
+
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useUser } from '@/firebase';
+import { hexToHslString, getContrastColorHsl } from '@/lib/utils';
 
 type Palette = {
   background: string;
@@ -10,7 +12,7 @@ type Palette = {
   primaryForeground: string;
 };
 
-const colorPalettes: Record<string, Palette> = {
+const presetPalettes: Record<string, Palette> = {
   green: { background: '145 23% 94%', card: '0 0% 100%', primary: '145 52% 25%', primaryForeground: '145 25% 95%' },
   blue: { background: '210 40% 96%', card: '0 0% 100%', primary: '221 83% 53%', primaryForeground: '210 40% 98%' },
   purple: { background: '262 30% 96%', card: '0 0% 100%', primary: '262 83% 58%', primaryForeground: '262 30% 98%' },
@@ -65,10 +67,30 @@ const fontMap: Record<string, string> = {
 export function ThemeManager() {
   const { userData } = useUser();
 
+  const activePalette = useMemo(() => {
+    if (!userData?.appearance?.color) return null;
+    
+    const colorId = userData.appearance.color;
+    
+    // Check custom first
+    const custom = userData.appearance.customPalettes?.find(p => p.id === colorId);
+    if (custom) {
+      return {
+        background: hexToHslString(custom.background),
+        card: hexToHslString(custom.card),
+        primary: hexToHslString(custom.primary),
+        primaryForeground: getContrastColorHsl(custom.primary)
+      };
+    }
+    
+    // Check presets
+    return presetPalettes[colorId] || null;
+  }, [userData?.appearance?.color, userData?.appearance?.customPalettes]);
+
   useEffect(() => {
     if (!userData?.appearance) return;
 
-    const { font, color, texture } = userData.appearance;
+    const { font } = userData.appearance;
     const root = document.documentElement;
 
     // Apply Fonts
@@ -77,27 +99,25 @@ export function ThemeManager() {
       root.style.setProperty('--font-headline', fontMap[font]);
     }
 
-    // Apply Color Palette
-    if (color && colorPalettes[color]) {
-      const palette = colorPalettes[color];
-      
-      root.style.setProperty('--background', palette.background);
-      root.style.setProperty('--card', palette.card);
-      root.style.setProperty('--popover', palette.card);
-      root.style.setProperty('--primary', palette.primary);
-      root.style.setProperty('--ring', palette.primary);
-      root.style.setProperty('--chart-1', palette.primary);
+    // Apply Palette
+    if (activePalette) {
+      root.style.setProperty('--background', activePalette.background);
+      root.style.setProperty('--card', activePalette.card);
+      root.style.setProperty('--popover', activePalette.card);
+      root.style.setProperty('--primary', activePalette.primary);
+      root.style.setProperty('--ring', activePalette.primary);
+      root.style.setProperty('--chart-1', activePalette.primary);
 
-      root.style.setProperty('--sidebar-background', palette.primary);
-      root.style.setProperty('--sidebar-foreground', palette.primaryForeground);
-      root.style.setProperty('--sidebar-primary', palette.primaryForeground);
-      root.style.setProperty('--sidebar-primary-foreground', palette.primary);
+      root.style.setProperty('--sidebar-background', activePalette.primary);
+      root.style.setProperty('--sidebar-foreground', activePalette.primaryForeground);
+      root.style.setProperty('--sidebar-primary', activePalette.primaryForeground);
+      root.style.setProperty('--sidebar-primary-foreground', activePalette.primary);
       root.style.setProperty('--sidebar-accent', '0 0% 100% / 0.12');
       root.style.setProperty('--sidebar-accent-foreground', '0 0% 100%');
       root.style.setProperty('--sidebar-border', '0 0% 100% / 0.1');
-      root.style.setProperty('--sidebar-ring', palette.primaryForeground);
+      root.style.setProperty('--sidebar-ring', activePalette.primaryForeground);
 
-      const parts = palette.background.split(' ');
+      const parts = activePalette.background.split(' ');
       const lightness = parseInt(parts[2].replace('%', ''));
       
       if (lightness < 50) {
@@ -106,24 +126,15 @@ export function ThemeManager() {
         root.style.setProperty('--muted-foreground', '215 20% 65%');
         root.style.setProperty('--border', '217 32% 17%');
         root.style.setProperty('--input', '217 32% 17%');
-        root.style.setProperty('--texture-invert', '1'); // Invert for dark themes
       } else {
         root.style.setProperty('--foreground', '224 71% 4%');
         root.style.setProperty('--card-foreground', '224 71% 4%');
         root.style.setProperty('--muted-foreground', '145 15% 55%');
         root.style.setProperty('--border', '145 20% 80%');
         root.style.setProperty('--input', '145 20% 86%');
-        root.style.setProperty('--texture-invert', '0'); // Keep black for light themes
       }
     }
-
-    // Apply Texture
-    if (texture) {
-      root.setAttribute('data-texture', texture);
-    } else {
-      root.removeAttribute('data-texture');
-    }
-  }, [userData]);
+  }, [userData, activePalette]);
 
   return null;
 }
