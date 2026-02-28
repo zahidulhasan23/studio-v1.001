@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -69,8 +68,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -153,7 +151,7 @@ export default function BankTransactionsPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
   }, [firestore, userData?.organizationId]);
 
-  const { data: accounts, loading: accountsLoading } = useCollection<BankAccount>(accountsQuery);
+  const { data: accounts, isLoading: accountsLoading } = useCollection<BankAccount>(accountsQuery);
 
   const filteredAccounts = useMemo(() => {
     if (!accounts) return [];
@@ -168,7 +166,7 @@ export default function BankTransactionsPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: transactions, loading: txLoading } = useCollection<BankTransaction>(txQuery);
+  const { data: transactions, isLoading: txLoading } = useCollection<BankTransaction>(txQuery);
 
   const filteredTransactions = useMemo(() => {
     if (!transactions) return [];

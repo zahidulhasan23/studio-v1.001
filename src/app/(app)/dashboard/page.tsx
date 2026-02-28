@@ -39,9 +39,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import type { Income, Expense, Liability, BankAccount, Transaction } from '@/lib/types';
 
 export default function DashboardPage() {
@@ -68,10 +67,10 @@ export default function DashboardPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
   }, [firestore, userData?.organizationId]);
 
-  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
-  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
-  const { data: liabilityData, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
-  const { data: bankData, loading: bankLoading } = useCollection<BankAccount>(bankQuery);
+  const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
 
   const stats = useMemo(() => {
     const currentYear = new Date().getFullYear();

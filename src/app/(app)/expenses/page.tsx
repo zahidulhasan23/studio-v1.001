@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -69,8 +68,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -139,7 +137,7 @@ export default function ExpensesPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: expenses, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: expenses, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
 
   const categoriesQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;

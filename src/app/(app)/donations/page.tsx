@@ -72,8 +72,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -180,7 +179,7 @@ export default function MonthlyDonationsPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allDonors, loading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
+  const { data: allDonors, isLoading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
 
   const activeDonors = useMemo(() => {
     if (!allDonors) return [];
@@ -226,7 +225,7 @@ export default function MonthlyDonationsPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allIncome, loading: donationsLoading } = useCollection<Income>(donationsQuery);
+  const { data: allIncome, isLoading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -480,7 +479,7 @@ export default function MonthlyDonationsPage() {
         </div>
       </PageHeader>
 
-      <Card className="w-full overflow-hidden">
+      <Card className="w-full max-w-full overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -544,7 +543,7 @@ export default function MonthlyDonationsPage() {
             {allDonorsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1200px] text-sm">
+              <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
@@ -618,8 +617,7 @@ export default function MonthlyDonationsPage() {
                   )}
                 </TableBody>
               </Table>
-            )}</div>
-          
+            </div>
         </CardContent>
       </Card>
 

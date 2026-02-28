@@ -45,8 +45,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { useCollection, useDoc, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -88,7 +87,7 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
     return doc(firestore, `organizations/${userData.organizationId}/liabilities`, liabilityId);
   }, [firestore, userData?.organizationId, liabilityId]);
 
-  const { data: liability, loading: liabilityLoading } = useDoc<Liability>(liabilityRef);
+  const { data: liability, isLoading: liabilityLoading } = useDoc<Liability>(liabilityRef);
 
   const paymentsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -98,7 +97,7 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
     );
   }, [firestore, userData?.organizationId, liabilityId]);
 
-  const { data: payments, loading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
+  const { data: payments, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -176,7 +175,7 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
   return (
     <>
       <PageHeader
-        title={`Payments: ${liability?.personOrOrganizationName || '...'}`}
+        title={`Payments: ${liability?.lenderName || '...'}`}
         description={`Manage payments for this debt. Balance: ${liability ? formatCurrency(liability.currentBalance) : '...'}`}
       >
         <Button variant="outline" onClick={() => router.push('/liabilities')}>

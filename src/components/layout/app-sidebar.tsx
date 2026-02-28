@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -38,7 +37,7 @@ import {
   SidebarGroupContent,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { useUser, useFirestore, useCollection } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
 import {
   DropdownMenu,
@@ -49,7 +48,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { collection, doc, updateDoc } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -91,8 +89,7 @@ export default function AppSidebar() {
   }, [firestore, user, isUserLoading]);
 
   const { data: allOrganizations } = useCollection<Organization>(
-    organizationsQuery,
-    isUserLoading || !user
+    organizationsQuery
   );
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;

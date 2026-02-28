@@ -7,9 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Download, FileText, Loader2, Sparkles } from 'lucide-react';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import type { Income, Expense, BankAccount, Liability, Organization, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
@@ -54,11 +53,11 @@ export default function SummaryReportPage() {
     return collection(firestore, 'organizations');
   }, [firestore, userData?.organizationId]);
 
-  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
-  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
-  const { data: bankAccounts, loading: accountsLoading } = useCollection<BankAccount>(bankAccQuery);
-  const { data: bankTxs, loading: txLoading } = useCollection<BankTransaction>(bankTxQuery);
-  const { data: liabilities, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: bankAccounts, isLoading: accountsLoading } = useCollection<BankAccount>(bankAccQuery);
+  const { data: bankTxs, isLoading: txLoading } = useCollection<BankTransaction>(bankTxQuery);
+  const { data: liabilities, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
   const { data: allOrgs } = useCollection<Organization>(orgRef);
 
   const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);

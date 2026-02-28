@@ -76,8 +76,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore, useUser } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { 
   collection, 
   addDoc, 
@@ -368,7 +367,7 @@ export default function SettingsPage() {
     return collection(firestore, 'organizations');
   }, [firestore]);
 
-  const { data: organizations, loading } = useCollection<Organization>(organizationsQuery);
+  const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
 
   const form = useForm<OrgFormValues>({
     resolver: zodResolver(orgFormSchema),

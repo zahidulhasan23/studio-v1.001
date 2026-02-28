@@ -47,8 +47,7 @@ import {
   GraduationCap,
   Calculator
 } from 'lucide-react';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, updateDoc, addDoc } from 'firebase/firestore';
 import type { BankAccount, Liability, Income, Expense, BankTransaction } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
@@ -105,11 +104,11 @@ export default function BalanceSheetPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`));
   }, [firestore, userData?.organizationId]);
 
-  const { data: bankData, loading: bankLoading } = useCollection<BankAccount>(bankQuery);
-  const { data: liabilityData, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
-  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
-  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
-  const { data: bankTxData, loading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
+  const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
+  const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: bankTxData, isLoading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
 
   const stats = useMemo(() => {
     // Robust search for the cash account (Initial Setting)

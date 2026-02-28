@@ -56,8 +56,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -117,7 +116,7 @@ export default function LiabilitiesPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: liabilities, loading } = useCollection<Liability>(liabilitiesQuery);
+  const { data: liabilities, isLoading: loading } = useCollection<Liability>(liabilitiesQuery);
 
   const totalLiability = useMemo(() => {
     return liabilities?.reduce((acc, liability) => acc + liability.amount, 0) || 0;
@@ -211,7 +210,7 @@ export default function LiabilitiesPage() {
             {loading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="text-sm">
+              <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[250px]">Lender</TableHead>

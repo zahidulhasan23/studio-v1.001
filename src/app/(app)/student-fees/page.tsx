@@ -72,8 +72,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -190,7 +189,7 @@ export default function StudentFeesPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allStudents, loading: allStudentsLoading } = useCollection<Student>(allStudentsQuery);
+  const { data: allStudents, isLoading: allStudentsLoading } = useCollection<Student>(allStudentsQuery);
 
   const { activeStudents, uniqueClasses } = useMemo(() => {
     if (!allStudents) return { activeStudents: [], uniqueClasses: [] };
@@ -241,7 +240,7 @@ export default function StudentFeesPage() {
     );
   }, [firestore, userData?.organizationId]);
 
-  const { data: allIncome, loading: donationsLoading } = useCollection<Income>(donationsQuery);
+  const { data: allIncome, isLoading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -519,7 +518,7 @@ export default function StudentFeesPage() {
         </div>
       </PageHeader>
 
-      <Card className="w-full overflow-hidden">
+      <Card className="w-full max-w-full overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -600,7 +599,7 @@ export default function StudentFeesPage() {
             {allStudentsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1500px] text-sm">
+              <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[100px]">ID</TableHead>
@@ -637,7 +636,7 @@ export default function StudentFeesPage() {
                         <TableCell key={idx} className="text-center p-0 border-x border-muted/10">
                           {payment ? (
                             <button
-                              onClick={() => { setViewingPayment(payment); setSelectedStudent(row.student); setSelectedMonthIndex(idx); setIsViewPaymentOpen(true); }}
+                              onClick={() => { setViewingPayment(payment); setSelectedDonor(row.student); setSelectedMonthIndex(idx); setIsViewPaymentOpen(true); }}
                               className="flex flex-col items-center justify-center w-full h-14 bg-primary/10 hover:bg-primary/20 transition-colors"
                             >
                               <CheckCircle2 className="h-4 w-4 text-primary mb-0.5" />
@@ -678,7 +677,6 @@ export default function StudentFeesPage() {
                   )}
                 </TableBody>
               </Table>
-            )}
             </div>
         </CardContent>
       </Card>

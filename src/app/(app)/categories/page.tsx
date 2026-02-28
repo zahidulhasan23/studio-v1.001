@@ -78,8 +78,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import {
   collection,
   query,
@@ -147,7 +146,7 @@ export default function CategoriesPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/categories`));
   }, [firestore, userData?.organizationId]);
 
-  const { data: categories, loading } = useCollection<Category>(categoriesQuery);
+  const { data: categories, isLoading: loading } = useCollection<Category>(categoriesQuery);
 
   if (!isGlobalAdmin) {
     return <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4"><Lock className="h-12 w-12 text-muted-foreground" /><h2 className="text-xl font-semibold">Access Restricted</h2><p className="text-muted-foreground">Only the Global Admin can manage categories.</p></div>;

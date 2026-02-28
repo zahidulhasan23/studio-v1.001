@@ -9,8 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useCollection, useFirestore, useUser } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, Organization } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
@@ -94,7 +93,7 @@ export default function UsersPage() {
   const orgsQuery = useMemoFirebase(() => { if (!firestore) return null; return collection(firestore, 'organizations'); }, [firestore]);
   const { data: organizations } = useCollection<Organization>(orgsQuery);
   const usersQuery = useMemoFirebase(() => { if (!firestore) return null; return collection(firestore, 'users'); }, [firestore]);
-  const { data: users, loading } = useCollection<UserProfile>(usersQuery);
+  const { data: users, isLoading: loading } = useCollection<UserProfile>(usersQuery);
 
   if (!isGlobalAdmin) return <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4"><Lock className="h-12 w-12 text-muted-foreground" /><h2 className="text-xl font-semibold">Access Restricted</h2><p className="text-muted-foreground">Only the Global Admin can manage system members.</p></div>;
 
@@ -120,7 +119,7 @@ export default function UsersPage() {
       <PageHeader title="Users" description="Manage system-wide access."><Button onClick={() => { setDialogMode('add'); setSelectedUser(null); form.reset({ name: '', email: '', role: 'Viewer', organizationIds: userData?.organizationId ? [userData.organizationId] : [] }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Member</Button></PageHeader>
       <Card>
         <CardContent className="pt-6 text-sm">
-          {loading ? <Loader2 className="animate-spin" /> : (
+          {loading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div> : (
             <Table>
               <TableHeader><TableRow><TableHead className="w-[80px]">Avatar</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead className="w-[80px]"></TableHead></TableRow></TableHeader>
               <TableBody>

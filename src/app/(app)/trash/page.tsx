@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -37,9 +36,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { useCollection, useUser, useFirestore } from '@/firebase';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { TrashItem } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 import { restoreFromTrash, permanentlyDelete } from '@/lib/trash-utils';
@@ -65,7 +63,7 @@ export default function TrashPage() {
     return query(collection(firestore, 'trashItems'), orderBy('deletedAt', 'desc'));
   }, [firestore, isGlobalAdmin]);
 
-  const { data: trashItems, loading } = useCollection<TrashItem>(trashQuery);
+  const { data: trashItems, isLoading: loading } = useCollection<TrashItem>(trashQuery);
 
   const filteredItems = useMemo(() => {
     if (!trashItems) return [];
@@ -90,8 +88,8 @@ export default function TrashPage() {
     );
   }
 
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
       setSelectedIds(filteredItems.map(i => i.id));
     } else {
       setSelectedIds([]);
@@ -204,7 +202,7 @@ export default function TrashPage() {
                           <Checkbox 
                             checked={selectedIds.includes(item.id)}
                             onCheckedChange={(checked) => {
-                              setSelectedIds(prev => checked ? [...prev, item.id] : prev.filter(id => id !== item.id));
+                              setSelectedIds(prev => checked === true ? [...prev, item.id] : prev.filter(id => id !== item.id));
                             }}
                           />
                         </TableCell>
