@@ -61,8 +61,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, useIsGlobalAdmin } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, or } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -224,12 +224,28 @@ export default function SettingsPage() {
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
 
   const firestore = useFirestore();
+  const auth = useAuth();
+  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
   const { toast } = useToast();
 
   const organizationsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'organizations');
-  }, [firestore]);
+    if (!firestore || !auth.currentUser || isLoadingGlobalAdmin) return null;
+
+    const orgCollectionRef = collection(firestore, 'organizations');
+
+    if (isGlobalAdmin) {
+      return orgCollectionRef;
+    } else {
+      // For non-global admins, fetch organizations where the user is an owner or a member
+      return query(
+        orgCollectionRef,
+        or(
+          where('ownerUserId', '==', auth.currentUser.uid),
+          where('members', 'array-contains', auth.currentUser.uid)
+        )
+      );
+    }
+  }, [firestore, auth.currentUser, isGlobalAdmin, isLoadingGlobalAdmin]);
 
   const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
 
@@ -269,13 +285,15 @@ export default function SettingsPage() {
   };
   
   const onSubmit = (values: OrgFormValues) => {
-    if (!firestore) return;
+    if (!firestore || !auth.currentUser) return;
 
     if (dialogMode === 'add') {
       const dataToSave = { 
         name: values.name, 
         logo: 'Landmark',
         activePages: availablePageIds,
+        ownerUserId: auth.currentUser.uid, // Set the ownerUserId on creation
+        members: [], // Initialize with an empty members array
      };
       addDoc(collection(firestore, 'organizations'), dataToSave)
         .then(() => {
@@ -355,7 +373,7 @@ export default function SettingsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? (
+              {loading || isLoadingGlobalAdmin ? (
                 <TableRow>
                   <TableCell colSpan={2}>Loading organizations...</TableCell>
                 </TableRow>

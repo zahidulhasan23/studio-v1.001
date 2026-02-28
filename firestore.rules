@@ -26,15 +26,7 @@ service cloud.firestore {
     function canAccessOrg(data) {
       return isSignedIn() && (
         data.ownerUserId == request.auth.uid || 
-        (data.members != null && request.auth.uid in data.members) || 
-        isGlobalAdmin()
-      );
-    }
-
-    function canAccessSubEntity(data) {
-      return isSignedIn() && (
-        data.organizationOwnerId == request.auth.uid || 
-        (data.organizationMembers != null && request.auth.uid in data.organizationMembers) || 
+        (data.members is list && request.auth.uid in data.members) || 
         isGlobalAdmin()
       );
     }
@@ -58,49 +50,19 @@ service cloud.firestore {
     match /organizations/{organizationId} {
       allow get: if canAccessOrg(resource.data);
       allow list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if canAccessOrg(resource.data);
+      allow create: if isSignedIn() 
+                    && request.resource.data.ownerUserId == request.auth.uid
+                    && request.resource.data.keys().hasAll(['name', 'ownerUserId', 'logo', 'activePages']);
+      allow update: if canAccessOrg(resource.data) 
+                    && request.resource.data.keys().hasAll(['name']) 
+                    && request.resource.data.keys().hasOnly(['name', 'members', 'activePages']); // Allow members and activePages to be updated
       allow delete: if isGlobalAdmin();
-    }
 
-    match /organizations/{organizationId}/categories/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /organizations/{organizationId}/income/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /organizations/{organizationId}/expenses/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /organizations/{organizationId}/donors/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /organizations/{organizationId}/liabilities/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-
-      match /payments/{paymentId} {
-        allow read: if isSignedIn();
-        allow write: if isSignedIn();
+      // Subcollection rules
+      match /{subcollection}/{id} {
+        allow read: if canAccessOrg(get(/databases/$(database)/documents/organizations/$(organizationId)).data);
+        allow write: if canAccessOrg(get(/databases/$(database)/documents/organizations/$(organizationId)).data);
       }
-    }
-
-    match /organizations/{organizationId}/bankAccounts/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /organizations/{organizationId}/bankTransactions/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
     }
 
     match /trashItems/{trashItemId} {

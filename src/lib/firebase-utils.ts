@@ -1,4 +1,3 @@
-
 import { doc, setDoc, getDoc, getFirestore, collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
@@ -29,6 +28,7 @@ export const createUserProfile = async (user: User) => {
         const newOrg = await addDoc(orgsRef, {
           name: DEFAULT_ORGANIZATION_NAME,
           logo: 'Landmark',
+          ownerUserId: user.uid,
           members: { [user.uid]: 'Admin' }, 
           activePages: [
             '/dashboard',
@@ -77,6 +77,7 @@ export const createUserProfile = async (user: User) => {
           role: 'Admin',
           organizationId: orgId,
           organizationIds: [orgId],
+          isDeleted: false,
         };
 
       await setDoc(userDocRef, userProfileData);
