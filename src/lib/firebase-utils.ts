@@ -1,3 +1,4 @@
+
 import { doc, setDoc, getDoc, getFirestore, collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
@@ -54,6 +55,7 @@ export const createUserProfile = async (user: User) => {
           accountNumber: '0000000000',
           bankBranch: 'N/A',
           accountType: 'Savings',
+          initialBalance: 0,
           currentBalance: 0
         });
 

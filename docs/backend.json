@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -146,6 +147,10 @@
         "lastFourDigits": {
           "type": "string",
           "description": "The last four digits of the bank account number for identification purposes. Full account numbers are not stored for security reasons."
+        },
+        "initialBalance": {
+          "type": "number",
+          "description": "The starting balance of the bank account when it was first recorded."
         },
         "currentBalance": {
           "type": "number",

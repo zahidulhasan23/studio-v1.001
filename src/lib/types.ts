@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export interface UserData {
@@ -27,6 +28,7 @@ export interface BankAccount {
   bankName: string;
   bankBranch: string;
   accountType: 'Savings' | 'Current' | 'FDR' | 'DPS';
+  initialBalance: number;
   currentBalance: number;
   organizationId: string;
 }

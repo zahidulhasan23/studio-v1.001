@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -154,6 +155,11 @@ export default function BankTransactionsPage() {
 
   const { data: accounts, loading: accountsLoading } = useCollection<BankAccount>(accountsQuery);
 
+  const filteredAccounts = useMemo(() => {
+    if (!accounts) return [];
+    return accounts.filter(acc => !acc.accountName.toLowerCase().includes('cash'));
+  }, [accounts]);
+
   const txQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(
@@ -178,6 +184,7 @@ export default function BankTransactionsPage() {
     if (!firestore || !userData?.organizationId) return;
     const accountData = {
       ...values,
+      initialBalance: Number(values.initialBalance),
       currentBalance: Number(values.initialBalance),
       organizationId: userData.organizationId,
     };
@@ -301,7 +308,7 @@ export default function BankTransactionsPage() {
         <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '' }); setIsAccountDialogOpen(true); }}>
           <Landmark className="mr-2 h-4 w-4" /> Add Account
         </Button>
-        <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: accounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
+        <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: filteredAccounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
         </Button>
       </PageHeader>
@@ -310,20 +317,20 @@ export default function BankTransactionsPage() {
         <Card className="md:col-span-1">
           <CardHeader><CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Accounts Portfolio</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {accountsLoading ? <Loader2 className="animate-spin h-5 w-5" /> : accounts?.map(acc => (
+            {accountsLoading ? <Loader2 className="animate-spin h-5 w-5" /> : filteredAccounts.map(acc => (
               <div key={acc.id} className="flex items-center justify-between p-3 rounded-lg border bg-accent/5">
                 <div className="min-w-0">
                   <p className="font-bold truncate text-sm">{acc.accountName}</p>
                   <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{(acc.accountNumber || '').slice(-4)}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-right flex flex-col items-end">
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
-                  {!acc.accountName.toLowerCase().includes('cash') && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: acc.currentBalance.toString() }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
-                  )}
+                  <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString() }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
                 </div>
               </div>
             ))}
+            {!accountsLoading && filteredAccounts.length === 0 && <p className="text-xs text-muted-foreground italic text-center py-4">No bank accounts linked.</p>}
           </CardContent>
         </Card>
 
@@ -453,7 +460,7 @@ export default function BankTransactionsPage() {
               <FormField control={txForm.control} name="bankAccountId" render={({ field }) => (
                 <FormItem><FormLabel>Bank Account</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
-                    <SelectContent>{accounts?.filter(a => !a.accountName.toLowerCase().includes('cash')).map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{(acc.accountNumber || '').slice(-4)})</SelectItem>)}</SelectContent>
+                    <SelectContent>{filteredAccounts.map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{(acc.accountNumber || '').slice(-4)})</SelectItem>)}</SelectContent>
                   </Select>
                 </FormItem>
               )} />
