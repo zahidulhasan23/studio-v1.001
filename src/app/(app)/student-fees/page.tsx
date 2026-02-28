@@ -83,7 +83,6 @@ import {
   doc,
   Timestamp,
   orderBy,
-  increment,
 } from 'firebase/firestore';
 import type { Student, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -373,12 +372,6 @@ export default function StudentFeesPage() {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
       deleteDoc(docRef)
         .then(() => {
-          const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-          if (cashAccount && deleteTarget.amount) {
-            updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-              currentBalance: increment(-deleteTarget.amount)
-            });
-          }
           toast({ title: 'Payment removed' });
           setIsViewPaymentOpen(false);
         });
@@ -490,23 +483,12 @@ export default function StudentFeesPage() {
     if (paymentDialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/income`), incomeData)
         .then(() => {
-          if (cashAccount) {
-            updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-              currentBalance: increment(amountNum)
-            });
-          }
           toast({ title: 'Fee recorded' });
           setIsPaymentDialogOpen(false);
         });
     } else if (viewingPayment) {
-      const diff = amountNum - viewingPayment.amount;
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id), incomeData)
         .then(() => {
-          if (cashAccount && diff !== 0) {
-            updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-              currentBalance: increment(diff)
-            });
-          }
           toast({ title: 'Fee updated' });
           setIsPaymentDialogOpen(false);
         });

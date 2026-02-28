@@ -36,7 +36,6 @@ import {
   Loader2, 
   Wallet, 
   Landmark, 
-  Scale, 
   History, 
   ShieldCheck,
   Pencil,
@@ -45,12 +44,13 @@ import {
   CircleDollarSign,
   PieChart,
   CalendarDays,
-  GraduationCap
+  GraduationCap,
+  Calculator
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { collection, query, doc, updateDoc, addDoc } from 'firebase/firestore';
-import type { BankAccount, Liability, Income, Expense } from '@/lib/types';
+import type { BankAccount, Liability, Income, Expense, BankTransaction } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -100,25 +100,43 @@ export default function BalanceSheetPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
   }, [firestore, userData?.organizationId]);
 
+  const bankTxQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`));
+  }, [firestore, userData?.organizationId]);
+
   const { data: bankData, loading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilityData, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
   const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
   const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: bankTxData, loading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
 
   const stats = useMemo(() => {
-    // Robust search for the cash account
+    // Robust search for the cash account (Initial Setting)
     const cashAcc = bankData?.find(b => 
       b.accountName.toLowerCase().includes('cash') || 
       b.bankName.toLowerCase().includes('physical')
     );
+    const initialCash = cashAcc?.currentBalance || 0;
+
+    // Bank Balances (These are maintained via increment in transactions page)
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
+    const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
     
-    const totalCash = cashAcc?.currentBalance || 0;
-    const totalBank = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
-    const totalAssets = totalCash + totalBank;
+    // Income and Expense Calculation
+    const totalIncome = (incomeData || []).reduce((acc, i) => acc + i.amount, 0);
+    const totalExpense = (expenseData || []).reduce((acc, e) => acc + e.amount, 0);
+
+    // Bank Transaction Movement
+    const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
+    const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
+
+    // FORMULA: Cash in Hand = (initial + total income + withdraw to cash) - (total expense + deposit from cash)
+    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits);
     
+    const totalLiquidity = cashInHand + netBankBalance;
     const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
-    const netPosition = totalAssets - totalLiabilities;
+    const netPosition = totalLiquidity - totalLiabilities;
 
     // Category breakdown
     const incomeByCat: Record<string, number> = {};
@@ -138,21 +156,20 @@ export default function BalanceSheetPage() {
         feesByYear[year] = (feesByYear[year] || 0) + i.amount;
       }
     });
-    const totalIncome = (incomeData || []).reduce((acc, i) => acc + i.amount, 0);
 
     const expenseByCat: Record<string, number> = {};
     (expenseData || []).forEach(e => {
       const cat = e.category || 'Other';
       expenseByCat[cat] = (expenseByCat[cat] || 0) + e.amount;
     });
-    const totalExpense = (expenseData || []).reduce((acc, e) => acc + e.amount, 0);
 
     return {
       cashAcc,
       bankAccs,
-      totalCash,
-      totalBank,
-      totalAssets,
+      initialCash,
+      cashInHand,
+      netBankBalance,
+      totalLiquidity,
       totalLiabilities,
       netPosition,
       incomeByCat,
@@ -162,7 +179,7 @@ export default function BalanceSheetPage() {
       donationsByYear,
       feesByYear
     };
-  }, [bankData, liabilityData, incomeData, expenseData]);
+  }, [bankData, liabilityData, incomeData, expenseData, bankTxData]);
 
   const handleOpenEditCash = () => {
     if (stats.cashAcc) {
@@ -183,7 +200,6 @@ export default function BalanceSheetPage() {
         const docRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, stats.cashAcc.id);
         await updateDoc(docRef, { currentBalance: Number(values.amount) });
       } else {
-        // Create default Cash account if missing
         await addDoc(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`), {
           organizationId: userData.organizationId,
           accountName: 'Cash in Hand',
@@ -192,7 +208,7 @@ export default function BalanceSheetPage() {
           currentBalance: Number(values.amount)
         });
       }
-      toast({ title: 'Balance Adjusted', description: 'The cash balance has been updated.' });
+      toast({ title: 'Balance Adjusted', description: 'The cash starting balance has been updated.' });
       setIsEditDialogOpen(false);
     } catch (error) {
       console.error(error);
@@ -202,7 +218,7 @@ export default function BalanceSheetPage() {
     }
   };
 
-  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading;
+  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading || bankTxLoading;
 
   if (isLoading) {
     return (
@@ -233,26 +249,30 @@ export default function BalanceSheetPage() {
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Total Liquidity</CardDescription>
               <CardTitle className="text-xl font-bold text-primary flex items-center justify-between">
-                {formatCurrency(stats.totalAssets)}
+                {formatCurrency(stats.totalLiquidity)}
                 <CircleDollarSign className="h-4 w-4 opacity-50" />
               </CardTitle>
-              <p className="text-[10px] text-muted-foreground">Cash + Bank Balance</p>
+              <p className="text-[10px] text-muted-foreground">Calculated Cash + Bank Balance</p>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Cash in Hand</CardDescription>
               <CardTitle className="text-xl font-bold flex items-center justify-between">
-                {formatCurrency(stats.totalCash)}
+                {formatCurrency(stats.cashInHand)}
                 <Wallet className="h-4 w-4 opacity-50" />
               </CardTitle>
+              <div className="flex items-center gap-1 text-[9px] text-muted-foreground mt-1">
+                <Calculator className="h-2 w-2" />
+                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit)</span>
+              </div>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Net Bank Balance</CardDescription>
               <CardTitle className="text-xl font-bold flex items-center justify-between">
-                {formatCurrency(stats.totalBank)}
+                {formatCurrency(stats.netBankBalance)}
                 <Landmark className="h-4 w-4 opacity-50" />
               </CardTitle>
             </CardHeader>
@@ -373,7 +393,7 @@ export default function BalanceSheetPage() {
                     <TableCell className="flex items-center gap-2 text-xs">
                       <Wallet className="h-3 w-3" /> Cash in Hand
                     </TableCell>
-                    <TableCell className="text-right text-primary">{formatCurrency(stats.totalCash)}</TableCell>
+                    <TableCell className="text-right text-primary">{formatCurrency(stats.cashInHand)}</TableCell>
                   </TableRow>
                   {stats.bankAccs.map((acc) => (
                     <TableRow key={acc.id}>

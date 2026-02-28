@@ -207,17 +207,14 @@ export default function BankTransactionsPage() {
     };
 
     const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, values.bankAccountId);
-    const cashAccRef = cashAccount ? doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id) : null;
 
     if (txDialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then(() => {
-        // Balance Logic
+        // Balance Logic - ONLY update the Bank side. Cash side is calculated dynamically in Balance Sheet.
         if (values.type === 'Deposit') {
           updateDoc(bankAccRef, { currentBalance: increment(amount) });
-          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-amount) });
         } else if (values.type === 'Withdraw') {
           updateDoc(bankAccRef, { currentBalance: increment(-amount) });
-          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(amount) });
         } else if (values.type === 'Charges') {
           updateDoc(bankAccRef, { currentBalance: increment(-amount) });
         } else if (values.type === 'Profit') {
@@ -237,10 +234,8 @@ export default function BankTransactionsPage() {
           // Revert old balance
           if (oldType === 'Deposit') {
             updateDoc(oldBankAccRef, { currentBalance: increment(-oldAmount) });
-            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(oldAmount) });
           } else if (oldType === 'Withdraw') {
             updateDoc(oldBankAccRef, { currentBalance: increment(oldAmount) });
-            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-oldAmount) });
           } else if (oldType === 'Charges') {
             updateDoc(oldBankAccRef, { currentBalance: increment(oldAmount) });
           } else if (oldType === 'Profit') {
@@ -249,10 +244,8 @@ export default function BankTransactionsPage() {
           // Apply new balance
           if (values.type === 'Deposit') {
             updateDoc(bankAccRef, { currentBalance: increment(amount) });
-            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-amount) });
           } else if (values.type === 'Withdraw') {
             updateDoc(bankAccRef, { currentBalance: increment(-amount) });
-            if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(amount) });
           } else if (values.type === 'Charges') {
             updateDoc(bankAccRef, { currentBalance: increment(-amount) });
           } else if (values.type === 'Profit') {
@@ -270,17 +263,14 @@ export default function BankTransactionsPage() {
     if (deleteTarget.type === 'tx') {
       const { id, amount, accId, txType } = deleteTarget;
       deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, id)).then(() => {
-        // Reverse balance update
+        // Reverse bank balance update only
         const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, accId!);
-        const cashAccRef = cashAccount ? doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id) : null;
         const val = amount!;
 
         if (txType === 'Deposit') {
           updateDoc(bankAccRef, { currentBalance: increment(-val) });
-          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(val) });
         } else if (txType === 'Withdraw') {
           updateDoc(bankAccRef, { currentBalance: increment(val) });
-          if (cashAccRef) updateDoc(cashAccRef, { currentBalance: increment(-val) });
         } else if (txType === 'Charges') {
           updateDoc(bankAccRef, { currentBalance: increment(val) });
         } else if (txType === 'Profit') {
@@ -485,7 +475,7 @@ export default function BankTransactionsPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action will reverse any balance changes made by this transaction.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action will reverse any bank balance changes made by this transaction.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

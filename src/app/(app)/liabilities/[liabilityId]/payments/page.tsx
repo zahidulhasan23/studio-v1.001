@@ -137,13 +137,8 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
           currentBalance: increment(-Number(values.amount))
         });
 
-        // Decrease cash balance when a payment is made
-        const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-        if (cashAccount) {
-          updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-            currentBalance: increment(-Number(values.amount))
-          });
-        }
+        // NOTE: Cash balance decrease is handled dynamically via formula in Balance Sheet.
+        // We do not increment/decrement the cash account Firestore balance here to avoid formula conflict.
 
         toast({ title: 'Payment recorded' });
         setIsDialogOpen(false);
@@ -167,14 +162,6 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
         updateDoc(liabilityRef, {
           currentBalance: increment(payment.amount)
         });
-
-        // Optionally reverse the cash balance change (if deleting a payment implies restoring cash)
-        const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-        if (cashAccount) {
-          updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, cashAccount.id), {
-            currentBalance: increment(payment.amount)
-          });
-        }
 
         toast({ title: 'Payment removed' });
       })
