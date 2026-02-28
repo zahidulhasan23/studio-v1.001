@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -77,16 +78,14 @@ import {
   orderBy,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   Timestamp,
 } from 'firebase/firestore';
 import type { Income, Category } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import { moveToTrash } from '@/lib/trash-utils';
 
 const incomeFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -116,7 +115,7 @@ export default function IncomePage() {
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [viewingIncome, setViewingIncome] = useState<Income | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
 
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
@@ -212,18 +211,32 @@ export default function IncomePage() {
     setIsDialogOpen(true);
   };
 
-  const confirmDelete = (id: string) => {
-    setDeleteTargetId(id);
+  const confirmDelete = (income: Income) => {
+    setDeleteTarget(income);
     setIsDeleteDialogOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteTargetId) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTargetId);
-    deleteDoc(docRef)
-      .then(() => toast({ title: 'Income deleted' }))
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })));
-    setIsDeleteDialogOpen(false);
+  const handleDelete = async () => {
+    if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
+    
+    const path = `organizations/${userData.organizationId}/income/${deleteTarget.id}`;
+    
+    try {
+      await moveToTrash(
+        firestore, 
+        path, 
+        'Income', 
+        deleteTarget, 
+        user.uid, 
+        userData.name || user.email || 'Admin'
+      );
+      toast({ title: 'Moved to Trash', description: 'Item will be permanently deleted in 30 days.' });
+    } catch (err) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: 'Could not move to trash.' });
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setDeleteTarget(null);
+    }
   };
 
   const onSubmit = (values: IncomeFormValues) => {
@@ -316,7 +329,7 @@ export default function IncomePage() {
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
@@ -372,8 +385,16 @@ export default function IncomePage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move to Trash?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This item will be moved to the system trash for 30 days. You can restore it from there if needed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Move to Trash</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>

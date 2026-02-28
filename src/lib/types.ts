@@ -21,6 +21,21 @@ export interface Organization {
   members?: Record<string, string>;
 }
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string;
+  role: 'Admin' | 'Contributor' | 'Viewer';
+  organizationId: string;
+  organizationIds: string[];
+  appearance?: {
+    font?: string;
+    color?: string;
+    texture?: string;
+  };
+}
+
 export interface BankAccount {
   id: string;
   accountName: string;
@@ -112,4 +127,23 @@ export interface BankTransaction {
   proofUrl?: string;
 }
 
+export interface TrashItem {
+  id: string;
+  originalPath: string;
+  entityType: string;
+  data: any;
+  deletedByUserId: string;
+  deletedByUserName: string;
+  deletedAt: Timestamp | Date | string;
+  expiresAt: Timestamp | Date | string;
+}
+
 export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
+
+export interface Category {
+  id: string;
+  name: string;
+  type: 'Income' | 'Expense';
+  icon: string;
+  organizationId: string;
+}

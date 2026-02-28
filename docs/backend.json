@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -558,6 +559,23 @@
         "recordedByUserId",
         "isDeleted"
       ]
+    },
+    "TrashItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "TrashItem",
+      "type": "object",
+      "description": "Encapsulates a deleted entity for potential restoration or permanent erasure.",
+      "properties": {
+        "id": { "type": "string" },
+        "originalPath": { "type": "string", "description": "The full firestore path where the document was originally stored." },
+        "entityType": { "type": "string", "description": "The type of entity (e.g., Income, Expense)." },
+        "data": { "type": "object", "description": "The complete original document data." },
+        "deletedByUserId": { "type": "string", "description": "The UID of the admin who deleted the item." },
+        "deletedByUserName": { "type": "string", "description": "The name of the admin who deleted the item." },
+        "deletedAt": { "type": "string", "format": "date-time", "description": "When the item was moved to trash." },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "When the item will be permanently removed (usually 30 days after deletion)." }
+      },
+      "required": ["id", "originalPath", "entityType", "data", "deletedByUserId", "deletedAt", "expiresAt"]
     }
   },
   "auth": {
@@ -575,7 +593,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user IDs of global administrators for role-based access control. Existence of a document at this path grants global admin privileges to the {userId}. This collection prioritizes existence over content for security rule enforcement."
+          "description": "Stores user IDs of global administrators for role-based access control. Existence of a document at this path grants global admin privileges to the {userId}."
         }
       },
       {
@@ -585,13 +603,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles including their associated organization IDs. Does not contain sensitive authentication data. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user, typically matching Firebase Authentication UID."
-            }
-          ]
+          "description": "Stores user profiles."
         }
       },
       {
@@ -601,13 +613,7 @@
           "schema": {
             "$ref": "#/backend/entities/Organization"
           },
-          "description": "Stores main organization data. Includes 'ownerUserId' and a 'members' map (e.g., {uid: \"role\"}) for granular access control within the organization. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the organization."
-            }
-          ]
+          "description": "Stores main organization data."
         }
       },
       {
@@ -617,37 +623,17 @@
           "schema": {
             "$ref": "#/backend/entities/Category"
           },
-          "description": "Stores custom financial categories for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "categoryId",
-              "description": "The unique identifier of the category."
-            }
-          ]
+          "description": "Stores custom financial categories."
         }
       },
       {
-        "path": "/organizations/{organizationId}/incomes/{incomeId}",
+        "path": "/organizations/{organizationId}/income/{incomeId}",
         "definition": {
           "entityName": "Income",
           "schema": {
             "$ref": "#/backend/entities/Income"
           },
-          "description": "Stores individual income transactions for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "incomeId",
-              "description": "The unique identifier of the income transaction."
-            }
-          ]
+          "description": "Stores individual income transactions."
         }
       },
       {
@@ -657,17 +643,7 @@
           "schema": {
             "$ref": "#/backend/entities/Expense"
           },
-          "description": "Stores individual expense transactions for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "expenseId",
-              "description": "The unique identifier of the expense transaction."
-            }
-          ]
+          "description": "Stores individual expense transactions."
         }
       },
       {
@@ -677,17 +653,7 @@
           "schema": {
             "$ref": "#/backend/entities/MonthlyDonation"
           },
-          "description": "Tracks recurring monthly donation setups for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "monthlyDonationId",
-              "description": "The unique identifier of the monthly donation record."
-            }
-          ]
+          "description": "Tracks recurring monthly donation setups."
         }
       },
       {
@@ -697,17 +663,7 @@
           "schema": {
             "$ref": "#/backend/entities/Liability"
           },
-          "description": "Stores financial liabilities for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "liabilityId",
-              "description": "The unique identifier of the liability."
-            }
-          ]
+          "description": "Stores financial liabilities."
         }
       },
       {
@@ -717,17 +673,7 @@
           "schema": {
             "$ref": "#/backend/entities/BankAccount"
           },
-          "description": "Stores bank account details for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "bankAccountId",
-              "description": "The unique identifier of the bank account."
-            }
-          ]
+          "description": "Stores bank account details."
         }
       },
       {
@@ -737,21 +683,7 @@
           "schema": {
             "$ref": "#/backend/entities/BankTransaction"
           },
-          "description": "Stores individual bank transactions associated with a specific bank account within an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
-          "params": [
-            {
-              "name": "organizationId",
-              "description": "The unique identifier of the parent organization."
-            },
-            {
-              "name": "bankAccountId",
-              "description": "The unique identifier of the parent bank account."
-            },
-            {
-              "name": "bankTransactionId",
-              "description": "The unique identifier of the bank transaction."
-            }
-          ]
+          "description": "Stores individual bank transactions."
         }
       },
       {
@@ -761,16 +693,9 @@
           "schema": {
             "$ref": "#/backend/entities/TrashItem"
           },
-          "description": "A top-level collection for all logically deleted entities (users, organizations, or any sub-entity). Documents here contain the full original entity data, along with metadata about its deletion, the user who deleted it, and an expiry timestamp. Access is restricted to Global Administrators only.",
-          "params": [
-            {
-              "name": "trashItemId",
-              "description": "The unique identifier for the trashed item."
-            }
-          ]
+          "description": "A top-level collection for all logically deleted entities. Access restricted to Global Administrators only."
         }
       }
-    ],
-    "reasoning": "The Firestore structure for GreenByte Financials is designed with a strong emphasis on Authorization Independence, Structural Segregation, and adherence to Query-able Access Patterns (QAPs) to ensure secure, scalable, and debuggable security rules. All entity schemas inherently include `id`, which is a string type and is used as the document ID.\n\n**1. Authorization Independence via Denormalization (Mandate A):**\n   - For all organization-scoped entities (Categories, Income, Expense, MonthlyDonation, Liability, BankAccount, BankTransaction), the authorization context from the parent Organization (`organizationOwnerId` and `organizationMembers` map) is explicitly denormalized into each subcollection document. This eliminates the need for `get()` calls in security rules to check parent documents, thus preventing broken atomic operations and simplifying rule logic. Rules can directly check `resource.data.organizationOwnerId == request.auth.uid` or `request.auth.uid in resource.data.organizationMembers`.\n\n**2. Structural Segregation for Homogeneous Security Posture (Mandate B):**\n   - A dedicated top-level collection, `/globalAdmins`, is used to store user IDs of Global Administrators. Access to this collection is limited to authenticated users, and its existence is checked for global admin authorization (DBAC - Existence over Content).\n   - The critical 'trash page' requirement is met by introducing a new top-level collection, `/trashItems`. Instead of using an `isDeleted` flag on the original documents (which violates QAPs), documents are physically moved to this collection upon logical deletion. This creates a homogeneous security posture for active data (no deleted items) and a separate, highly restricted security posture for trash data (Global Admin only).\n\n**3. Query-able Access Patterns (QAPs) (Mandate D):**\n   - By denormalizing `organizationOwnerId` and `organizationMembers` into subcollection documents, clients can perform secure `list` operations using `where` clauses (e.g., `collection.where('organizationOwnerId', '==', request.auth.uid)` or `collection.where('organizationMembers.' + request.auth.uid, '!=', null)`). These queries align directly with the security rules, ensuring that users only receive data they are authorized to access, without relying on rules as filters.\n   - The separation of active data from `trashItems` ensures that `list` operations on active collections do not need to filter out deleted items, simplifying both client queries and security rules.\n   - Access to `/globalAdmins` is simple: if `request.auth.uid` exists as a document ID, the user is an admin. This directly supports QAPs.\n   - Access to `/trashItems` is exclusively for Global Admins, as determined by the `/globalAdmins` collection. This clear segregation means non-admins cannot even initiate a `list` query that would expose metadata about deleted items.\n\n**4. DBAC and Global Roles (Mandate C.4):**\n   - Global Admin roles are managed via document existence in the `/globalAdmins/{userId}` collection, making authorization explicit and rule logic straightforward (`get(/globalAdmins/$(request.auth.uid)).exists()`). The `role` field on the `User` entity is primarily for application logic and UI display, not for security rule enforcement of global admin status.\n\n**5. Access Modeling and Consistency (Mandate C.1, C.2, C.3, D.3):**\n   - User-owned data is primarily managed through direct `userId` matching in paths (e.g., `/users/{userId}`).\n   - Collaborative data (Organizations and their sub-entities) utilizes a `members` map (`{uid: \"role\"}`) on the `Organization` document and denormalized `organizationMembers` map on sub-entities for flexible, role-based access. This is consistent with Mandate C.3.\n   - Hierarchical paths are consistently used for `Organization` related data (`/organizations/{organizationId}/...`), providing clear ownership and scope.\n   - All wildcards are descriptive (e.g., `{organizationId}`, `{userId}`).\n\n**Impact of Trash Page Requirement:**\nTo accommodate the 'trash page' requirement, all entities (User, Organization, Category, Income, Expense, MonthlyDonation, Liability, BankAccount, BankTransaction) will have their `isDeleted`, `deletedAt`, and `deletedByUserId` fields removed from their primary schemas. Instead, when an item is 'deleted', it will be moved to the `/trashItems/{trashItemId}` collection. Each document in `/trashItems` will encapsulate the original entity's data, along with metadata about its deletion and expiry, and denormalized `organizationId`, `organizationOwnerId`, `organizationMembers` if applicable, to aid in restoration and specialized access patterns within the trash itself. This ensures that 'active' collections contain only active data, greatly simplifying rule writing and client queries for typical operations."
+    ]
   }
 }

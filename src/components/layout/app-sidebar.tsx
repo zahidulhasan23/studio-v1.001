@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -22,6 +23,7 @@ import {
   GraduationCap,
   PanelLeftClose,
   PanelRightClose,
+  Trash2,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -149,6 +151,7 @@ export default function AppSidebar() {
         ? [
             { href: '/users', label: 'Users' },
             { href: '/settings', label: 'Settings' },
+            { href: '/trash', label: 'Trash' },
           ]
         : []),
     ];
@@ -175,7 +178,6 @@ export default function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r">
-      {/* Desktop Toggle Button */}
       <Button
         variant="ghost"
         size="icon"
@@ -280,6 +282,14 @@ export default function AppSidebar() {
                           <Link href="/settings">
                             <Settings className="h-4 w-4" />
                             <span className="group-data-[state=collapsed]:hidden font-medium">System Settings</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton asChild tooltip="Trash" isActive={activeHref === '/trash'} className="text-destructive hover:text-destructive">
+                          <Link href="/trash">
+                            <Trash2 className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">System Trash</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

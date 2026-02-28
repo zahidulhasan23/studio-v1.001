@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -77,16 +78,14 @@ import {
   orderBy,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   Timestamp,
 } from 'firebase/firestore';
 import type { Expense, Category } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import { moveToTrash } from '@/lib/trash-utils';
 
 const expenseFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -116,7 +115,7 @@ export default function ExpensesPage() {
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
 
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
@@ -175,18 +174,32 @@ export default function ExpensesPage() {
     return result;
   }, [expenses, searchTerm, sortBy, sortOrder]);
 
-  const confirmDelete = (id: string) => {
-    setDeleteTargetId(id);
+  const confirmDelete = (expense: Expense) => {
+    setDeleteTarget(expense);
     setIsDeleteDialogOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteTargetId) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/expenses`, deleteTargetId);
-    deleteDoc(docRef)
-      .then(() => toast({ title: 'Expense deleted' }))
-      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })));
-    setIsDeleteDialogOpen(false);
+  const handleDelete = async () => {
+    if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
+    
+    const path = `organizations/${userData.organizationId}/expenses/${deleteTarget.id}`;
+    
+    try {
+      await moveToTrash(
+        firestore, 
+        path, 
+        'Expense', 
+        deleteTarget, 
+        user.uid, 
+        userData.name || user.email || 'Admin'
+      );
+      toast({ title: 'Moved to Trash' });
+    } catch (err) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not move item to trash.' });
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setDeleteTarget(null);
+    }
   };
 
   const onSubmit = (values: ExpenseFormValues) => {
@@ -240,7 +253,7 @@ export default function ExpensesPage() {
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedExpense(t); const dStr = (t.date as any).toDate ? (t.date as any).toDate().toISOString().split('T')[0] : new Date(t.date).toISOString().split('T')[0]; form.reset({ amount: t.amount.toString(), date: dStr, description: t.description, category: t.category, proofUrl: t.proofUrl || '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
@@ -290,8 +303,16 @@ export default function ExpensesPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move to Trash?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This expense will be moved to the trash bin for 30 days. You can restore it from the System Trash page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Move to Trash</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
