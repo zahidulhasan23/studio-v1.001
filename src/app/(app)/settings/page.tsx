@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
@@ -48,6 +47,9 @@ import {
   Settings2,
   Paintbrush,
   X,
+  Languages,
+  Bold,
+  ArrowUpDown,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -87,11 +89,12 @@ import {
   doc, 
   getDocs, 
 } from 'firebase/firestore';
-import type { Organization, CustomPalette } from '@/lib/types';
+import type { Organization, CustomPalette, HeadingLine } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/ui/switch';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
@@ -99,22 +102,20 @@ const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
 });
 
-const headingFormSchema = z.object({
-  line1: z.string().min(1, 'Line 1 is required.'),
-  line2: z.string().optional(),
-  line3: z.string().optional(),
+const headingLineSchema = z.object({
+  text: z.string().min(1, 'Required'),
+  fontSize: z.coerce.number().min(6).max(72),
+  isBold: z.boolean(),
+  spacing: z.coerce.number().min(0).max(50),
+  isArabic: z.boolean(),
 });
 
-const customPaletteFormSchema = z.object({
-  name: z.string().min(2, 'Palette name must be at least 2 characters.'),
-  background: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
-  card: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
-  primary: z.string().regex(/^#[0-9A-F]{6}$/i, 'Invalid hex color.'),
+const headingFormSchema = z.object({
+  lines: z.array(headingLineSchema),
 });
 
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
-type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
 
 const availablePageIds = [
     '/dashboard',
@@ -213,52 +214,180 @@ function ManageHeadingDialog({
   const form = useForm<HeadingFormValues>({
     resolver: zodResolver(headingFormSchema),
     defaultValues: {
-      line1: '',
-      line2: '',
-      line3: '',
+      lines: [],
     },
   });
 
+  const { fields, append, remove, move } = useFieldArray({
+    control: form.control,
+    name: "lines",
+  });
+
   useEffect(() => {
-    if (organization?.reportHeading) {
-      form.reset(organization.reportHeading);
+    if (organization?.reportHeadingLines && organization.reportHeadingLines.length > 0) {
+      form.reset({ lines: organization.reportHeadingLines });
     } else {
-      form.reset({ line1: organization?.name || '', line2: '', line3: '' });
+      // Legacy fallback or default
+      form.reset({
+        lines: [
+          { text: organization?.name || "", fontSize: 18, isBold: true, spacing: 5, isArabic: false },
+        ],
+      });
     }
   }, [organization, form]);
 
   const onSubmit = (data: HeadingFormValues) => {
     if (!firestore || !organization) return;
-    updateDoc(doc(firestore, 'organizations', organization.id), { reportHeading: data })
+    updateDoc(doc(firestore, 'organizations', organization.id), { 
+      reportHeadingLines: data.lines 
+    })
       .then(() => {
-        toast({ title: 'Heading Updated', description: 'The custom heading for reports has been saved.' });
+        toast({ title: 'Heading Updated', description: 'Report heading settings saved.' });
         onOpenChange(false);
       });
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Manage Report Heading</DialogTitle>
-          <DialogDescription>Set the header content for all PDF reports generated for {organization?.name}.</DialogDescription>
+          <DialogDescription>Add and format lines for PDF reports. Line 1 is typically used for the title.</DialogDescription>
         </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField control={form.control} name="line1" render={({ field }) => (
-              <FormItem><FormLabel>Line 1 (Main Title)</FormLabel><FormControl><Input placeholder="e.g. GreenByte Financials" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="line2" render={({ field }) => (
-              <FormItem><FormLabel>Line 2 (Sub-heading/Address)</FormLabel><FormControl><Input placeholder="e.g. 123 Finance St, Dhaka" {...field} /></FormControl></FormItem>
-            )} />
-            <FormField control={form.control} name="line3" render={({ field }) => (
-              <FormItem><FormLabel>Line 3 (Contact/Other)</FormLabel><FormControl><Input placeholder="e.g. Email: info@greenbyte.com" {...field} /></FormControl></FormItem>
-            )} />
-            <DialogFooter>
-              <Button type="submit">Save Heading</Button>
-            </DialogFooter>
-          </form>
-        </Form>
+        <div className="flex-1 overflow-y-auto pr-2">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="space-y-4">
+                {fields.map((field, index) => (
+                  <Card key={field.id} className="relative group">
+                    <CardContent className="p-4 pt-6">
+                      <div className="grid gap-4">
+                        <div className="flex items-start gap-2">
+                          <div className="flex flex-col gap-1 mt-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() => index > 0 && move(index, index - 1)}
+                              disabled={index === 0}
+                            >
+                              <ArrowUpDown className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          <FormField
+                            control={form.control}
+                            name={`lines.${index}.text`}
+                            render={({ field }) => (
+                              <FormItem className="flex-1">
+                                <FormControl>
+                                  <Input 
+                                    placeholder="Enter line text..." 
+                                    {...field} 
+                                    className={cn(form.watch(`lines.${index}.isArabic`) && "text-right font-serif")}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive h-10 w-10"
+                            onClick={() => remove(index)}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-6 text-xs bg-muted/30 p-2 rounded-md">
+                          {/* Font Size */}
+                          <div className="flex items-center gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Size</Label>
+                            <FormField
+                              control={form.control}
+                              name={`lines.${index}.fontSize`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Input type="number" className="h-7 w-16 text-xs" {...field} />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
+
+                          {/* Bold */}
+                          <div className="flex items-center gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Bold</Label>
+                            <FormField
+                              control={form.control}
+                              name={`lines.${index}.isBold`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Switch 
+                                    checked={field.value} 
+                                    onCheckedChange={field.onChange}
+                                    className="scale-75"
+                                  />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
+
+                          {/* Spacing */}
+                          <div className="flex items-center gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Space Below (mm)</Label>
+                            <FormField
+                              control={form.control}
+                              name={`lines.${index}.spacing`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Input type="number" className="h-7 w-16 text-xs" {...field} />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
+
+                          {/* Arabic */}
+                          <div className="flex items-center gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Arabic Font</Label>
+                            <FormField
+                              control={form.control}
+                              name={`lines.${index}.isArabic`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Switch 
+                                    checked={field.value} 
+                                    onCheckedChange={field.onChange}
+                                    className="scale-75"
+                                  />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border-dashed"
+                onClick={() => append({ text: "", fontSize: 12, isBold: false, spacing: 2, isArabic: false })}
+              >
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Line
+              </Button>
+
+              <DialogFooter className="pt-4 sticky bottom-0 bg-background">
+                <Button type="submit">Save All Heading Lines</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -714,13 +843,13 @@ export default function SettingsPage() {
               )} />
               <div className="grid grid-cols-3 gap-4">
                 <FormField control={paletteForm.control} name="background" render={({ field }) => (
-                  <FormItem><FormLabel>Background</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Background</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
                 <FormField control={paletteForm.control} name="card" render={({ field }) => (
-                  <FormItem><FormLabel>Card</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Card</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
                 <FormField control={paletteForm.control} name="primary" render={({ field }) => (
-                  <FormItem><FormLabel>Primary</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Primary</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
               </div>
               <DialogFooter><Button type="submit">Create Palette</Button></DialogFooter>

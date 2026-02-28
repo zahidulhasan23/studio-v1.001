@@ -15,6 +15,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 
 type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
 
@@ -150,19 +151,25 @@ export default function ReportsPage() {
 
   const exportPDF = () => {
     const doc = new jsPDF();
-    const heading = currentOrg?.reportHeading || { line1: currentOrg?.name || 'GreenByte Finance', line2: '', line3: '' };
+    registerFonts(doc);
     
-    // Header
-    doc.setFontSize(18);
-    doc.text(heading.line1, 105, 15, { align: 'center' });
-    doc.setFontSize(10);
-    if (heading.line2) doc.text(heading.line2, 105, 22, { align: 'center' });
-    if (heading.line3) doc.text(heading.line3, 105, 27, { align: 'center' });
+    // Draw Dynamic Heading
+    let nextY = 15;
+    if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
+      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
+    } else {
+      // Fallback if no lines configured
+      doc.setFont('Times', 'bold');
+      doc.setFontSize(18);
+      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
+      nextY = 25;
+    }
     
+    doc.setFont('Times', 'normal');
     doc.setFontSize(14);
-    doc.text('Financial Activity Report', 105, 40, { align: 'center' });
+    doc.text('Financial Activity Report', 105, nextY + 10, { align: 'center' });
     doc.setFontSize(10);
-    doc.text(`Period: ${startDate || 'Start'} to ${endDate || 'Present'}`, 105, 46, { align: 'center' });
+    doc.text(`Period: ${startDate || 'Start'} to ${endDate || 'Present'}`, 105, nextY + 16, { align: 'center' });
 
     const tableData = filteredData.map(i => [
       formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
@@ -173,11 +180,12 @@ export default function ReportsPage() {
     ]);
 
     autoTable(doc, {
-      startY: 55,
+      startY: nextY + 25,
       head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
       body: tableData,
       theme: 'striped',
-      headStyles: { fillColor: [26, 77, 46] }
+      headStyles: { fillColor: [26, 77, 46], font: 'Times' },
+      bodyStyles: { font: 'Times' }
     });
 
     // Summary at the end

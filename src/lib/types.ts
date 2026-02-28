@@ -1,10 +1,17 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 export interface UserData {
   organizationId: string;
   name: string;
   email: string;
+}
+
+export interface HeadingLine {
+  text: string;
+  fontSize: number;
+  isBold: boolean;
+  spacing: number; // bottom margin in mm
+  isArabic: boolean;
 }
 
 export interface Organization {
@@ -18,6 +25,7 @@ export interface Organization {
     line2: string;
     line3: string;
   };
+  reportHeadingLines?: HeadingLine[];
   members?: Record<string, string>;
 }
 

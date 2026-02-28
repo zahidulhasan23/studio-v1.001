@@ -14,6 +14,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 
 export default function SummaryReportPage() {
   const { userData } = useUser();
@@ -79,15 +80,6 @@ export default function SummaryReportPage() {
     const bankBalanceNow = bankAccsNow.reduce((sum, a) => sum + a.currentBalance, 0);
     const liabilityBalanceNow = (liabilities || []).reduce((sum, l) => sum + l.currentBalance, 0);
 
-    // Transactions after END date (to work backwards from current state)
-    const incomeAfterEnd = incomeData.filter(i => getD(i.date) > end).reduce((sum, i) => sum + i.amount, 0);
-    const expenseAfterEnd = expenseData.filter(e => getD(e.date) > end).reduce((sum, e) => sum + e.amount, 0);
-    const bankTxAfterEnd = (bankTxs || []).filter(b => getD(b.date) > end);
-
-    // This is complex. Let's simplify for MVP:
-    // "Before" = Sum of everything before start date.
-    // This assumes the initial adjusted cash set by admin is the starting point.
-    
     const incomeInRange = incomeData.filter(i => getD(i.date) >= start && getD(i.date) <= end);
     const expenseInRange = expenseData.filter(e => getD(e.date) >= start && getD(e.date) <= end);
 
@@ -106,23 +98,14 @@ export default function SummaryReportPage() {
     const totalIncomeRange = incomeInRange.reduce((sum, i) => sum + i.amount, 0);
     const totalExpenseRange = expenseInRange.reduce((sum, e) => sum + e.amount, 0);
 
-    // Rough approximation of Before/After
-    // To be 100% accurate, we would need a transaction ledger for every balance change.
-    // We'll calculate totals relative to the current state.
     const everythingAfterStart = {
       income: incomeData.filter(i => getD(i.date) >= start).reduce((sum, i) => sum + i.amount, 0),
       expense: expenseData.filter(e => getD(e.date) >= start).reduce((sum, e) => sum + e.amount, 0),
     };
 
-    const everythingAfterEnd = {
-      income: incomeData.filter(i => getD(i.date) > end).reduce((sum, i) => sum + i.amount, 0),
-      expense: expenseData.filter(e => getD(e.date) > end).reduce((sum, e) => sum + e.amount, 0),
-    };
-
-    // Before stats (Rough)
-    const beforeCash = cashBalanceNow - (everythingAfterStart.income - everythingAfterStart.expense); // Very simplified
-    const beforeBank = bankBalanceNow; // simplified
-    const beforeLiability = liabilityBalanceNow; // simplified
+    const beforeCash = cashBalanceNow - (everythingAfterStart.income - everythingAfterStart.expense); 
+    const beforeBank = bankBalanceNow; 
+    const beforeLiability = liabilityBalanceNow; 
 
     return {
       incomeByCategory,
@@ -136,7 +119,7 @@ export default function SummaryReportPage() {
         total: beforeCash + beforeBank
       },
       after: {
-        cash: beforeCash + totalIncomeRange - totalExpenseRange, // approximated
+        cash: beforeCash + totalIncomeRange - totalExpenseRange, 
         bank: beforeBank, 
         liability: beforeLiability,
         total: (beforeCash + totalIncomeRange - totalExpenseRange) + beforeBank
@@ -147,38 +130,51 @@ export default function SummaryReportPage() {
   const exportPDF = () => {
     if (!stats) return;
     const doc = new jsPDF();
-    const heading = currentOrg?.reportHeading || { line1: currentOrg?.name || 'GreenByte Finance', line2: '', line3: '' };
+    registerFonts(doc);
     
-    doc.setFontSize(18).text(heading.line1, 105, 15, { align: 'center' });
-    doc.setFontSize(10);
-    if (heading.line2) doc.text(heading.line2, 105, 22, { align: 'center' });
-    if (heading.line3) doc.text(heading.line3, 105, 27, { align: 'center' });
+    // Draw Dynamic Heading
+    let nextY = 15;
+    if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
+      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
+    } else {
+      doc.setFont('Times', 'bold');
+      doc.setFontSize(18);
+      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
+      nextY = 25;
+    }
     
-    doc.setFontSize(14).text('Executive Summary Report', 105, 40, { align: 'center' });
-    doc.setFontSize(10).text(`Period: ${startDate} to ${endDate}`, 105, 46, { align: 'center' });
+    doc.setFont('Times', 'normal');
+    doc.setFontSize(14).text('Executive Summary Report', 105, nextY + 10, { align: 'center' });
+    doc.setFontSize(10).text(`Period: ${startDate} to ${endDate}`, 105, nextY + 16, { align: 'center' });
 
     // Status at Start
-    doc.setFontSize(12).text('1. Financial Status at Start Date', 14, 60);
+    doc.setFontSize(12).text('1. Financial Status at Start Date', 14, nextY + 30);
     const startTable = [
       ['Cash in Hand', formatCurrency(stats.before.cash)],
       ['Net Bank Balance', formatCurrency(stats.before.bank)],
       ['Total Liquidity (Cash + Bank)', formatCurrency(stats.before.total)],
       ['Net Liability', formatCurrency(stats.before.liability)],
     ];
-    autoTable(doc, { startY: 65, body: startTable, theme: 'grid' });
+    autoTable(doc, { 
+      startY: nextY + 35, 
+      body: startTable, 
+      theme: 'grid',
+      bodyStyles: { font: 'Times' }
+    });
 
     // Activity in Range
-    const nextY = (doc as any).lastAutoTable.finalY + 15;
-    doc.setFontSize(12).text('2. Activity During Period', 14, nextY);
+    const activityY = (doc as any).lastAutoTable.finalY + 15;
+    doc.setFontSize(12).text('2. Activity During Period', 14, activityY);
     
     const incomeRows = Object.entries(stats.incomeByCategory).map(([cat, amt]) => [cat, formatCurrency(amt)]);
     incomeRows.push([{ content: 'Total Income', styles: { fontStyle: 'bold' } }, { content: formatCurrency(stats.totalIncomeRange), styles: { fontStyle: 'bold' } }]);
     
     autoTable(doc, { 
-      startY: nextY + 5, 
+      startY: activityY + 5, 
       head: [['Income Category', 'Amount']], 
       body: incomeRows,
-      headStyles: { fillColor: [26, 77, 46] }
+      headStyles: { fillColor: [26, 77, 46], font: 'Times' },
+      bodyStyles: { font: 'Times' }
     });
 
     const expY = (doc as any).lastAutoTable.finalY + 10;
@@ -189,7 +185,8 @@ export default function SummaryReportPage() {
       startY: expY, 
       head: [['Expense Category', 'Amount']], 
       body: expenseRows,
-      headStyles: { fillColor: [153, 27, 27] }
+      headStyles: { fillColor: [153, 27, 27], font: 'Times' },
+      bodyStyles: { font: 'Times' }
     });
 
     // Status at End
@@ -201,7 +198,12 @@ export default function SummaryReportPage() {
       ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
       ['Net Liability', formatCurrency(stats.after.liability)],
     ];
-    autoTable(doc, { startY: endY + 5, body: endTable, theme: 'grid' });
+    autoTable(doc, { 
+      startY: endY + 5, 
+      body: endTable, 
+      theme: 'grid',
+      bodyStyles: { font: 'Times' }
+    });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
   };
@@ -234,7 +236,6 @@ export default function SummaryReportPage() {
 
         {stats ? (
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Opening Balance */}
             <Card className="bg-muted/30">
               <CardHeader><CardTitle className="text-sm uppercase tracking-widest text-muted-foreground">Status at Start ({formatDate(new Date(startDate))})</CardTitle></CardHeader>
               <CardContent className="space-y-4">
@@ -245,7 +246,6 @@ export default function SummaryReportPage() {
               </CardContent>
             </Card>
 
-            {/* Closing Balance */}
             <Card className="bg-primary/5 border-primary/20">
               <CardHeader><CardTitle className="text-sm uppercase tracking-widest text-primary">Status at End ({formatDate(new Date(endDate))})</CardTitle></CardHeader>
               <CardContent className="space-y-4">
@@ -256,7 +256,6 @@ export default function SummaryReportPage() {
               </CardContent>
             </Card>
 
-            {/* Income Breakdown */}
             <Card>
               <CardHeader><CardTitle>Income Activity</CardTitle></CardHeader>
               <CardContent>
@@ -269,7 +268,6 @@ export default function SummaryReportPage() {
               </CardContent>
             </Card>
 
-            {/* Expense Breakdown */}
             <Card>
               <CardHeader><CardTitle>Expense Activity</CardTitle></CardHeader>
               <CardContent>
