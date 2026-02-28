@@ -8,5 +8,5 @@ export const useFirebaseApp = () => {
   if (context === undefined) {
     throw new Error('useFirebaseApp must be used within a FirebaseProvider');
   }
-  return context.firebaseApp;
+  return context?.firebaseApp;
 };
