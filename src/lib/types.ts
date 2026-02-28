@@ -25,7 +25,8 @@ export interface BankAccount {
   accountName: string;
   accountNumber: string;
   bankName: string;
-  branchName: string;
+  bankBranch: string;
+  accountType: 'Savings' | 'Current' | 'FDR' | 'DPS';
   currentBalance: number;
   organizationId: string;
 }

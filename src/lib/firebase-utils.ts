@@ -51,7 +51,9 @@ export const createUserProfile = async (user: User) => {
           organizationId: orgId,
           accountName: 'Cash in Hand',
           bankName: 'Physical Cash',
-          lastFourDigits: '0000',
+          accountNumber: '0000000000',
+          bankBranch: 'N/A',
+          accountType: 'Savings',
           currentBalance: 0
         });
 

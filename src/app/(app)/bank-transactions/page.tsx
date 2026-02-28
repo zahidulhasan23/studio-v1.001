@@ -174,10 +174,6 @@ export default function BankTransactionsPage() {
     );
   }, [transactions, searchTerm]);
 
-  const cashAccount = useMemo(() => 
-    accounts?.find(a => a.accountName.toLowerCase().includes('cash')), 
-  [accounts]);
-
   const onAccountSubmit = (values: AccountFormValues) => {
     if (!firestore || !userData?.organizationId) return;
     const accountData = {
@@ -210,7 +206,6 @@ export default function BankTransactionsPage() {
 
     if (txDialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then(() => {
-        // Balance Logic - ONLY update the Bank side. Cash side is calculated dynamically in Balance Sheet.
         if (values.type === 'Deposit') {
           updateDoc(bankAccRef, { currentBalance: increment(amount) });
         } else if (values.type === 'Withdraw') {
@@ -231,7 +226,6 @@ export default function BankTransactionsPage() {
         const oldBankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, oldBankAccountId);
         
         updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, selectedTx.id), txData).then(() => {
-          // Revert old balance
           if (oldType === 'Deposit') {
             updateDoc(oldBankAccRef, { currentBalance: increment(-oldAmount) });
           } else if (oldType === 'Withdraw') {
@@ -241,7 +235,6 @@ export default function BankTransactionsPage() {
           } else if (oldType === 'Profit') {
             updateDoc(oldBankAccRef, { currentBalance: increment(-oldAmount) });
           }
-          // Apply new balance
           if (values.type === 'Deposit') {
             updateDoc(bankAccRef, { currentBalance: increment(amount) });
           } else if (values.type === 'Withdraw') {
@@ -263,7 +256,6 @@ export default function BankTransactionsPage() {
     if (deleteTarget.type === 'tx') {
       const { id, amount, accId, txType } = deleteTarget;
       deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, id)).then(() => {
-        // Reverse bank balance update only
         const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, accId!);
         const val = amount!;
 
@@ -322,7 +314,7 @@ export default function BankTransactionsPage() {
               <div key={acc.id} className="flex items-center justify-between p-3 rounded-lg border bg-accent/5">
                 <div className="min-w-0">
                   <p className="font-bold truncate text-sm">{acc.accountName}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{acc.accountNumber.slice(-4)}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{(acc.accountNumber || '').slice(-4)}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
@@ -461,12 +453,12 @@ export default function BankTransactionsPage() {
               <FormField control={txForm.control} name="bankAccountId" render={({ field }) => (
                 <FormItem><FormLabel>Bank Account</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
-                    <SelectContent>{accounts?.filter(a => !a.accountName.toLowerCase().includes('cash')).map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{acc.accountNumber.slice(-4)})</SelectItem>)}</SelectContent>
+                    <SelectContent>{accounts?.filter(a => !a.accountName.toLowerCase().includes('cash')).map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{(acc.accountNumber || '').slice(-4)})</SelectItem>)}</SelectContent>
                   </Select>
                 </FormItem>
               )} />
               <FormField control={txForm.control} name="description" render={({ field }) => ( <FormItem><FormLabel>Description/Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={txForm.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={txForm.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem> )} />
               <DialogFooter><Button type="submit">{txDialogMode === 'add' ? 'Post' : 'Save'} Transaction</Button></DialogFooter>
             </form>
           </Form>
