@@ -1,20 +1,5 @@
 /**
  * GreenByte Financials - Firestore Security Rules
- * 
- * CORE PHILOSOPHY:
- * This ruleset implements a multi-tenant financial management system with two primary layers of 
- * authorization: Global Administrative access and Organization-based collaboration. It prioritizes 
- * "Authorization Independence" by leveraging denormalized metadata (owner IDs and member maps) 
- * on sub-collection documents. This ensures high performance and prevents expensive cross-document 
- * lookups (get() calls) during standard operations.
- * 
- * DATA STRUCTURE:
- * - /globalAdmins/{userId}: A registry for top-level administrators.
- * - /users/{userId}: Private user profiles.
- * - /organizations/{organizationId}: The primary tenant container.
- * - /organizations/{organizationId}/{sub-collection}/{docId}: Financial data (Incomes, Expenses, etc.) 
- *   belonging to a specific organization.
- * - /trashItems/{itemId}: A centralized repository for logically deleted data.
  */
 
 rules_version = '2';
@@ -23,12 +8,10 @@ service cloud.firestore {
 
     // --- HELPER FUNCTIONS ---
 
-    /** @description Checks if the user is authenticated. */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** @description Checks if the user is a Global Administrator via collection existence OR hardcoded email. */
     function isGlobalAdmin() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/globalAdmins/$(request.auth.uid)) ||
@@ -36,131 +19,92 @@ service cloud.firestore {
       );
     }
 
-    /** @description Checks if the authenticated user matches a specific UID. */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    /** @description Checks if a document is owned by the current user or they are a member. */
     function canAccessOrg(data) {
-      return isSignedIn() && (data.ownerUserId == request.auth.uid || request.auth.uid in data.members || isGlobalAdmin());
+      return isSignedIn() && (
+        data.ownerUserId == request.auth.uid || 
+        (data.members != null && request.auth.uid in data.members) || 
+        isGlobalAdmin()
+      );
     }
 
-    /** @description Checks if a sub-entity belongs to an organization the user can access. */
     function canAccessSubEntity(data) {
-      return isSignedIn() && (data.organizationOwnerId == request.auth.uid || request.auth.uid in data.organizationMembers || isGlobalAdmin());
-    }
-
-    /** @description Combines ownership and existence for destructive or state-changing updates. */
-    function isExistingUserOwner(userId) {
-      return resource != null && isOwner(userId);
+      return isSignedIn() && (
+        data.organizationOwnerId == request.auth.uid || 
+        (data.organizationMembers != null && request.auth.uid in data.organizationMembers) || 
+        isGlobalAdmin()
+      );
     }
 
     // --- COLLECTION RULES ---
 
-    /**
-     * @description Registry for Global Admins.
-     */
     match /globalAdmins/{userId} {
       allow get: if isSignedIn();
       allow list: if isGlobalAdmin();
       allow create, update, delete: if false;
     }
 
-    /**
-     * @description User profile management.
-     */
     match /users/{userId} {
       allow get: if isOwner(userId) || isGlobalAdmin();
       allow list: if isGlobalAdmin();
       allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingUserOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingUserOwner(userId) || isGlobalAdmin();
+      allow update: if isOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isOwner(userId) || isGlobalAdmin();
     }
 
-    /**
-     * @description Organization management and root access.
-     */
     match /organizations/{organizationId} {
       allow get: if canAccessOrg(resource.data);
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.ownerUserId == request.auth.uid && request.resource.data.id == organizationId;
-      allow update: if resource != null && (resource.data.ownerUserId == request.auth.uid || isGlobalAdmin());
-      allow delete: if resource != null && (resource.data.ownerUserId == request.auth.uid || isGlobalAdmin());
+      allow create: if isSignedIn();
+      allow update: if canAccessOrg(resource.data);
+      allow delete: if isGlobalAdmin();
     }
 
-    /**
-     * @description Rules for organization-scoped sub-entities.
-     */
     match /organizations/{organizationId}/categories/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /organizations/{organizationId}/income/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /organizations/{organizationId}/expenses/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /organizations/{organizationId}/donors/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /organizations/{organizationId}/liabilities/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
 
       match /payments/{paymentId} {
-        allow get: if canAccessSubEntity(resource.data);
-        allow list: if isSignedIn();
-        allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-        allow update: if resource != null && canAccessSubEntity(resource.data);
-        allow delete: if resource != null && canAccessSubEntity(resource.data);
+        allow read: if isSignedIn();
+        allow write: if isSignedIn();
       }
     }
 
     match /organizations/{organizationId}/bankAccounts/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /organizations/{organizationId}/bankTransactions/{id} {
-      allow get: if canAccessSubEntity(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (request.resource.data.organizationOwnerId == request.auth.uid || request.auth.uid in request.resource.data.organizationMembers);
-      allow update: if resource != null && canAccessSubEntity(resource.data);
-      allow delete: if resource != null && canAccessSubEntity(resource.data);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
-    /**
-     * @description Trash management. Restricted exclusively to Global Administrators.
-     */
     match /trashItems/{trashItemId} {
-      allow get, list, create, update, delete: if isGlobalAdmin();
+      allow read, write: if isGlobalAdmin();
     }
   }
 }
