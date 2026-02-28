@@ -43,7 +43,7 @@
     --sidebar-border: 0 0% 100% / 0.1;
     --sidebar-ring: 145 25% 95%;
 
-    --texture-opacity: 0.05;
+    --texture-opacity: 0.08;
     --texture-invert: 0;
   }
 }
@@ -57,21 +57,19 @@
     font-family: var(--font-body);
   }
   
-  /* Texture Layer - Using after to ensure it sits over the background */
-  body::after {
-    content: "";
-    @apply fixed inset-0 pointer-events-none z-[100] opacity-[var(--texture-opacity)];
-    filter: invert(var(--texture-invert));
-    background-repeat: repeat;
-    mix-blend-mode: overlay;
-  }
-
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-headline);
   }
 }
 
-/* Texture Definitions - Shared between preview and live usage */
+/* Texture Layer Utility */
+.texture-overlay {
+  @apply pointer-events-none absolute inset-0 z-0 opacity-[var(--texture-opacity)];
+  filter: invert(var(--texture-invert));
+  background-repeat: repeat;
+}
+
+/* Texture Definitions */
 .tex-dots { background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000' fill-opacity='1' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E"); }
 .tex-grid { background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M0 40h40V0H0v40zM1 39V1h38v38H1z' fill='%23000' fill-opacity='1'/%3E%3C/g%3E%3C/svg%3E"); }
 .tex-squares { background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h12v12H0V0zm12 12h12v12H12V12z' fill='%23000' fill-opacity='1' fill-rule='evenodd'/%3E%3C/svg%3E"); }
@@ -92,24 +90,24 @@
 .tex-cubes { background-image: url("data:image/svg+xml,%3Csvg width='52' height='26' viewBox='0 0 52 26' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23000' fill-opacity='1'%3E%3Cpath d='M10 10h1v1h-1v-1zm0 4h1v1h-1v-1zm0 4h1v1h-1v-1zm0 4h1v1h-1v-1zm0 4h1v1h-1v-1zm-4-8h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm-4 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm-4 4h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm-4-4h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm-4 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm-4 4h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm-4 4h1v1h-1v-1zm0-8h1v1h-1v-1zm0 4h1v1h-1v-1zm0-8h1v1h-1v-1z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
 
 /* Active Theme Application */
-[data-texture="dots"] body::after { @apply tex-dots; }
-[data-texture="grid"] body::after { @apply tex-grid; }
-[data-texture="squares"] body::after { @apply tex-squares; }
-[data-texture="topography"] body::after { @apply tex-topography; }
-[data-texture="paper"] body::after { @apply tex-paper; }
-[data-texture="lines"] body::after { @apply tex-lines; }
-[data-texture="honeycomb"] body::after { @apply tex-honeycomb; }
-[data-texture="waves"] body::after { @apply tex-waves; }
-[data-texture="hexagons"] body::after { @apply tex-hexagons; }
-[data-texture="circuit"] body::after { @apply tex-circuit; }
-[data-texture="zigzag"] body::after { @apply tex-zigzag; }
-[data-texture="crosshatch"] body::after { @apply tex-crosshatch; }
-[data-texture="stripes"] body::after { @apply tex-stripes; }
-[data-texture="polka"] body::after { @apply tex-polka; }
-[data-texture="bamboo"] body::after { @apply tex-bamboo; }
-[data-texture="stars"] body::after { @apply tex-stars; }
-[data-texture="bricks"] body::after { @apply tex-bricks; }
-[data-texture="cubes"] body::after { @apply tex-cubes; }
+[data-texture="dots"] .texture-overlay { @apply tex-dots; }
+[data-texture="grid"] .texture-overlay { @apply tex-grid; }
+[data-texture="squares"] .texture-overlay { @apply tex-squares; }
+[data-texture="topography"] .texture-overlay { @apply tex-topography; }
+[data-texture="paper"] .texture-overlay { @apply tex-paper; }
+[data-texture="lines"] .texture-overlay { @apply tex-lines; }
+[data-texture="honeycomb"] .texture-overlay { @apply tex-honeycomb; }
+[data-texture="waves"] .texture-overlay { @apply tex-waves; }
+[data-texture="hexagons"] .texture-overlay { @apply tex-hexagons; }
+[data-texture="circuit"] .texture-overlay { @apply tex-circuit; }
+[data-texture="zigzag"] .texture-overlay { @apply tex-zigzag; }
+[data-texture="crosshatch"] .texture-overlay { @apply tex-crosshatch; }
+[data-texture="stripes"] .texture-overlay { @apply tex-stripes; }
+[data-texture="polka"] .texture-overlay { @apply tex-polka; }
+[data-texture="bamboo"] .texture-overlay { @apply tex-bamboo; }
+[data-texture="stars"] .texture-overlay { @apply tex-stars; }
+[data-texture="bricks"] .texture-overlay { @apply tex-bricks; }
+[data-texture="cubes"] .texture-overlay { @apply tex-cubes; }
 
 /* Texture Preview Classes for Settings Page */
 .texture-preview-dots { @apply tex-dots; }

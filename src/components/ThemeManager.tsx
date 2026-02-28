@@ -106,16 +106,14 @@ export function ThemeManager() {
         root.style.setProperty('--muted-foreground', '215 20% 65%');
         root.style.setProperty('--border', '217 32% 17%');
         root.style.setProperty('--input', '217 32% 17%');
-        root.style.setProperty('--texture-opacity', '0.08');
-        root.style.setProperty('--texture-invert', '1'); // Invert textures for dark backgrounds
+        root.style.setProperty('--texture-invert', '1'); // Invert for dark themes
       } else {
         root.style.setProperty('--foreground', '224 71% 4%');
         root.style.setProperty('--card-foreground', '224 71% 4%');
         root.style.setProperty('--muted-foreground', '145 15% 55%');
         root.style.setProperty('--border', '145 20% 80%');
         root.style.setProperty('--input', '145 20% 86%');
-        root.style.setProperty('--texture-opacity', '0.05');
-        root.style.setProperty('--texture-invert', '0'); // Keep black textures for light backgrounds
+        root.style.setProperty('--texture-invert', '0'); // Keep black for light themes
       }
     }
 

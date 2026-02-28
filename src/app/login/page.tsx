@@ -41,8 +41,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
+      {/* Canvas Texture Layer */}
+      <div className="texture-overlay" />
+      
+      <Card className="w-full max-w-sm relative z-10 shadow-2xl">
         <CardHeader className="text-center">
           <div className="mb-4 flex justify-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary">
