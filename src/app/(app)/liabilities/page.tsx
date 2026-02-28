@@ -1,76 +1,27 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  PlusCircle,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  Loader2,
-  Eye,
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import {
-  collection,
-  query,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  doc,
-  Timestamp,
-  orderBy,
-} from 'firebase/firestore';
-import type { Liability } from '@/lib/types';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, query, getDocs, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
+import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import Link from 'next/link';
 
 const liabilityFormSchema = z.object({
   lenderName: z.string().min(2, 'Lender name must be at least 2 characters.'),
@@ -84,42 +35,88 @@ const liabilityFormSchema = z.object({
 
 type LiabilityFormValues = z.infer<typeof liabilityFormSchema>;
 
+interface LiabilityWithDetails extends Liability {
+  paidAmount: number;
+  remainingAmount: number;
+  lastPaidDate?: Timestamp | Date;
+}
+
 export default function LiabilitiesPage() {
   const { userData, user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  const [liabilities, setLiabilities] = useState<LiabilityWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
-  const [selectedLiability, setSelectedLiability] = useState<Liability | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [selectedLiability, setSelectedLiability] = useState<LiabilityWithDetails | null>(null);
+
+  useEffect(() => {
+    if (!firestore || !userData?.organizationIds?.length) {
+      setLoading(false);
+      return;
+    }
+
+    const fetchLiabilities = async () => {
+      setLoading(true);
+      const allLiabilities: LiabilityWithDetails[] = [];
+      try {
+        for (const orgId of userData.organizationIds) {
+          const liabilitiesQuery = query(collection(firestore, `organizations/${orgId}/liabilities`), orderBy('dueDate', 'asc'));
+          const liabilitiesSnapshot = await getDocs(liabilitiesQuery);
+          
+          for (const liabilityDoc of liabilitiesSnapshot.docs) {
+            const liabilityData = { id: liabilityDoc.id, organizationId: orgId, ...liabilityDoc.data() } as Liability;
+            const paymentsQuery = query(collection(liabilityDoc.ref, 'payments'), orderBy('paymentDate', 'desc'));
+            const paymentsSnapshot = await getDocs(paymentsQuery);
+            
+            let totalPaid = 0;
+            let lastPaidDate: Timestamp | Date | undefined = undefined;
+            const payments = paymentsSnapshot.docs.map(doc => doc.data() as LiabilityPayment);
+
+            if (payments.length > 0) {
+              totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+              lastPaidDate = payments[0].paymentDate;
+            }
+            
+            allLiabilities.push({
+              ...liabilityData,
+              paidAmount: totalPaid,
+              remainingAmount: liabilityData.amount - totalPaid,
+              lastPaidDate
+            });
+          }
+        }
+
+        allLiabilities.sort((a, b) => {
+            const dateA = (a.dueDate as any).toDate ? (a.dueDate as any).toDate() : new Date(a.dueDate);
+            const dateB = (b.dueDate as any).toDate ? (b.dueDate as any).toDate() : new Date(b.dueDate);
+            return dateA.getTime() - dateB.getTime();
+        });
+
+        setLiabilities(allLiabilities);
+      } catch (error) {
+        console.error('Error fetching liabilities:', error);
+        toast({ title: 'Error', description: 'Could not fetch liabilities.', variant: 'destructive' });
+      }
+      setLoading(false);
+    };
+
+    fetchLiabilities();
+  }, [firestore, userData?.organizationIds, toast]);
 
   const form = useForm<LiabilityFormValues>({
     resolver: zodResolver(liabilityFormSchema),
-    defaultValues: {
-      lenderName: '',
-      amount: '',
-      dueDate: '',
-      proofUrl: '',
-      description: '',
-    },
+    defaultValues: { lenderName: '', amount: '', dueDate: '', proofUrl: '', description: '' },
   });
 
-  const liabilitiesQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(
-      collection(firestore, `organizations/${userData.organizationId}/liabilities`),
-      orderBy('dueDate', 'asc')
-    );
-  }, [firestore, userData?.organizationId]);
-
-  const { data: liabilities, isLoading: loading } = useCollection<Liability>(liabilitiesQuery);
-
-  const totalLiability = useMemo(() => {
-    return liabilities?.reduce((acc, liability) => acc + liability.amount, 0) || 0;
+  const netLiabilities = useMemo(() => {
+    return liabilities.reduce((acc, liability) => acc + liability.remainingAmount, 0);
   }, [liabilities]);
 
   const handleOpenAdd = () => {
@@ -131,11 +128,8 @@ export default function LiabilitiesPage() {
 
   const handleOpenEdit = (liability: Liability) => {
     setDialogMode('edit');
-    setSelectedLiability(liability);
-    const dueDateStr = (liability.dueDate as any).toDate
-      ? (liability.dueDate as any).toDate().toISOString().split('T')[0]
-      : new Date(liability.dueDate).toISOString().split('T')[0];
-
+    setSelectedLiability(liability as LiabilityWithDetails);
+    const dueDateStr = (liability.dueDate as any).toDate ? (liability.dueDate as any).toDate().toISOString().split('T')[0] : new Date(liability.dueDate).toISOString().split('T')[0];
     form.reset({
       lenderName: liability.lenderName,
       amount: Math.floor(liability.amount).toString(),
@@ -149,38 +143,40 @@ export default function LiabilitiesPage() {
   const onSubmit = (values: LiabilityFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
+    const orgId = dialogMode === 'edit' && selectedLiability ? selectedLiability.organizationId : userData.organizationId;
+    if (!orgId) return;
+
     const liabilityData = {
       ...values,
       amount: Number(values.amount) || 0,
       dueDate: Timestamp.fromDate(new Date(values.dueDate)),
-      organizationId: userData.organizationId,
+      organizationId: orgId,
       userId: user.uid,
     };
 
     if (dialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/liabilities`), liabilityData)
-        .then(() => {
-          toast({ title: 'Liability added' });
-          setIsDialogOpen(false);
-        });
+      addDoc(collection(firestore, `organizations/${orgId}/liabilities`), liabilityData).then(() => {
+        toast({ title: 'Liability added' });
+        setIsDialogOpen(false);
+      });
     } else if (selectedLiability) {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, selectedLiability.id);
-      updateDoc(docRef, liabilityData)
-        .then(() => {
-          toast({ title: 'Liability updated' });
-          setIsDialogOpen(false);
-        });
+      const docRef = doc(firestore, `organizations/${orgId}/liabilities`, selectedLiability.id);
+      updateDoc(docRef, liabilityData).then(() => {
+        toast({ title: 'Liability updated' });
+        setIsDialogOpen(false);
+      });
     }
   };
 
-  const confirmDelete = (id: string) => {
-    setDeleteId(id);
+  const confirmDelete = (liability: Liability) => {
+    setSelectedLiability(liability as LiabilityWithDetails);
     setIsDeleteDialogOpen(true);
   };
 
   const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteId) return;
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/liabilities`, deleteId);
+    if (!firestore || !selectedLiability) return;
+    const { organizationId, id } = selectedLiability;
+    const docRef = doc(firestore, `organizations/${organizationId}/liabilities`, id);
     deleteDoc(docRef).then(() => {
       toast({ title: 'Liability removed' });
       setIsDeleteDialogOpen(false);
@@ -189,18 +185,16 @@ export default function LiabilitiesPage() {
 
   return (
     <>
-      <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities.">
+      <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities across all organizations.">
         <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Liability</Button>
       </PageHeader>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Liabilities</CardTitle>
+            <CardTitle className="text-sm font-medium">Net Liabilities</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalLiability)}</div>
-          </CardContent>
+          <CardContent><div className="text-2xl font-bold">{formatCurrency(netLiabilities)}</div></CardContent>
         </Card>
       </div>
 
@@ -213,38 +207,40 @@ export default function LiabilitiesPage() {
               <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[250px]">Lender</TableHead>
-                    <TableHead className="w-[350px]">Description</TableHead>
+                    <TableHead className="w-[200px]">Lender</TableHead>
                     <TableHead>Due Date</TableHead>
+                    <TableHead>Last Paid Date</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
+                    <TableHead className="text-right">Paid Amount</TableHead>
+                    <TableHead className="text-right">Remaining Amount</TableHead>
+                    <TableHead className="w-[100px] text-center">Payment</TableHead>
+                    <TableHead className="w-[50px] text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {liabilities?.map((liability) => (
+                  {liabilities.map((liability) => (
                     <TableRow key={liability.id}>
                       <TableCell className="font-semibold">{liability.lenderName}</TableCell>
-                      <TableCell className="text-muted-foreground">{liability.description || '-'}</TableCell>
                       <TableCell>{formatDate((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate() : new Date(liability.dueDate))}</TableCell>
+                      <TableCell>{liability.lastPaidDate ? formatDate((liability.lastPaidDate as any).toDate ? (liability.lastPaidDate as any).toDate() : new Date(liability.lastPaidDate)) : '-'}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.amount)}</TableCell>
-                      <TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(liability.paidAmount)}</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(liability.remainingAmount)}</TableCell>
+                      <TableCell className="text-center"><Button asChild variant="outline" size="sm"><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button></TableCell>
+                      <TableCell className="text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {liability.proofUrl && <DropdownMenuItem onClick={() => { setSelectedLiability(liability); setIsProofViewOpen(true);}}><Eye className="mr-2 h-4 w-4" /> View Proof</DropdownMenuItem>}
                             <DropdownMenuItem onClick={() => handleOpenEdit(liability)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(liability.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(liability)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}
-                  {liabilities?.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center py-20 text-muted-foreground">
-                        No liabilities recorded yet.
-                      </TableCell>
-                    </TableRow>
+                  {liabilities.length === 0 && (
+                    <TableRow><TableCell colSpan={8} className="text-center py-20 text-muted-foreground">No liabilities recorded yet.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -253,37 +249,19 @@ export default function LiabilitiesPage() {
         </CardContent>
       </Card>
 
-      <ProofViewerDialog
-        isOpen={isProofViewOpen}
-        onOpenChange={setIsProofViewOpen}
-        url={selectedLiability?.proofUrl}
-      />
+      <ProofViewerDialog isOpen={isProofViewOpen} onOpenChange={setIsProofViewOpen} url={selectedLiability?.proofUrl} />
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Liability</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Liability</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField control={form.control} name="lenderName" render={({ field }) => (
-                <FormItem><FormLabel>Lender Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="amount" render={({ field }) => (
-                <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="dueDate" render={({ field }) => (
-                  <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="e.g., Loan for office supplies" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="submit">{dialogMode === 'add' ? 'Add' : 'Save'} Liability</Button>
-              </DialogFooter>
+              <FormField control={form.control} name="lenderName" render={({ field }) => (<FormItem><FormLabel>Lender Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <FormField control={form.control} name="dueDate" render={({ field }) => (<FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <FormField control={form.control} name="description" render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="e.g., Loan for office supplies" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <FormField control={form.control} name="proofUrl" render={({ field }) => (<FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <DialogFooter><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null} {dialogMode === 'add' ? 'Add' : 'Save'} Liability</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -291,10 +269,7 @@ export default function LiabilitiesPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the liability record. This action cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently remove the liability record. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>

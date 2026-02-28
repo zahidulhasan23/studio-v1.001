@@ -51,7 +51,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -359,6 +358,8 @@ export default function SettingsPage() {
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
   const [showDangerConfirm, setShowDangerConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [isResetConfirmationOpen, setIsResetConfirmationOpen] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -439,22 +440,59 @@ export default function SettingsPage() {
 
   const handleFactoryReset = async () => {
     if (!firestore || !isGlobalAdmin) return;
+    
     setIsResetting(true);
+
     try {
-      const orgsSnap = await getDocs(collection(firestore, 'organizations'));
+      const orgsQuery = collection(firestore, 'organizations');
+      const orgsSnap = await getDocs(orgsQuery);
+      
       for (const orgDoc of orgsSnap.docs) {
-        const subcollections = ['income', 'expenses', 'donors', 'categories', 'bankAccounts', 'liabilities', 'userOrganizationRoles'];
-        for (const sub of subcollections) {
-          const snap = await getDocs(collection(firestore, `organizations/${orgDoc.id}/${sub}`));
-          for (const d of snap.docs) await deleteDoc(d.ref);
+        const orgId = orgDoc.id;
+
+        const liabilitiesPath = `organizations/${orgId}/liabilities`;
+        const liabilitiesSnap = await getDocs(collection(firestore, liabilitiesPath));
+        for (const liabilityDoc of liabilitiesSnap.docs) {
+          const paymentsPath = `${liabilitiesPath}/${liabilityDoc.id}/payments`;
+          const paymentsSnap = await getDocs(collection(firestore, paymentsPath));
+          for (const paymentDoc of paymentsSnap.docs) {
+            await deleteDoc(paymentDoc.ref);
+          }
         }
-        await deleteDoc(orgDoc.ref);
+
+        const subcollectionsToDelete = [
+          'income', 'expenses', 'donors', 'categories', 'bankAccounts', 
+          'liabilities', 'userOrganizationRoles', 'bankTransactions', 'studentFees'
+        ];
+
+        for (const sub of subcollectionsToDelete) {
+          const subPath = `organizations/${orgId}/${sub}`;
+          const subSnap = await getDocs(collection(firestore, subPath));
+          for (const docToDelete of subSnap.docs) {
+            await deleteDoc(docToDelete.ref);
+          }
+        }
+        
+        await deleteDoc(doc(firestore, 'organizations', orgId));
       }
+
       const usersSnap = await getDocs(collection(firestore, 'users'));
-      for (const uDoc of usersSnap.docs) if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) await deleteDoc(uDoc.ref);
-      toast({ title: 'Factory Reset Complete' });
+      for (const uDoc of usersSnap.docs) {
+        if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
+          await deleteDoc(uDoc.ref);
+        }
+      }
+
+      toast({ title: 'Factory Reset Complete', description: 'The application has been reset to its initial state.' });
       window.location.reload();
-    } catch (err) { toast({ variant: 'destructive', title: 'Reset Failed' }); } finally { setIsResetting(false); }
+
+    } catch (err) {
+      console.error("Factory Reset failed:", err);
+      toast({ variant: 'destructive', title: 'Reset Failed', description: 'Could not reset the application. Check console for details.' });
+    } finally {
+      setIsResetting(false);
+      setIsResetConfirmationOpen(false);
+    }
   };
 
   return (
@@ -593,7 +631,7 @@ export default function SettingsPage() {
                     <div className="pt-4">
                       {!isResetButtonVisible ? <Button variant="link" className="text-muted-foreground p-0 h-auto" onClick={() => setIsResetButtonVisible(true)}><Eye className="mr-1 h-3 w-3" /> Show Reset Button</Button> : (
                         <div className="flex flex-col items-start gap-4">
-                           <Button variant="destructive" size="lg" className="font-black px-10 animate-pulse hover:animate-none" onClick={handleFactoryReset} disabled={isResetting}>
+                           <Button variant="destructive" size="lg" className="font-black px-10 animate-pulse hover:animate-none" onClick={() => setIsResetConfirmationOpen(true)} disabled={isResetting}>
                             {isResetting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> WIPING...</> : <><Trash2 className="mr-2 h-5 w-5" /> PERFORM FACTORY RESET</>}
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => setIsResetButtonVisible(false)}>Hide</Button>
@@ -661,8 +699,45 @@ export default function SettingsPage() {
 
       <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will show irreversible administrative actions. Please be careful.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isResetConfirmationOpen} onOpenChange={setIsResetConfirmationOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Confirm Factory Reset</AlertDialogTitle>
+            <AlertDialogDescription>
+              This is an irreversible action. All organizations, financial data, and non-admin users will be permanently deleted.
+              To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={resetConfirmText}
+            onChange={(e) => setResetConfirmText(e.target.value)}
+            onPaste={(e) => e.preventDefault()}
+            placeholder="FACTORY RESET"
+            className="my-4"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setResetConfirmText('')}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleFactoryReset}
+              disabled={resetConfirmText !== 'FACTORY RESET' || isResetting}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isResetting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Resetting...</> : 'Confirm Reset'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 

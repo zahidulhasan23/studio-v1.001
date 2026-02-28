@@ -1,71 +1,82 @@
-/**
- * GreenByte Financials - Firestore Security Rules
- */
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- HELPER FUNCTIONS ---
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
+    
+    // Helper to check if user is a global admin
     function isGlobalAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/globalAdmins/$(request.auth.uid)) ||
-        request.auth.token.email == "zahidulhasan23@gmail.com"
+      return request.auth != null && (
+        request.auth.token.email == 'zahidulhasan23@gmail.com' ||
+        exists(/databases/$(database)/documents/globalAdmins/$(request.auth.uid))
       );
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function canAccessOrg(data) {
-      return isSignedIn() && (
-        data.ownerUserId == request.auth.uid || 
-        (data.members is list && request.auth.uid in data.members) || 
-        isGlobalAdmin()
+    // Helper to check if user belongs to an organization
+    function isMember(orgId) {
+      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      return request.auth != null && (
+        isGlobalAdmin() || 
+        (org.members != null && org.members[request.auth.uid] != null) ||
+        org.ownerUserId == request.auth.uid
       );
     }
 
-    // --- COLLECTION RULES ---
+    // Helper to check if user is an admin of an organization
+    function isOrgAdmin(orgId) {
+      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      return request.auth != null && (
+        isGlobalAdmin() || 
+        (org.members != null && org.members[request.auth.uid] == 'Admin') ||
+        org.ownerUserId == request.auth.uid
+      );
+    }
 
+    // Helper to check if user can contribute to organization data
+    function canContribute(orgId) {
+      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
+      let role = org.members != null ? org.members[request.auth.uid] : null;
+      return request.auth != null && (
+        isGlobalAdmin() || 
+        org.ownerUserId == request.auth.uid ||
+        role == 'Admin' || 
+        role == 'Contributor'
+      );
+    }
+
+    // Global Admins collection
     match /globalAdmins/{userId} {
-      allow get: if isSignedIn();
-      allow list: if isGlobalAdmin();
-      allow create, update, delete: if false;
+      allow read, write: if isGlobalAdmin();
     }
 
+    // Users collection
     match /users/{userId} {
-      allow get: if isOwner(userId) || isGlobalAdmin();
-      allow list: if isGlobalAdmin();
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isOwner(userId) || isGlobalAdmin();
+      allow read: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
+      allow delete: if isGlobalAdmin();
     }
 
-    match /organizations/{organizationId} {
-      allow get: if canAccessOrg(resource.data);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() 
-                    && request.resource.data.ownerUserId == request.auth.uid
-                    && request.resource.data.keys().hasAll(['name', 'ownerUserId', 'logo', 'activePages']);
-      allow update: if canAccessOrg(resource.data) 
-                    && request.resource.data.keys().hasAll(['name']) 
-                    && request.resource.data.keys().hasOnly(['name', 'members', 'activePages']); // Allow members and activePages to be updated
-      allow delete: if isGlobalAdmin();
+    // Organizations collection
+    match /organizations/{orgId} {
+      allow read: if isMember(orgId);
+      allow create: if request.auth != null;
+      allow update: if isOrgAdmin(orgId);
+      allow delete: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid);
 
-      // Subcollection rules
-      match /{subcollection}/{id} {
-        allow read: if canAccessOrg(get(/databases/$(database)/documents/organizations/$(organizationId)).data);
-        allow write: if canAccessOrg(get(/databases/$(database)/documents/organizations/$(organizationId)).data);
+      // Organization subcollections (donors, income, expenses, bankAccounts, liabilities, bankTransactions, studentFees, etc.)
+      match /{subcollection}/{docId} {
+        allow read: if isMember(orgId);
+        allow write: if canContribute(orgId);
+        
+        // Deeply nested subcollections (e.g., payments inside liabilities, transactions inside bankAccounts)
+        match /{deepCollection}/{deepDocId} {
+          allow read: if isMember(orgId);
+          allow write: if canContribute(orgId);
+        }
       }
     }
 
-    match /trashItems/{trashItemId} {
+    // Trash Items - Strictly restricted to Global Admins
+    match /trashItems/{itemId} {
       allow read, write: if isGlobalAdmin();
     }
   }

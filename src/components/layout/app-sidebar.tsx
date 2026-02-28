@@ -262,7 +262,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton asChild tooltip="Profile" isActive={activeHref === '/profile'}>
                       <Link href="/profile">
                         <CircleUser className="h-4 w-4" />
-                        <span className="truncate group-data-[state=collapsed]:hidden font-medium">{userData?.name || 'Profile'}</span>
+                        <span className="truncate group-data-[state=collapsed]:hidden font-medium">Profile</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -273,7 +273,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Users" isActive={activeHref === '/users'}>
                           <Link href="/users">
                             <Users className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">System Users</span>
+                            <span className="group-data-[state=collapsed]:hidden font-medium">Users</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -281,7 +281,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Settings" isActive={activeHref === '/settings'}>
                           <Link href="/settings">
                             <Settings className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">System Settings</span>
+                            <span className="group-data-[state=collapsed]:hidden font-medium">Settings</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -289,7 +289,7 @@ export default function AppSidebar() {
                         <SidebarMenuButton asChild tooltip="Trash" isActive={activeHref === '/trash'} className="text-destructive hover:text-destructive">
                           <Link href="/trash">
                             <Trash2 className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">System Trash</span>
+                            <span className="group-data-[state=collapsed]:hidden font-medium">Trash</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

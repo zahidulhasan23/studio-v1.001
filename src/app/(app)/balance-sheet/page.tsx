@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -48,8 +48,8 @@ import {
   Calculator
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc, updateDoc, addDoc } from 'firebase/firestore';
-import type { BankAccount, Liability, Income, Expense, BankTransaction } from '@/lib/types';
+import { collection, query, doc, updateDoc, addDoc, getDocs } from 'firebase/firestore';
+import type { BankAccount, Liability, Income, Expense, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -70,6 +70,7 @@ export default function BalanceSheetPage() {
   
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [netLiability, setNetLiability] = useState<number | null>(null);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -110,36 +111,73 @@ export default function BalanceSheetPage() {
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: bankTxData, isLoading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
 
+  useEffect(() => {
+    if (!firestore || liabilityData === null) {
+      return;
+    }
+
+    if (liabilityData.length === 0) {
+      setNetLiability(0);
+      return;
+    }
+
+    let isMounted = true;
+    setNetLiability(null); // Set to loading state
+
+    const calculateNetLiabilities = async () => {
+      try {
+        const netLiabilityPromises = liabilityData.map(async (liability) => {
+          const paymentsPath = `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`;
+          const paymentsQuery = query(collection(firestore, paymentsPath));
+          const paymentsSnapshot = await getDocs(paymentsQuery);
+          const totalPaid = paymentsSnapshot.docs.reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
+          return liability.amount - totalPaid;
+        });
+
+        const netLiabilities = await Promise.all(netLiabilityPromises);
+        const totalNet = netLiabilities.reduce((acc, current) => acc + current, 0);
+
+        if (isMounted) {
+          setNetLiability(totalNet);
+        }
+      } catch (error) {
+        console.error("Error calculating net liabilities:", error);
+        if (isMounted) {
+          setNetLiability(0); // Fallback on error
+          toast({ variant: 'destructive', title: 'Calculation Error', description: 'Could not calculate net liabilities.' });
+        }
+      }
+    };
+
+    calculateNetLiabilities();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [liabilityData, firestore, toast]);
+
   const stats = useMemo(() => {
-    // Robust search for the cash account (Initial Setting)
     const cashAcc = bankData?.find(b => 
       b.accountName.toLowerCase().includes('cash') || 
       b.bankName.toLowerCase().includes('physical')
     );
     const initialCash = cashAcc?.currentBalance || 0;
 
-    // Bank Balances
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
     const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
     
-    // Income and Expense Calculation
     const totalIncome = (incomeData || []).reduce((acc, i) => acc + i.amount, 0);
     const totalExpense = (expenseData || []).reduce((acc, e) => acc + e.amount, 0);
 
-    // Bank Transaction Movement
     const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
     const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
 
-    // Liability
-    const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
+    const totalLiabilities = netLiability ?? 0;
 
-    // REQUESTED FORMULA: Cash in Hand = (Base + Income + Withdraw) - (Exp + Deposit) + Net Liability
-    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits) + totalLiabilities;
-    
+    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits);
     const totalLiquidity = cashInHand + netBankBalance;
     const netPosition = totalLiquidity - totalLiabilities;
 
-    // Category breakdown
     const incomeByCat: Record<string, number> = {};
     const donationsByYear: Record<number, number> = {};
     const feesByYear: Record<number, number> = {};
@@ -147,8 +185,6 @@ export default function BalanceSheetPage() {
     (incomeData || []).forEach(i => {
       const cat = i.category || 'Other';
       incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
-
-      // Group by year for specific types
       const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date);
       const year = date.getFullYear();
       if (i.category === 'Donation') {
@@ -180,7 +216,7 @@ export default function BalanceSheetPage() {
       donationsByYear,
       feesByYear
     };
-  }, [bankData, liabilityData, incomeData, expenseData, bankTxData]);
+  }, [bankData, incomeData, expenseData, bankTxData, netLiability]);
 
   const handleOpenEditCash = () => {
     if (stats.cashAcc) {
@@ -219,7 +255,7 @@ export default function BalanceSheetPage() {
     }
   };
 
-  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading || bankTxLoading;
+  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading || bankTxLoading || netLiability === null;
 
   if (isLoading) {
     return (
@@ -265,7 +301,7 @@ export default function BalanceSheetPage() {
               </CardTitle>
               <div className="flex items-center gap-1 text-[9px] text-muted-foreground mt-1">
                 <Calculator className="h-2 w-2" />
-                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit) + Liability</span>
+                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit)</span>
               </div>
             </CardHeader>
           </Card>

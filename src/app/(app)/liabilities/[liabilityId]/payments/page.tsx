@@ -4,83 +4,51 @@ import { useState, useMemo, use } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  ArrowLeft,
-  PlusCircle,
-  Loader2,
-  Trash2,
-  History,
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, ArrowLeft } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import {
-  collection,
-  query,
-  orderBy,
-  addDoc,
-  deleteDoc,
-  doc,
-  Timestamp,
-  increment,
-  updateDoc,
-} from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, where, getDocs, writeBatch } from 'firebase/firestore';
 import type { Liability, LiabilityPayment, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { ProofViewerDialog } from '@/components/proof-viewer';
+import Link from 'next/link';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const paymentFormSchema = z.object({
-  amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
-    message: 'Amount must be positive.',
+  amount: z.string().refine((val) => !isNaN(Number(val)) && parseFloat(val) > 0, {
+    message: 'Amount must be a positive number.',
   }),
-  date: z.string(),
-  description: z.string().min(2, 'Required.'),
+  paymentDate: z.string(),
+  bankAccountId: z.string().min(1, 'Please select a bank account.'),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  notes: z.string().optional(),
 });
 
 type PaymentFormValues = z.infer<typeof paymentFormSchema>;
 
-export default function LiabilityPaymentsPage({ params }: { params: Promise<{ liabilityId: string }> }) {
+export default function LiabilityPaymentsPage({ params }: { params: { liabilityId: string } }) {
   const { liabilityId } = use(params);
-  const router = useRouter();
   const { userData, user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isProofViewOpen, setIsProofViewOpen] = useState(false);
+
+  const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
+  const [selectedPayment, setSelectedPayment] = useState<LiabilityPayment | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const liabilityRef = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -90,12 +58,9 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
   const { data: liability, isLoading: liabilityLoading } = useDoc<Liability>(liabilityRef);
 
   const paymentsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(
-      collection(firestore, `organizations/${userData.organizationId}/liabilities`, liabilityId, 'payments'),
-      orderBy('date', 'desc')
-    );
-  }, [firestore, userData?.organizationId, liabilityId]);
+    if (!liabilityRef) return null;
+    return query(collection(liabilityRef, 'payments'), orderBy('paymentDate', 'desc'));
+  }, [liabilityRef]);
 
   const { data: payments, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
 
@@ -104,185 +69,208 @@ export default function LiabilityPaymentsPage({ params }: { params: Promise<{ li
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
   }, [firestore, userData?.organizationId]);
 
-  const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
+  const { data: bankAccounts, isLoading: bankAccountsLoading } = useCollection<BankAccount>(bankAccountsQuery);
 
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
-    defaultValues: {
-      amount: '',
-      date: new Date().toISOString().split('T')[0],
-      description: 'Payment towards liability',
-    },
+    defaultValues: { amount: '', paymentDate: '', bankAccountId: '', proofUrl: '', notes: '' },
   });
 
-  const onSubmit = (values: PaymentFormValues) => {
+  const totalPaid = useMemo(() => {
+    return payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+  }, [payments]);
+  const balance = liability ? liability.amount - totalPaid : 0;
+
+  const handleOpenAdd = () => {
+    setDialogMode('add');
+    setSelectedPayment(null);
+    form.reset({ amount: '', paymentDate: new Date().toISOString().split('T')[0], bankAccountId: '', proofUrl: '', notes: '' });
+    setIsDialogOpen(true);
+  };
+
+  const handleOpenEdit = (payment: LiabilityPayment) => {
+    setDialogMode('edit');
+    setSelectedPayment(payment);
+    const paymentDateStr = (payment.paymentDate as any).toDate
+      ? (payment.paymentDate as any).toDate().toISOString().split('T')[0]
+      : new Date(payment.paymentDate).toISOString().split('T')[0];
+
+    form.reset({
+      amount: payment.amount.toString(),
+      paymentDate: paymentDateStr,
+      bankAccountId: payment.bankAccountId,
+      proofUrl: payment.proofUrl || '',
+      notes: payment.notes || '',
+    });
+    setIsDialogOpen(true);
+  };
+
+  const onSubmit = async (values: PaymentFormValues) => {
     if (!firestore || !userData?.organizationId || !user || !liabilityRef) return;
 
     const paymentData = {
+      ...values,
       amount: Number(values.amount),
-      date: Timestamp.fromDate(new Date(values.date)),
-      description: values.description,
+      paymentDate: Timestamp.fromDate(new Date(values.paymentDate)),
+      liabilityId: liabilityId,
       organizationId: userData.organizationId,
       userId: user.uid,
-      liabilityId,
     };
-
-    const paymentsColl = collection(firestore, `organizations/${userData.organizationId}/liabilities`, liabilityId, 'payments');
     
-    addDoc(paymentsColl, paymentData)
-      .then(() => {
-        // Update liability balance
-        updateDoc(liabilityRef, {
-          currentBalance: increment(-Number(values.amount))
-        });
+    const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
+    if (!bankAccount) return;
 
-        // NOTE: Cash balance decrease is handled dynamically via formula in Balance Sheet.
-        // We do not increment/decrement the cash account Firestore balance here to avoid formula conflict.
+    try {
+      const batch = writeBatch(firestore);
+      let newBankBalance = bankAccount.balance;
+      
+      if (dialogMode === 'add') {
+        const newPaymentRef = doc(collection(liabilityRef, 'payments'));
+        batch.set(newPaymentRef, paymentData);
+        newBankBalance -= paymentData.amount;
+        toast({ title: 'Payment added' });
+      } else if (selectedPayment) {
+        const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
+        const originalAmount = selectedPayment.amount;
+        batch.update(paymentRef, paymentData);
+        newBankBalance = newBankBalance + originalAmount - paymentData.amount;
+        toast({ title: 'Payment updated' });
+      }
+      
+      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { balance: newBankBalance });
+      await batch.commit();
+      setIsDialogOpen(false);
 
-        toast({ title: 'Payment recorded' });
-        setIsDialogOpen(false);
-        form.reset();
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: paymentsColl.path,
-          operation: 'create',
-          requestResourceData: paymentData,
-        }));
-      });
+    } catch (error) {
+      console.error(error);
+      toast({ title: 'Error', description: 'An error occurred.', variant: 'destructive' });
+    }
   };
 
-  const handleDelete = (payment: LiabilityPayment) => {
-    if (!firestore || !userData?.organizationId || !liabilityRef) return;
-    const paymentDoc = doc(firestore, `organizations/${userData.organizationId}/liabilities`, liabilityId, 'payments', payment.id);
-    
-    deleteDoc(paymentDoc)
-      .then(() => {
-        updateDoc(liabilityRef, {
-          currentBalance: increment(payment.amount)
-        });
+  const confirmDelete = (id: string) => { setDeleteId(id); setIsDeleteDialogOpen(true); };
 
-        toast({ title: 'Payment removed' });
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: paymentDoc.path,
-          operation: 'delete',
-        }));
-      });
+  const handleDelete = async () => {
+    if (!firestore || !deleteId || !liabilityRef) return;
+    const paymentToDelete = payments?.find(p => p.id === deleteId);
+    if (!paymentToDelete) return;
+    const bankAccount = bankAccounts?.find(ba => ba.id === paymentToDelete.bankAccountId);
+    if (!bankAccount) return;
+
+    try {
+      const batch = writeBatch(firestore);
+      const paymentRef = doc(liabilityRef, 'payments', deleteId);
+      batch.delete(paymentRef);
+      const newBankBalance = bankAccount.balance + paymentToDelete.amount;
+      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { balance: newBankBalance });
+      await batch.commit();
+      toast({ title: 'Payment removed' });
+      setIsDeleteDialogOpen(false);
+    } catch (error) {
+      console.error(error);
+      toast({ title: 'Error', description: 'Failed to delete payment.', variant: 'destructive' });
+    }
   };
+
+  if (liabilityLoading) {
+    return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
+  }
 
   return (
     <>
-      <PageHeader
-        title={`Payments: ${liability?.lenderName || '...'}`}
-        description={`Manage payments for this debt. Balance: ${liability ? formatCurrency(liability.currentBalance) : '...'}`}
+      <PageHeader 
+        title={liability?.lenderName || 'Liability Payments'}
+        description={`Track payments for the liability of ${formatCurrency(liability?.amount || 0)}`}
       >
-        <Button variant="outline" onClick={() => router.push('/liabilities')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Liabilities
-        </Button>
-        <Button onClick={() => setIsDialogOpen(true)}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Payment
-        </Button>
+        <div className="flex items-center gap-4">
+            <Button variant="outline" asChild>
+                <Link href="/liabilities"><ArrowLeft className="mr-2 h-4 w-4"/>Back to Liabilities</Link>
+            </Button>
+            <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Payment</Button>
+        </div>
       </PageHeader>
 
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Amount</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(liability?.amount || 0)}</div></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Paid</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(totalPaid)}</div></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Remaining Balance</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(balance)}</div></CardContent></Card>
+      </div>
+
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <History className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Payment History</CardTitle>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto w-full border-t">
+            {paymentsLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
+            ) : (
+              <Table className="min-w-max text-sm">
+                <TableHeader><TableRow className="bg-muted/30"><TableHead>Payment Date</TableHead><TableHead>Bank Account</TableHead><TableHead>Notes</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {payments?.map((payment) => {
+                      const bank = bankAccounts?.find(b => b.id === payment.bankAccountId);
+                      return (
+                        <TableRow key={payment.id}>
+                            <TableCell>{formatDate((payment.paymentDate as any).toDate ? (payment.paymentDate as any).toDate() : new Date(payment.paymentDate))}</TableCell>
+                            <TableCell className="font-semibold">{bank?.accountName || 'N/A'}</TableCell>
+                            <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
+                            <TableCell className="text-right font-bold">{formatCurrency(payment.amount)}</TableCell>
+                            <TableCell>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                {payment.proofUrl && <DropdownMenuItem onClick={() => { setSelectedPayment(payment); setIsProofViewOpen(true);}}><Eye className="mr-2 h-4 w-4" /> View Proof</DropdownMenuItem>}
+                                <DropdownMenuItem onClick={() => handleOpenEdit(payment)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(payment.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            </TableCell>
+                        </TableRow>
+                      );
+                  })}
+                  {payments?.length === 0 && (
+                    <TableRow><TableCell colSpan={5} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
           </div>
-          <CardDescription>Track all repayments made against this specific liability.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {paymentsLoading ? (
-            <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
-          ) : !payments || payments.length === 0 ? (
-            <p className="text-center py-10 text-muted-foreground">No payments recorded yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[110px]">Date</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right w-[150px]">Amount</TableHead>
-                  <TableHead className="w-[60px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payments.map((p) => {
-                  const dateObj = (p.date as any).toDate ? (p.date as any).toDate() : new Date(p.date);
-                  return (
-                    <TableRow key={p.id}>
-                      <TableCell className="whitespace-nowrap text-sm">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-sm">{p.description}</TableCell>
-                      <TableCell className="text-right font-medium text-primary text-sm">
-                        {formatCurrency(p.amount)}
-                      </TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(p)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
         </CardContent>
       </Card>
 
+      <ProofViewerDialog isOpen={isProofViewOpen} onOpenChange={setIsProofViewOpen} url={selectedPayment?.proofUrl} />
+
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Record Payment</DialogTitle>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Payment</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="amount"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Payment Amount</FormLabel>
-                    <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Description</FormLabel>
-                    <FormControl><Input {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                <Button type="submit">Record Payment</Button>
-              </DialogFooter>
+                <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount Paid</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="paymentDate" render={({ field }) => (<FormItem><FormLabel>Payment Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="bankAccountId" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Bank Account</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Select a bank account" /></SelectTrigger></FormControl>
+                            <SelectContent>
+                                {bankAccountsLoading && <div className="p-4 text-center text-sm">Loading...</div>}
+                                {bankAccounts?.map(ba => <SelectItem key={ba.id} value={ba.id}>{ba.accountName} ({ba.bankName}) - {formatCurrency(ba.balance)}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="e.g., Monthly installment" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="proofUrl" render={({ field }) => (<FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <DialogFooter><Button type="submit">{dialogMode === 'add' ? 'Add' : 'Save'} Payment</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently remove the payment record. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
