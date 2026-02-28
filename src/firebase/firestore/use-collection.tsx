@@ -52,8 +52,7 @@ export interface InternalQuery extends Query<DocumentData> {
  * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
  */
 export function useCollection<T = any>(
-  memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>)) | null | undefined,
-  waitForUser: boolean = false, // by default, no waiting
+    memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
 ): UseCollectionResult<T> {
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
@@ -63,7 +62,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    if (!memoizedTargetRefOrQuery || waitForUser) {
+    if (!memoizedTargetRefOrQuery) {
       setData(null);
       setIsLoading(false);
       setError(null);
@@ -86,24 +85,11 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // --- LOG THE REAL ERROR FOR DEBUGGING ---
-        console.error("ACTUAL FIRESTORE ERROR:", error);
-        // ----------------------------------------
-
         // This logic extracts the path from either a ref or a query
         const path: string =
           memoizedTargetRefOrQuery.type === 'collection'
             ? (memoizedTargetRefOrQuery as CollectionReference).path
             : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
-
-        // If the error code is not 'permission-denied', the simulated error message
-        // will be misleading.
-        if (error.code !== 'permission-denied') {
-           setError(error);
-           setIsLoading(false);
-           setData(null);
-           return;
-        }
 
         const contextualError = new FirestorePermissionError({
           operation: 'list',
@@ -120,7 +106,9 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, waitForUser]); // Re-run if the target query/reference or user status changes.
-
+  }, [memoizedTargetRefOrQuery]); // Re-run if the target query/reference changes.
+  if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
+    throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
+  }
   return { data, isLoading, error };
 }

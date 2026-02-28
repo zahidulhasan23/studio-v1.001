@@ -1,11 +1,10 @@
-
 {
   "entities": {
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the GreenByte Financials application, managing access and profile information across organizations.",
+      "description": "Represents a user account within the GreenByte Financials application, with role-based access and profile information. This entity does not store passwords or sensitive authentication data, which is handled by an external system.",
       "properties": {
         "id": {
           "type": "string",
@@ -13,30 +12,51 @@
         },
         "email": {
           "type": "string",
-          "description": "The user's email address, used for login and notifications.",
+          "description": "The user's email address, used for identification and communication.",
           "format": "email"
         },
-        "firstName": {
+        "name": {
           "type": "string",
-          "description": "The first name of the user."
+          "description": "The full name of the user."
         },
-        "lastName": {
+        "role": {
           "type": "string",
-          "description": "The last name of the user."
+          "description": "The role assigned to the user, determining their permissions (e.g., GlobalAdmin, OrganizationAdmin, Contributor, Viewer)."
+        },
+        "organizationIds": {
+          "type": "array",
+          "description": "References to Organizations the user is associated with. (Relationship: User N:N Organization)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the user account has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who performed the deletion of this account. Null if not deleted or deleted by system. (Relationship: User 1:N User (self-referencing))"
         }
       },
       "required": [
         "id",
         "email",
-        "firstName",
-        "lastName"
+        "name",
+        "role",
+        "isDeleted"
       ]
     },
     "Organization": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Organization",
       "type": "object",
-      "description": "Represents a financial entity (e.g., a company, non-profit) whose financial data is managed within the application.",
+      "description": "Represents a distinct organization for which financial data is managed, allowing for multi-organization support.",
       "properties": {
         "id": {
           "type": "string",
@@ -48,56 +68,53 @@
         },
         "description": {
           "type": "string",
-          "description": "A brief description of the organization."
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ]
-    },
-    "UserOrganizationRole": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "UserOrganizationRole",
-      "type": "object",
-      "description": "Links a User to an Organization and assigns a specific role, defining their permissions within that organization.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the UserOrganizationRole entity."
+          "description": "A brief description or mission statement of the organization."
         },
-        "userId": {
+        "ownerUserId": {
           "type": "string",
-          "description": "Reference to the User associated with this role. (Relationship: User 1:N UserOrganizationRole)"
+          "description": "Reference to the User who owns or created this organization. (Relationship: User 1:N Organization)"
         },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization for which this role applies. (Relationship: Organization 1:N UserOrganizationRole)"
-        },
-        "role": {
-          "type": "string",
-          "description": "The role assigned to the user within the organization (e.g., 'admin', 'contributor', 'viewer').",
+        "memberUserIds": {
+          "type": "array",
+          "description": "References to Users who are members of this organization. (Relationship: User N:N Organization)",
           "items": {
             "type": "string"
           }
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the organization has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the organization was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this organization. Null if not deleted or deleted by system. (Relationship: User 1:N Organization)"
         }
       },
       "required": [
         "id",
-        "userId",
-        "organizationId",
-        "role"
+        "name",
+        "ownerUserId",
+        "isDeleted"
       ]
     },
     "Category": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Category",
       "type": "object",
-      "description": "A user-defined classification for financial transactions (income or expense) within an organization.",
+      "description": "Defines custom categories for organizing financial transactions (income or expense) within an organization.",
       "properties": {
         "id": {
           "type": "string",
           "description": "Unique identifier for the Category entity."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization this category belongs to. (Relationship: Organization 1:N Category)"
         },
         "name": {
           "type": "string",
@@ -110,67 +127,33 @@
             "type": "string"
           }
         },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization this category belongs to. (Relationship: Organization 1:N Category)"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "type",
-        "organizationId"
-      ]
-    },
-    "BankAccount": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "BankAccount",
-      "type": "object",
-      "description": "Represents a financial account (e.g., checking, savings) owned by an organization.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the BankAccount entity."
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the category has been logically deleted and moved to trash."
         },
-        "organizationId": {
+        "deletedAt": {
           "type": "string",
-          "description": "Reference to the Organization that owns this bank account. (Relationship: Organization 1:N BankAccount)"
+          "description": "Timestamp when the category was moved to trash. Null if not deleted.",
+          "format": "date-time"
         },
-        "accountName": {
+        "deletedByUserId": {
           "type": "string",
-          "description": "A user-friendly name for the bank account (e.g., 'Main Checking', 'Savings Fund')."
-        },
-        "bankName": {
-          "type": "string",
-          "description": "The name of the financial institution where the account is held."
-        },
-        "lastFourDigits": {
-          "type": "string",
-          "description": "The last four digits of the bank account number for identification purposes. Full account numbers are not stored for security reasons."
-        },
-        "initialBalance": {
-          "type": "number",
-          "description": "The starting balance of the bank account when it was first recorded."
-        },
-        "currentBalance": {
-          "type": "number",
-          "description": "The current balance of the bank account."
+          "description": "Reference to the User who deleted this category. Null if not deleted or deleted by system. (Relationship: User 1:N Category)"
         }
       },
       "required": [
         "id",
         "organizationId",
-        "accountName",
-        "bankName",
-        "lastFourDigits",
-        "currentBalance"
+        "name",
+        "type",
+        "isDeleted"
       ]
     },
     "Income": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Income",
       "type": "object",
-      "description": "Represents an individual income transaction for an organization.",
+      "description": "Represents a single income transaction recorded for an organization.",
       "properties": {
         "id": {
           "type": "string",
@@ -178,54 +161,63 @@
         },
         "organizationId": {
           "type": "string",
-          "description": "Reference to the Organization that received this income. (Relationship: Organization 1:N Income)"
+          "description": "Reference to the Organization this income belongs to. (Relationship: Organization 1:N Income)"
         },
         "categoryId": {
           "type": "string",
-          "description": "Reference to the Category that classifies this income. (Relationship: Category 1:N Income)"
-        },
-        "bankAccountId": {
-          "type": "string",
-          "description": "Reference to the BankAccount where this income was deposited. (Relationship: BankAccount 1:N Income)"
+          "description": "Reference to the Category this income falls under. (Relationship: Category 1:N Income)"
         },
         "amount": {
           "type": "number",
-          "description": "The amount of income received."
+          "description": "The monetary amount of the income."
         },
-        "transactionDate": {
+        "date": {
           "type": "string",
-          "description": "The date and time the income was received.",
+          "description": "The date when the income was received.",
           "format": "date-time"
         },
         "description": {
           "type": "string",
-          "description": "A detailed description of the income source or purpose."
+          "description": "A detailed description of the income entry."
         },
         "source": {
           "type": "string",
-          "description": "The entity or individual from whom the income was received (e.g., 'Client A', 'Grant Foundation')."
+          "description": "The source from which the income was received (e.g., 'Grant', 'Sales', 'Donation')."
         },
-        "recurringDonationPledgeId": {
+        "recordedByUserId": {
           "type": "string",
-          "description": "Optional: Reference to a RecurringDonationPledge if this income is part of a recurring donation. (Relationship: RecurringDonationPledge 1:N Income)"
+          "description": "Reference to the User who recorded this income entry. (Relationship: User 1:N Income)"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the income entry has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the income entry was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this income entry. Null if not deleted or deleted by system. (Relationship: User 1:N Income)"
         }
       },
       "required": [
         "id",
         "organizationId",
         "categoryId",
-        "bankAccountId",
         "amount",
-        "transactionDate",
+        "date",
         "description",
-        "source"
+        "recordedByUserId",
+        "isDeleted"
       ]
     },
     "Expense": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Expense",
       "type": "object",
-      "description": "Represents an individual expense transaction for an organization.",
+      "description": "Represents a single expense transaction recorded for an organization.",
       "properties": {
         "id": {
           "type": "string",
@@ -233,144 +225,147 @@
         },
         "organizationId": {
           "type": "string",
-          "description": "Reference to the Organization that incurred this expense. (Relationship: Organization 1:N Expense)"
+          "description": "Reference to the Organization this expense belongs to. (Relationship: Organization 1:N Expense)"
         },
         "categoryId": {
           "type": "string",
-          "description": "Reference to the Category that classifies this expense. (Relationship: Category 1:N Expense)"
-        },
-        "bankAccountId": {
-          "type": "string",
-          "description": "Reference to the BankAccount from which this expense was paid. (Relationship: BankAccount 1:N Expense)"
+          "description": "Reference to the Category this expense falls under. (Relationship: Category 1:N Expense)"
         },
         "amount": {
           "type": "number",
-          "description": "The amount of the expense incurred."
+          "description": "The monetary amount of the expense."
         },
-        "transactionDate": {
+        "date": {
           "type": "string",
-          "description": "The date and time the expense was incurred.",
+          "description": "The date when the expense was incurred.",
           "format": "date-time"
         },
         "description": {
           "type": "string",
-          "description": "A detailed description of the expense or its purpose."
+          "description": "A detailed description of the expense entry."
         },
         "vendor": {
           "type": "string",
-          "description": "The vendor or recipient of the expense payment."
+          "description": "The vendor or recipient of the expense."
+        },
+        "recordedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who recorded this expense entry. (Relationship: User 1:N Expense)"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the expense entry has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the expense entry was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this expense entry. Null if not deleted or deleted by system. (Relationship: User 1:N Expense)"
         }
       },
       "required": [
         "id",
         "organizationId",
         "categoryId",
-        "bankAccountId",
         "amount",
-        "transactionDate",
+        "date",
         "description",
-        "vendor"
+        "recordedByUserId",
+        "isDeleted"
       ]
     },
-    "Donor": {
+    "MonthlyDonation": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Donor",
+      "title": "MonthlyDonation",
       "type": "object",
-      "description": "Represents an individual or entity that provides donations to an organization.",
+      "description": "Tracks recurring monthly (or other frequency) donations from individual donors to an organization.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Donor entity."
+          "description": "Unique identifier for the MonthlyDonation entity."
         },
         "organizationId": {
           "type": "string",
-          "description": "Reference to the Organization this donor contributes to. (Relationship: Organization 1:N Donor)"
+          "description": "Reference to the Organization receiving the donation. (Relationship: Organization 1:N MonthlyDonation)"
         },
-        "name": {
+        "donorName": {
           "type": "string",
-          "description": "The full name or organization name of the donor."
+          "description": "The name of the donor."
         },
-        "email": {
-          "type": "string",
-          "description": "The email address of the donor for communication.",
-          "format": "email"
-        },
-        "phone": {
-          "type": "string",
-          "description": "The phone number of the donor."
-        },
-        "activeYears": {
-          "type": "array",
-          "description": "List of years this donor is active in the matrix.",
-          "items": { "type": "number" }
-        }
-      },
-      "required": [
-        "id",
-        "organizationId",
-        "name"
-      ]
-    },
-    "RecurringDonationPledge": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "RecurringDonationPledge",
-      "type": "object",
-      "description": "Represents a commitment from a donor to make recurring donations.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the RecurringDonationPledge entity."
-        },
-        "donorId": {
-          "type": "string",
-          "description": "Reference to the Donor making this pledge. (Relationship: Donor 1:N RecurringDonationPledge)"
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization receiving this pledge. (Relationship: Organization 1:N RecurringDonationPledge)"
-        },
-        "amountPerPeriod": {
+        "amount": {
           "type": "number",
-          "description": "The amount pledged for each recurring period."
+          "description": "The amount of each recurring donation."
         },
         "frequency": {
           "type": "string",
-          "description": "The frequency of the recurring donation (e.g., 'monthly', 'quarterly', 'yearly').",
+          "description": "The frequency of the recurring donation (e.g., 'monthly', 'quarterly', 'annually', 'weekly').",
           "items": {
             "type": "string"
           }
         },
         "startDate": {
           "type": "string",
-          "description": "The date when the recurring donations are expected to start.",
+          "description": "The date when the recurring donation started.",
           "format": "date-time"
         },
         "endDate": {
           "type": "string",
-          "description": "Optional: The date when the recurring donations are expected to end.",
+          "description": "Optional: The date when the recurring donation is scheduled to end. Null if ongoing.",
           "format": "date-time"
         },
-        "nextPaymentDate": {
+        "lastDonationDate": {
           "type": "string",
-          "description": "The next scheduled date for a donation payment from this pledge.",
+          "description": "The date of the last successful donation.",
           "format": "date-time"
+        },
+        "nextDonationDate": {
+          "type": "string",
+          "description": "The scheduled date for the next donation.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "Additional notes or description about the donation."
+        },
+        "recordedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who recorded this monthly donation setup. (Relationship: User 1:N MonthlyDonation)"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the monthly donation record has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the monthly donation record was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this monthly donation record. Null if not deleted or deleted by system. (Relationship: User 1:N MonthlyDonation)"
         }
       },
       "required": [
         "id",
-        "donorId",
         "organizationId",
-        "amountPerPeriod",
+        "donorName",
+        "amount",
         "frequency",
         "startDate",
-        "nextPaymentDate"
+        "lastDonationDate",
+        "nextDonationDate",
+        "recordedByUserId",
+        "isDeleted"
       ]
     },
     "Liability": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Liability",
       "type": "object",
-      "description": "Represents a financial obligation or debt owed by an organization.",
+      "description": "Represents a financial obligation or debt for an organization.",
       "properties": {
         "id": {
           "type": "string",
@@ -378,140 +373,190 @@
         },
         "organizationId": {
           "type": "string",
-          "description": "Reference to the Organization that holds this liability. (Relationship: Organization 1:N Liability)"
+          "description": "Reference to the Organization this liability belongs to. (Relationship: Organization 1:N Liability)"
         },
-        "personOrOrganizationName": {
+        "name": {
           "type": "string",
-          "description": "The name of the person or organization to whom the liability is owed."
+          "description": "A descriptive name for the liability (e.g., 'Loan Payment', 'Accounts Payable')."
         },
-        "description": {
-          "type": "string",
-          "description": "A detailed description of the liability (e.g., 'Loan from Bank X', 'Outstanding Invoice')."
-        },
-        "originalAmount": {
+        "amount": {
           "type": "number",
-          "description": "The initial or original amount of the liability."
-        },
-        "currentBalance": {
-          "type": "number",
-          "description": "The current outstanding balance of the liability."
-        },
-        "issueDate": {
-          "type": "string",
-          "description": "The date when the liability was incurred or issued.",
-          "format": "date-time"
+          "description": "The total monetary amount of the liability."
         },
         "dueDate": {
           "type": "string",
           "description": "The date by which the liability is due.",
           "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the liability."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the liability (e.g., 'Pending', 'Paid', 'Overdue', 'Partial Payment').",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recordedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who recorded this liability. (Relationship: User 1:N Liability)"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the liability entry has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the liability entry was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this liability entry. Null if not deleted or deleted by system. (Relationship: User 1:N Liability)"
         }
       },
       "required": [
         "id",
         "organizationId",
-        "personOrOrganizationName",
-        "description",
-        "originalAmount",
-        "currentBalance",
-        "issueDate",
-        "dueDate"
+        "name",
+        "amount",
+        "dueDate",
+        "status",
+        "recordedByUserId",
+        "isDeleted"
       ]
     },
-    "LiabilityPayment": {
+    "BankAccount": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "LiabilityPayment",
+      "title": "BankAccount",
       "type": "object",
-      "description": "Records an individual payment made towards a specific liability.",
+      "description": "Represents a bank account associated with an organization, used for tracking bank transactions and balances.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the LiabilityPayment entity."
+          "description": "Unique identifier for the BankAccount entity."
         },
-        "liabilityId": {
+        "organizationId": {
           "type": "string",
-          "description": "Reference to the Liability this payment is for. (Relationship: Liability 1:N LiabilityPayment)"
+          "description": "Reference to the Organization this bank account belongs to. (Relationship: Organization 1:N BankAccount)"
         },
-        "bankAccountId": {
+        "name": {
           "type": "string",
-          "description": "Reference to the BankAccount from which this payment was made. (Relationship: BankAccount 1:N LiabilityPayment)"
+          "description": "A descriptive name for the bank account (e.g., 'Main Checking', 'Savings')."
         },
-        "paymentDate": {
+        "bankName": {
           "type": "string",
-          "description": "The date and time the payment was made.",
+          "description": "The name of the bank where the account is held."
+        },
+        "accountNumberLast4": {
+          "type": "string",
+          "description": "The last four digits of the bank account number for identification purposes, adhering to security best practices."
+        },
+        "initialBalance": {
+          "type": "number",
+          "description": "The initial balance of the account when it was added to the system."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency of the bank account (e.g., 'USD', 'EUR', 'GBP')."
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the bank account record has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the bank account record was moved to trash. Null if not deleted.",
           "format": "date-time"
         },
-        "amountPaid": {
-          "type": "number",
-          "description": "The amount paid towards the liability in this transaction."
-        },
-        "description": {
+        "deletedByUserId": {
           "type": "string",
-          "description": "A description or memo for the payment."
+          "description": "Reference to the User who deleted this bank account record. Null if not deleted or deleted by system. (Relationship: User 1:N BankAccount)"
         }
       },
       "required": [
         "id",
-        "liabilityId",
-        "bankAccountId",
-        "paymentDate",
-        "amountPaid"
+        "organizationId",
+        "name",
+        "bankName",
+        "accountNumberLast4",
+        "initialBalance",
+        "currency",
+        "isDeleted"
       ]
     },
     "BankTransaction": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "BankTransaction",
       "type": "object",
-      "description": "Represents a raw transaction imported from a bank statement, which can be linked to internal financial records.",
+      "description": "Represents an individual transaction recorded for a bank account within an organization.",
       "properties": {
         "id": {
           "type": "string",
           "description": "Unique identifier for the BankTransaction entity."
         },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to the Organization this bank transaction belongs to. (Relationship: Organization 1:N BankTransaction)"
+        },
         "bankAccountId": {
           "type": "string",
-          "description": "Reference to the BankAccount this transaction belongs to. (Relationship: BankAccount 1:N BankTransaction)"
-        },
-        "transactionDate": {
-          "type": "string",
-          "description": "The date and time the transaction occurred according to the bank.",
-          "format": "date-time"
-        },
-        "description": {
-          "type": "string",
-          "description": "The description of the transaction provided by the bank."
-        },
-        "amount": {
-          "type": "number",
-          "description": "The amount of the transaction. Positive for credits (deposits), negative for debits (withdrawals/payments)."
+          "description": "Reference to the BankAccount this transaction is associated with. (Relationship: BankAccount 1:N BankTransaction)"
         },
         "transactionType": {
           "type": "string",
-          "description": "The type of transaction (e.g., 'debit', 'credit').",
+          "description": "The type of the bank transaction (e.g., 'Deposit', 'Withdrawal', 'Transfer', 'Fee', 'Interest').",
           "items": {
             "type": "string"
           }
         },
-        "relatedIncomeId": {
-          "type": "string",
-          "description": "Optional: Reference to an Income entry if this bank transaction corresponds to a recorded income. (Relationship: Income 1:1 BankTransaction)"
+        "amount": {
+          "type": "number",
+          "description": "The monetary amount of the transaction."
         },
-        "relatedExpenseId": {
+        "date": {
           "type": "string",
-          "description": "Optional: Reference to an Expense entry if this bank transaction corresponds to a recorded expense. (Relationship: Expense 1:1 BankTransaction)"
+          "description": "The date and time when the transaction occurred.",
+          "format": "date-time"
         },
-        "relatedLiabilityPaymentId": {
+        "description": {
           "type": "string",
-          "description": "Optional: Reference to a LiabilityPayment entry if this bank transaction corresponds to a liability payment. (Relationship: LiabilityPayment 1:1 BankTransaction)"
+          "description": "A description or memo for the transaction."
+        },
+        "referenceNumber": {
+          "type": "string",
+          "description": "A unique reference number for the bank transaction (e.g., check number, bank statement ID)."
+        },
+        "recordedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who recorded this bank transaction. (Relationship: User 1:N BankTransaction)"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the bank transaction entry has been logically deleted and moved to trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "description": "Timestamp when the bank transaction entry was moved to trash. Null if not deleted.",
+          "format": "date-time"
+        },
+        "deletedByUserId": {
+          "type": "string",
+          "description": "Reference to the User who deleted this bank transaction entry. Null if not deleted or deleted by system. (Relationship: User 1:N BankTransaction)"
         }
       },
       "required": [
         "id",
+        "organizationId",
         "bankAccountId",
-        "transactionDate",
-        "description",
+        "transactionType",
         "amount",
-        "transactionType"
+        "date",
+        "description",
+        "recordedByUserId",
+        "isDeleted"
       ]
     }
   },
@@ -524,13 +569,29 @@
   "firestore": {
     "structure": [
       {
+        "path": "/globalAdmins/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user IDs of global administrators for role-based access control. Existence of a document at this path grants global admin privileges to the {userId}. This collection prioritizes existence over content for security rule enforcement."
+        }
+      },
+      {
         "path": "/users/{userId}",
         "definition": {
           "entityName": "User",
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles. Access is private to the user themselves (owner-based access)."
+          "description": "Stores user profiles including their associated organization IDs. Does not contain sensitive authentication data. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, typically matching Firebase Authentication UID."
+            }
+          ]
         }
       },
       {
@@ -540,17 +601,13 @@
           "schema": {
             "$ref": "#/backend/entities/Organization"
           },
-          "description": "Stores organization-specific details. Includes a denormalized 'members' map (e.g., {uid: 'role'}) for authorization independence, managed by Cloud Functions reacting to UserOrganizationRole changes. This map defines who has access to the organization and its subcollections."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/userOrganizationRoles/{userOrganizationRoleId}",
-        "definition": {
-          "entityName": "UserOrganizationRole",
-          "schema": {
-            "$ref": "#/backend/entities/UserOrganizationRole"
-          },
-          "description": "Defines a user's role within a specific organization. Changes to this collection trigger updates to the 'members' map in the parent Organization document."
+          "description": "Stores main organization data. Includes 'ownerUserId' and a 'members' map (e.g., {uid: \"role\"}) for granular access control within the organization. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the organization."
+            }
+          ]
         }
       },
       {
@@ -560,27 +617,37 @@
           "schema": {
             "$ref": "#/backend/entities/Category"
           },
-          "description": "User-defined financial categories for income or expenses, scoped to an organization. Includes denormalized 'organizationId' for authorization independence."
+          "description": "Stores custom financial categories for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "categoryId",
+              "description": "The unique identifier of the category."
+            }
+          ]
         }
       },
       {
-        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}",
-        "definition": {
-          "entityName": "BankAccount",
-          "schema": {
-            "$ref": "#/backend/entities/BankAccount"
-          },
-          "description": "Bank account details for an organization. Includes denormalized 'organizationId' for authorization independence."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/income/{incomeId}",
+        "path": "/organizations/{organizationId}/incomes/{incomeId}",
         "definition": {
           "entityName": "Income",
           "schema": {
             "$ref": "#/backend/entities/Income"
           },
-          "description": "Records individual income transactions for an organization. Includes denormalized 'organizationId' for authorization independence."
+          "description": "Stores individual income transactions for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "incomeId",
+              "description": "The unique identifier of the income transaction."
+            }
+          ]
         }
       },
       {
@@ -590,27 +657,37 @@
           "schema": {
             "$ref": "#/backend/entities/Expense"
           },
-          "description": "Records individual expense transactions for an organization. Includes denormalized 'organizationId' for authorization independence."
+          "description": "Stores individual expense transactions for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "expenseId",
+              "description": "The unique identifier of the expense transaction."
+            }
+          ]
         }
       },
       {
-        "path": "/organizations/{organizationId}/donors/{donorId}",
+        "path": "/organizations/{organizationId}/monthlyDonations/{monthlyDonationId}",
         "definition": {
-          "entityName": "Donor",
+          "entityName": "MonthlyDonation",
           "schema": {
-            "$ref": "#/backend/entities/Donor"
+            "$ref": "#/backend/entities/MonthlyDonation"
           },
-          "description": "Records donors contributing to an organization. Includes denormalized 'organizationId' for authorization independence."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/recurringDonationPledges/{recurringDonationPledgeId}",
-        "definition": {
-          "entityName": "RecurringDonationPledge",
-          "schema": {
-            "$ref": "#/backend/entities/RecurringDonationPledge"
-          },
-          "description": "Records recurring donation pledges made to an organization. Includes denormalized 'organizationId' for authorization independence."
+          "description": "Tracks recurring monthly donation setups for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "monthlyDonationId",
+              "description": "The unique identifier of the monthly donation record."
+            }
+          ]
         }
       },
       {
@@ -620,17 +697,37 @@
           "schema": {
             "$ref": "#/backend/entities/Liability"
           },
-          "description": "Records financial obligations or debts of an organization. Modified as per user request (removed category, added person/organization name). Includes denormalized 'organizationId' for authorization independence."
+          "description": "Stores financial liabilities for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "liabilityId",
+              "description": "The unique identifier of the liability."
+            }
+          ]
         }
       },
       {
-        "path": "/organizations/{organizationId}/liabilities/{liabilityId}/payments/{liabilityPaymentId}",
+        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}",
         "definition": {
-          "entityName": "LiabilityPayment",
+          "entityName": "BankAccount",
           "schema": {
-            "$ref": "#/backend/entities/LiabilityPayment"
+            "$ref": "#/backend/entities/BankAccount"
           },
-          "description": "Records individual payments made towards a specific liability. Includes denormalized 'organizationId' (from its parent Liability) for authorization independence."
+          "description": "Stores bank account details for an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "bankAccountId",
+              "description": "The unique identifier of the bank account."
+            }
+          ]
         }
       },
       {
@@ -640,10 +737,40 @@
           "schema": {
             "$ref": "#/backend/entities/BankTransaction"
           },
-          "description": "Stores raw bank transaction data linked to a specific bank account. Includes denormalized 'organizationId' (from its parent BankAccount) for authorization independence."
+          "description": "Stores individual bank transactions associated with a specific bank account within an organization. Includes denormalized 'organizationOwnerId' and 'organizationMembers' map for authorization independence. 'isDeleted', 'deletedAt', 'deletedByUserId' fields are managed in the /trashItems collection via logical deletion.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the parent organization."
+            },
+            {
+              "name": "bankAccountId",
+              "description": "The unique identifier of the parent bank account."
+            },
+            {
+              "name": "bankTransactionId",
+              "description": "The unique identifier of the bank transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/trashItems/{trashItemId}",
+        "definition": {
+          "entityName": "TrashItem",
+          "schema": {
+            "$ref": "#/backend/entities/TrashItem"
+          },
+          "description": "A top-level collection for all logically deleted entities (users, organizations, or any sub-entity). Documents here contain the full original entity data, along with metadata about its deletion, the user who deleted it, and an expiry timestamp. Access is restricted to Global Administrators only.",
+          "params": [
+            {
+              "name": "trashItemId",
+              "description": "The unique identifier for the trashed item."
+            }
+          ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to be highly secure, scalable, and debuggable, adhering strictly to the core design principles. The primary pattern organizes all financial data under specific organizations, reflecting the multi-organization nature of GreenByte Financials.\n\n**Authorization Independence (CRITICAL):**\n1.  **Organization Membership Denormalization:** Each `Organization` document (`/organizations/{organizationId}`) will contain a denormalized `members` map (e.g., `members: { 'uid1': 'admin', 'uid2': 'viewer' }`). This map is maintained by Cloud Functions that listen to changes in the `userOrganizationRoles` subcollection. This allows security rules to check membership and roles directly on the `Organization` document using a single `get()` operation per request for the organization's ACL, rather than querying multiple `UserOrganizationRole` documents or relying on complex hierarchical `get()` calls for every data access within the organization.\n2.  **`organizationId` Denormalization:** All documents belonging to an organization's financial data (e.g., `Category`, `BankAccount`, `Income`, `Expense`, `Donor`, `RecurringDonationPledge`, `Liability`, `LiabilityPayment`, `BankTransaction`) explicitly include their respective `organizationId` field. This denormalization ensures that any document's authorization can be determined by matching `request.auth.uid` against the `members` map of the identified `organizationId`, without needing to retrieve parent documents (like `BankAccount` for a `BankTransaction`, or `Liability` for a `LiabilityPayment`) to ascertain the organizational context. This enables robust atomic operations and simplifies rule logic considerably.\n\n**QAPs (Rules are not Filters):**\n*   The structure directly supports secure `list` operations by enforcing clear data ownership. For any collection within an organization (e.g., `/organizations/{organizationId}/income`), security rules can apply a single, clear check: `allow read: if request.auth.uid in get(/databases/$(database)/documents/organizations/$(organizationId)).data.members;`. Since the `organizationId` is part of the path, queries are naturally scoped to a specific organization. The denormalized `organizationId` within each document (e.g., in `Income`, `Expense`, `LiabilityPayment`, `BankTransaction`) also allows for efficient and secure collection group queries (if enabled), where client-side queries can filter by `organizationId`, and rules can then confirm access without needing to `get()` parent documents.\n\n**Structural Segregation:**\n*   Data is segregated by its security posture. `users/{userId}` is private to the user. All other business-related data is scoped under `organizations/{organizationId}/...`, ensuring that all documents within these subcollections share common access requirements (membership in the specific organization), with roles defining granular permissions. This prevents mixing data with different access needs in the same collection, simplifying security rules.\n\n**User Request Implementations:**\n*   The `Liability` entity has been modified to remove `categoryId` and include `personOrOrganizationName` as requested.\n*   The new `LiabilityPayment` functionality is implemented as a subcollection `/organizations/{organizationId}/liabilities/{liabilityId}/payments/{liabilityPaymentId}`, providing a clear hierarchy for managing payments against specific liabilities. Each `LiabilityPayment` document will also include `organizationId` for authorization independence.\n*   `BankTransaction` also includes `organizationId` for direct organizational context, similar to `LiabilityPayment`.\n\nThis design ensures that security rules are straightforward, explicit, and performant, avoiding complex chained `get()` operations and supporting transactional integrity."
+    "reasoning": "The Firestore structure for GreenByte Financials is designed with a strong emphasis on Authorization Independence, Structural Segregation, and adherence to Query-able Access Patterns (QAPs) to ensure secure, scalable, and debuggable security rules. All entity schemas inherently include `id`, which is a string type and is used as the document ID.\n\n**1. Authorization Independence via Denormalization (Mandate A):**\n   - For all organization-scoped entities (Categories, Income, Expense, MonthlyDonation, Liability, BankAccount, BankTransaction), the authorization context from the parent Organization (`organizationOwnerId` and `organizationMembers` map) is explicitly denormalized into each subcollection document. This eliminates the need for `get()` calls in security rules to check parent documents, thus preventing broken atomic operations and simplifying rule logic. Rules can directly check `resource.data.organizationOwnerId == request.auth.uid` or `request.auth.uid in resource.data.organizationMembers`.\n\n**2. Structural Segregation for Homogeneous Security Posture (Mandate B):**\n   - A dedicated top-level collection, `/globalAdmins`, is used to store user IDs of Global Administrators. Access to this collection is limited to authenticated users, and its existence is checked for global admin authorization (DBAC - Existence over Content).\n   - The critical 'trash page' requirement is met by introducing a new top-level collection, `/trashItems`. Instead of using an `isDeleted` flag on the original documents (which violates QAPs), documents are physically moved to this collection upon logical deletion. This creates a homogeneous security posture for active data (no deleted items) and a separate, highly restricted security posture for trash data (Global Admin only).\n\n**3. Query-able Access Patterns (QAPs) (Mandate D):**\n   - By denormalizing `organizationOwnerId` and `organizationMembers` into subcollection documents, clients can perform secure `list` operations using `where` clauses (e.g., `collection.where('organizationOwnerId', '==', request.auth.uid)` or `collection.where('organizationMembers.' + request.auth.uid, '!=', null)`). These queries align directly with the security rules, ensuring that users only receive data they are authorized to access, without relying on rules as filters.\n   - The separation of active data from `trashItems` ensures that `list` operations on active collections do not need to filter out deleted items, simplifying both client queries and security rules.\n   - Access to `/globalAdmins` is simple: if `request.auth.uid` exists as a document ID, the user is an admin. This directly supports QAPs.\n   - Access to `/trashItems` is exclusively for Global Admins, as determined by the `/globalAdmins` collection. This clear segregation means non-admins cannot even initiate a `list` query that would expose metadata about deleted items.\n\n**4. DBAC and Global Roles (Mandate C.4):**\n   - Global Admin roles are managed via document existence in the `/globalAdmins/{userId}` collection, making authorization explicit and rule logic straightforward (`get(/globalAdmins/$(request.auth.uid)).exists()`). The `role` field on the `User` entity is primarily for application logic and UI display, not for security rule enforcement of global admin status.\n\n**5. Access Modeling and Consistency (Mandate C.1, C.2, C.3, D.3):**\n   - User-owned data is primarily managed through direct `userId` matching in paths (e.g., `/users/{userId}`).\n   - Collaborative data (Organizations and their sub-entities) utilizes a `members` map (`{uid: \"role\"}`) on the `Organization` document and denormalized `organizationMembers` map on sub-entities for flexible, role-based access. This is consistent with Mandate C.3.\n   - Hierarchical paths are consistently used for `Organization` related data (`/organizations/{organizationId}/...`), providing clear ownership and scope.\n   - All wildcards are descriptive (e.g., `{organizationId}`, `{userId}`).\n\n**Impact of Trash Page Requirement:**\nTo accommodate the 'trash page' requirement, all entities (User, Organization, Category, Income, Expense, MonthlyDonation, Liability, BankAccount, BankTransaction) will have their `isDeleted`, `deletedAt`, and `deletedByUserId` fields removed from their primary schemas. Instead, when an item is 'deleted', it will be moved to the `/trashItems/{trashItemId}` collection. Each document in `/trashItems` will encapsulate the original entity's data, along with metadata about its deletion and expiry, and denormalized `organizationId`, `organizationOwnerId`, `organizationMembers` if applicable, to aid in restoration and specialized access patterns within the trash itself. This ensures that 'active' collections contain only active data, greatly simplifying rule writing and client queries for typical operations."
   }
 }
