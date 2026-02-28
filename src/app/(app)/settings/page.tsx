@@ -114,8 +114,16 @@ const headingFormSchema = z.object({
   lines: z.array(headingLineSchema),
 });
 
+const customPaletteFormSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters.'),
+  background: z.string().startsWith('#', 'Must be a hex color'),
+  card: z.string().startsWith('#', 'Must be a hex color'),
+  primary: z.string().startsWith('#', 'Must be a hex color'),
+});
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
+type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
 
 const availablePageIds = [
     '/dashboard',
@@ -227,7 +235,6 @@ function ManageHeadingDialog({
     if (organization?.reportHeadingLines && organization.reportHeadingLines.length > 0) {
       form.reset({ lines: organization.reportHeadingLines });
     } else {
-      // Legacy fallback or default
       form.reset({
         lines: [
           { text: organization?.name || "", fontSize: 18, isBold: true, spacing: 5, isArabic: false },
@@ -303,7 +310,6 @@ function ManageHeadingDialog({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-6 text-xs bg-muted/30 p-2 rounded-md">
-                          {/* Font Size */}
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Size</Label>
                             <FormField
@@ -317,7 +323,6 @@ function ManageHeadingDialog({
                             />
                           </div>
 
-                          {/* Bold */}
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Bold</Label>
                             <FormField
@@ -335,7 +340,6 @@ function ManageHeadingDialog({
                             />
                           </div>
 
-                          {/* Spacing */}
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Space Below (mm)</Label>
                             <FormField
@@ -349,7 +353,6 @@ function ManageHeadingDialog({
                             />
                           </div>
 
-                          {/* Arabic */}
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Arabic Font</Label>
                             <FormField
@@ -546,7 +549,6 @@ export default function SettingsPage() {
     const existingPalettes = userData?.appearance?.customPalettes || [];
     const updatedPalettes = existingPalettes.filter(p => p.id !== id);
     
-    // If the deleted palette was active, revert to green preset
     const activeColor = userData?.appearance?.color === id ? 'green' : userData?.appearance?.color;
 
     updateDoc(userRef, { 
@@ -664,7 +666,6 @@ export default function SettingsPage() {
       <PageHeader title="Settings" description="Manage your account, organization, and look and feel." />
       <div className="space-y-6">
         
-        {/* Appearance Card */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
@@ -672,7 +673,6 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-12">
             
-            {/* Fonts */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> Typography</div>
               <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
@@ -692,7 +692,6 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Colors Preset */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Preset Palettes</div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -719,7 +718,6 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Custom Palettes */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Your Custom Palettes</div>
@@ -764,7 +762,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Organizations Card */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -798,7 +795,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Danger Zone */}
         {isGlobalAdmin && (
           <div className="pt-10 border-t">
             <Button variant={isDangerZoneVisible ? "outline" : "destructive"} onClick={() => isDangerZoneVisible ? setIsDangerZoneVisible(false) : setShowDangerConfirm(true)} className="font-bold">
@@ -829,12 +825,11 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* Custom Palette Dialog */}
       <Dialog open={customPaletteDialogOpen} onOpenChange={setCustomPaletteDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create Custom Palette</DialogTitle>
-            <DialogDescription>Define your own 3-color environment. The system will automatically calculate contrast colors.</DialogDescription>
+            <DialogDescription>Define your own 3-color environment.</DialogDescription>
           </DialogHeader>
           <Form {...paletteForm}>
             <form onSubmit={paletteForm.handleSubmit(handleAddCustomPalette)} className="space-y-4">
@@ -843,13 +838,13 @@ export default function SettingsPage() {
               )} />
               <div className="grid grid-cols-3 gap-4">
                 <FormField control={paletteForm.control} name="background" render={({ field }) => (
-                  <FormItem><FormLabel>Background</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Background</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
                 <FormField control={paletteForm.control} name="card" render={({ field }) => (
-                  <FormItem><FormLabel>Card</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Card</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
                 <FormField control={paletteForm.control} name="primary" render={({ field }) => (
-                  <FormItem><FormLabel>Primary</Label><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
+                  <FormItem><FormLabel>Primary</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
               </div>
               <DialogFooter><Button type="submit">Create Palette</Button></DialogFooter>
