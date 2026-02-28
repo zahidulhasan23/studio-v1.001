@@ -49,7 +49,7 @@ import {
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
-import { collection, query, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, doc, updateDoc, addDoc } from 'firebase/firestore';
 import type { BankAccount, Liability, Income, Expense } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -106,8 +106,12 @@ export default function BalanceSheetPage() {
   const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
 
   const stats = useMemo(() => {
-    const cashAcc = bankData?.find(b => b.accountName.toLowerCase().includes('cash'));
-    const bankAccs = bankData?.filter(b => !b.accountName.toLowerCase().includes('cash')) || [];
+    // Robust search for the cash account
+    const cashAcc = bankData?.find(b => 
+      b.accountName.toLowerCase().includes('cash') || 
+      b.bankName.toLowerCase().includes('physical')
+    );
+    const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
     
     const totalCash = cashAcc?.currentBalance || 0;
     const totalBank = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
@@ -163,19 +167,32 @@ export default function BalanceSheetPage() {
   const handleOpenEditCash = () => {
     if (stats.cashAcc) {
       form.reset({ amount: stats.cashAcc.currentBalance.toString() });
-      setIsEditDialogOpen(true);
+    } else {
+      form.reset({ amount: '0' });
     }
+    setIsEditDialogOpen(true);
   };
 
   const onCashSubmit = async (values: CashFormValues) => {
-    if (!firestore || !userData?.organizationId || !stats.cashAcc) return;
+    if (!firestore || !userData?.organizationId) return;
     
     setIsSubmitting(true);
-    const docRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, stats.cashAcc.id);
     
     try {
-      await updateDoc(docRef, { currentBalance: Number(values.amount) });
-      toast({ title: 'Balance Adjusted', description: 'The initial cash balance has been updated.' });
+      if (stats.cashAcc) {
+        const docRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, stats.cashAcc.id);
+        await updateDoc(docRef, { currentBalance: Number(values.amount) });
+      } else {
+        // Create default Cash account if missing
+        await addDoc(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`), {
+          organizationId: userData.organizationId,
+          accountName: 'Cash in Hand',
+          bankName: 'Physical Cash',
+          lastFourDigits: '0000',
+          currentBalance: Number(values.amount)
+        });
+      }
+      toast({ title: 'Balance Adjusted', description: 'The cash balance has been updated.' });
       setIsEditDialogOpen(false);
     } catch (error) {
       console.error(error);
