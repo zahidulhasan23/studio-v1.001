@@ -119,7 +119,7 @@ export default function BalanceSheetPage() {
     );
     const initialCash = cashAcc?.currentBalance || 0;
 
-    // Bank Balances (These are maintained via increment in transactions page)
+    // Bank Balances
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
     const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
     
@@ -131,11 +131,13 @@ export default function BalanceSheetPage() {
     const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
     const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
 
-    // FORMULA: Cash in Hand = (initial + total income + withdraw to cash) - (total expense + deposit from cash)
-    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits);
+    // Liability
+    const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
+
+    // REQUESTED FORMULA: Cash in Hand = (Base + Income + Withdraw) - (Exp + Deposit) + Net Liability
+    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits) + totalLiabilities;
     
     const totalLiquidity = cashInHand + netBankBalance;
-    const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
     const netPosition = totalLiquidity - totalLiabilities;
 
     // Category breakdown
@@ -208,7 +210,7 @@ export default function BalanceSheetPage() {
           currentBalance: Number(values.amount)
         });
       }
-      toast({ title: 'Balance Adjusted', description: 'The cash starting balance has been updated.' });
+      toast({ title: 'Balance Adjusted', description: 'The base cash balance has been updated.' });
       setIsEditDialogOpen(false);
     } catch (error) {
       console.error(error);
@@ -237,7 +239,7 @@ export default function BalanceSheetPage() {
         {isGlobalAdmin && (
           <Button variant="outline" onClick={handleOpenEditCash}>
             <Pencil className="mr-2 h-4 w-4" />
-            Adjust Initial Cash
+            Adjust Base Cash
           </Button>
         )}
       </PageHeader>
@@ -245,7 +247,7 @@ export default function BalanceSheetPage() {
       <div className="space-y-6">
         {/* Standing Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="bg-primary/5 border-primary/20">
+          <Card className="bg-primary/5 border-primary/20 shadow-md">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Total Liquidity</CardDescription>
               <CardTitle className="text-xl font-bold text-primary flex items-center justify-between">
@@ -255,7 +257,7 @@ export default function BalanceSheetPage() {
               <p className="text-[10px] text-muted-foreground">Calculated Cash + Bank Balance</p>
             </CardHeader>
           </Card>
-          <Card>
+          <Card className="shadow-sm border-l-4 border-l-primary">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Cash in Hand</CardDescription>
               <CardTitle className="text-xl font-bold flex items-center justify-between">
@@ -264,7 +266,7 @@ export default function BalanceSheetPage() {
               </CardTitle>
               <div className="flex items-center gap-1 text-[9px] text-muted-foreground mt-1">
                 <Calculator className="h-2 w-2" />
-                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit)</span>
+                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit) + Liability</span>
               </div>
             </CardHeader>
           </Card>
@@ -277,7 +279,7 @@ export default function BalanceSheetPage() {
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="bg-destructive/5 border-destructive/20">
+          <Card className="bg-destructive/5 border-destructive/20 border-l-4 border-l-destructive">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider text-destructive">Net Liability</CardDescription>
               <CardTitle className="text-xl font-bold text-destructive flex items-center justify-between">
@@ -292,11 +294,11 @@ export default function BalanceSheetPage() {
         <div className="grid gap-6 md:grid-cols-2">
           {/* Income Summary */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 border-b">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Income Activity</CardTitle>
+                  <CardTitle className="text-lg">Lifetime Income Activity</CardTitle>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-muted-foreground uppercase font-bold">Total</p>
@@ -304,7 +306,7 @@ export default function BalanceSheetPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -331,11 +333,11 @@ export default function BalanceSheetPage() {
 
           {/* Expense Summary */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 border-b">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <TrendingDown className="h-5 w-5 text-destructive" />
-                  <CardTitle className="text-lg">Expense Activity</CardTitle>
+                  <CardTitle className="text-lg">Lifetime Expense Activity</CardTitle>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-muted-foreground uppercase font-bold">Total</p>
@@ -343,7 +345,7 @@ export default function BalanceSheetPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -369,7 +371,7 @@ export default function BalanceSheetPage() {
           </Card>
         </div>
 
-        {/* Balance Sheet Core Details */}
+        {/* Assets and Recurring Revenue Breakdown */}
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Assets Breakdown */}
           <Card>
@@ -391,7 +393,7 @@ export default function BalanceSheetPage() {
                 <TableBody>
                   <TableRow className="bg-primary/5 font-semibold">
                     <TableCell className="flex items-center gap-2 text-xs">
-                      <Wallet className="h-3 w-3" /> Cash in Hand
+                      <Wallet className="h-3 w-3" /> Cash in Hand (Calc)
                     </TableCell>
                     <TableCell className="text-right text-primary">{formatCurrency(stats.cashInHand)}</TableCell>
                   </TableRow>
@@ -482,14 +484,14 @@ export default function BalanceSheetPage() {
         </div>
 
         {/* Final Equity Status */}
-        <Card className={stats.netPosition >= 0 ? "bg-green-50/50 border-green-200" : "bg-orange-50/50 border-orange-200"}>
-          <CardHeader className="py-4">
+        <Card className={stats.netPosition >= 0 ? "bg-green-50/50 border-green-200 shadow-lg" : "bg-orange-50/50 border-orange-200 shadow-lg"}>
+          <CardHeader className="py-6">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-xl">Net Position</CardTitle>
-                <CardDescription>Total Assets - Total Liabilities</CardDescription>
+                <CardTitle className="text-2xl font-black">Net Position</CardTitle>
+                <CardDescription>Organizational Equity: Total Assets - Total Liabilities</CardDescription>
               </div>
-              <div className={`text-3xl font-black ${stats.netPosition >= 0 ? 'text-green-700' : 'text-orange-700'}`}>
+              <div className={`text-4xl font-black ${stats.netPosition >= 0 ? 'text-green-700' : 'text-orange-700'}`}>
                 {formatCurrency(stats.netPosition)}
               </div>
             </div>
@@ -499,7 +501,7 @@ export default function BalanceSheetPage() {
         {!isGlobalAdmin && (
           <div className="flex items-center gap-2 p-4 bg-muted/50 rounded-lg border text-sm text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
-            Note: Only the Global Admin can adjust fundamental capital starting balances.
+            Note: Only the Global Admin can adjust fundamental capital base balances.
           </div>
         )}
       </div>
@@ -508,9 +510,9 @@ export default function BalanceSheetPage() {
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Adjust Cash Balance</DialogTitle>
+            <DialogTitle>Adjust Base Cash Balance</DialogTitle>
             <DialogDescription>
-              Set the current "Cash in Hand" to reflect adjusted starting capital.
+              Set the fundamental starting "Base" for cash calculations.
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -520,7 +522,7 @@ export default function BalanceSheetPage() {
                 name="amount"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>New Cash Balance</FormLabel>
+                    <FormLabel>New Base Balance</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" placeholder="0.00" {...field} />
                     </FormControl>
@@ -532,7 +534,7 @@ export default function BalanceSheetPage() {
                 <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Update Balance
+                  Update Base
                 </Button>
               </DialogFooter>
             </form>
