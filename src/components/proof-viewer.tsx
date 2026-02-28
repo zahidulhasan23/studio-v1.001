@@ -20,6 +20,7 @@ export const ProofViewer = forwardRef<ProofViewerHandle, ProofViewerProps>(({ ur
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const [initialPinch, setInitialPinch] = useState<{ distance: number; scale: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const isPdf = url.toLowerCase().includes('.pdf');
@@ -53,6 +54,45 @@ export const ProofViewer = forwardRef<ProofViewerHandle, ProofViewerProps>(({ ur
 
   const handleMouseUp = () => setIsDragging(false);
 
+  const getDistance = (touches: React.TouchList) => {
+    const [touch1, touch2] = [touches[0], touches[1]];
+    return Math.sqrt(Math.pow(touch2.clientX - touch1.clientX, 2) + Math.pow(touch2.clientY - touch1.clientY, 2));
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (isPdf) return;
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      setInitialPinch({ distance: getDistance(e.touches), scale });
+      setIsDragging(false);
+    } else if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      setIsDragging(true);
+      setStartPos({ x: touch.clientX - offset.x, y: touch.clientY - offset.y });
+      setInitialPinch(null);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (isPdf) return;
+    if (e.touches.length === 2 && initialPinch) {
+      e.preventDefault();
+      const newDistance = getDistance(e.touches);
+      const newScale = initialPinch.scale * (newDistance / initialPinch.distance);
+      setScale(Math.min(Math.max(newScale, 0.5), 5));
+    } else if (e.touches.length === 1 && isDragging) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      setOffset({ x: touch.clientX - startPos.x, y: touch.clientY - startPos.y });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (isPdf) return;
+    setIsDragging(false);
+    setInitialPinch(null);
+  };
+
   if (isPdf) {
     const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
     return (
@@ -65,17 +105,20 @@ export const ProofViewer = forwardRef<ProofViewerHandle, ProofViewerProps>(({ ur
   return (
     <div
       ref={containerRef}
-      className="w-full h-full overflow-hidden flex items-center justify-center cursor-move select-none relative bg-muted"
+      className={`w-full h-full overflow-hidden flex items-center justify-center select-none relative bg-muted ${!isPdf && (isDragging ? 'cursor-grabbing' : 'cursor-grab')}`}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
       <div
         style={{
           transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+          transition: isDragging || initialPinch ? 'none' : 'transform 0.1s ease-out',
         }}
         className="flex items-center justify-center w-full h-full"
       >
@@ -102,11 +145,11 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[95vh] p-0 flex flex-col z-[100]">
+      <DialogContent className="w-[90vw] max-w-[90vw] h-[90vh] p-0 flex flex-col z-[100]">
         <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
           <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
         </DialogHeader>
-        <div className="flex-1 overflow-hidden bg-muted">
+        <div className="flex-1 overflow-hidden bg-muted touch-none">
           <ProofViewer ref={viewerRef} url={url} />
         </div>
         <div className="p-4 border-t flex justify-between items-center bg-background">

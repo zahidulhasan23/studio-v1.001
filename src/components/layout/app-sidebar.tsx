@@ -141,6 +141,38 @@ export default function AppSidebar() {
     });
   }, [userData, isGlobalAdmin, currentOrganization]);
 
+  const activeHref = useMemo(() => {
+    const allLinks = [
+      ...filteredNavItems,
+      { href: '/profile', label: 'Profile' },
+      ...(isGlobalAdmin
+        ? [
+            { href: '/users', label: 'Users' },
+            { href: '/settings', label: 'Settings' },
+          ]
+        : []),
+    ];
+
+    const exactMatch = allLinks.find((link) => link.href === pathname);
+    if (exactMatch) {
+      return exactMatch.href;
+    }
+
+    const partialMatches = allLinks.filter(
+      (link) => pathname.startsWith(link.href) && link.href !== '/'
+    );
+
+    if (partialMatches.length > 0) {
+      return partialMatches.reduce((best, current) =>
+        current.href.length > best.href.length ? current : best
+      ).href;
+    }
+
+    if (pathname === '/') return '/dashboard';
+
+    return null;
+  }, [pathname, filteredNavItems, isGlobalAdmin]);
+
   return (
     <Sidebar collapsible="icon" className="border-r">
       {/* Desktop Toggle Button */}
@@ -198,7 +230,7 @@ export default function AppSidebar() {
               {mounted && !isUserLoading ? (
                 filteredNavItems.map((item) => (
                   <SidebarMenuItem key={item.label}>
-                    <SidebarMenuButton asChild isActive={pathname === item.href} tooltip={item.label}>
+                    <SidebarMenuButton asChild isActive={item.href === activeHref} tooltip={item.label}>
                       <Link href={item.href}>
                         <item.icon className="h-4 w-4" />
                         <span className="group-data-[state=collapsed]:hidden font-medium">{item.label}</span>
@@ -225,7 +257,7 @@ export default function AppSidebar() {
               {mounted && !isUserLoading && (
                 <>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip="Profile" isActive={pathname === '/profile'}>
+                    <SidebarMenuButton asChild tooltip="Profile" isActive={activeHref === '/profile'}>
                       <Link href="/profile">
                         <CircleUser className="h-4 w-4" />
                         <span className="truncate group-data-[state=collapsed]:hidden font-medium">{userData?.name || 'Profile'}</span>
@@ -236,7 +268,7 @@ export default function AppSidebar() {
                   {isGlobalAdmin && (
                     <>
                       <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Users" isActive={pathname === '/users'}>
+                        <SidebarMenuButton asChild tooltip="Users" isActive={activeHref === '/users'}>
                           <Link href="/users">
                             <Users className="h-4 w-4" />
                             <span className="group-data-[state=collapsed]:hidden font-medium">System Users</span>
@@ -244,7 +276,7 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                       <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
+                        <SidebarMenuButton asChild tooltip="Settings" isActive={activeHref === '/settings'}>
                           <Link href="/settings">
                             <Settings className="h-4 w-4" />
                             <span className="group-data-[state=collapsed]:hidden font-medium">System Settings</span>

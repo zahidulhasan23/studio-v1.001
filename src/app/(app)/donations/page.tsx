@@ -90,11 +90,14 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 
+const numberRegex = /^-?\d+$/;
+const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
+
 const donorFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   fatherName: z.string().optional(),
   phone: z.string().optional(),
-  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && /^-?\d+$/.test(val), {
+  monthlyAmount: z.string().refine((val) => !isNaN(Number(val)) && numberRegex.test(val), {
     message: 'Amount must be a whole number.',
   }),
   note: z.string().optional(),
@@ -104,7 +107,7 @@ const donorFormSchema = z.object({
 type DonorFormValues = z.infer<typeof donorFormSchema>;
 
 const paymentFormSchema = z.object({
-  amount: z.string().refine((val) => !isNaN(Number(val)) &&  /^-?\d+$/.test(val) && Number(val) > 0, {
+  amount: z.string().refine((val) => !isNaN(Number(val)) &&  numberRegex.test(val) && Number(val) > 0, {
     message: 'Amount must be a positive whole number.',
   }),
   date: z.string(),
@@ -244,7 +247,7 @@ export default function MonthlyDonationsPage() {
         const donorDonations = allIncome?.filter((d) => d.donorId === donor.id) || [];
 
         donorDonations.forEach((donation) => {
-          const match = donation.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
+          const match = donation.description?.match(monthYearRegex);
           if (match) {
             const mStr = match[1];
             const yStr = match[2];
@@ -562,12 +565,12 @@ export default function MonthlyDonationsPage() {
               <Table className="min-w-[1200px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[250px]">Name</TableHead>
+                    <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
                     <TableHead className="w-[100px]">Status</TableHead>
                     <TableHead className="w-[150px]">Phone</TableHead>
                     <TableHead className="text-right w-[100px]">Pledge</TableHead>
                     {months.map((m) => (
-                      <TableHead key={m} className="text-center w-[85px] px-1">{m}</TableHead>
+                      <TableHead key={m} className="text-center w-auto px-4">{m}</TableHead>
                     ))}
                     <TableHead className="text-right font-bold w-[110px] pr-4">Total</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
@@ -576,7 +579,7 @@ export default function MonthlyDonationsPage() {
                 <TableBody>
                   {donationMatrix.map((row) => (
                     <TableRow key={row.donor.id} className={`hover:bg-muted/5 transition-colors group ${row.donor.status === 'Inactive' ? 'opacity-50' : ''}`}>
-                      <TableCell className="font-semibold py-3">
+                      <TableCell className="font-semibold py-3 whitespace-nowrap">
                         <button onClick={() => {setSelectedDonor(row.donor); setIsDonorDetailsOpen(true);}} className="hover:underline text-left">
                           {row.donor.name}
                         </button>
@@ -633,8 +636,8 @@ export default function MonthlyDonationsPage() {
                   )}
                 </TableBody>
               </Table>
-            </div>
-          </div>
+            )}</div>
+          
         </CardContent>
       </Card>
 

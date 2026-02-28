@@ -618,17 +618,17 @@ export default function StudentFeesPage() {
             {allStudentsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
-              <Table className="min-w-[1400px] text-sm">
+              <Table className="min-w-[1500px] text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[100px]">ID</TableHead>
-                    <TableHead className="w-[200px]">Name</TableHead>
+                    <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
                     <TableHead className="w-[100px]">Status</TableHead>
                     <TableHead className="w-[100px]">Class</TableHead>
                     <TableHead className="w-[100px]">Roll</TableHead>
                     <TableHead className="text-right w-[100px]">Fee</TableHead>
                     {months.map((m) => (
-                      <TableHead key={m} className="text-center w-[85px] px-1">{m}</TableHead>
+                      <TableHead key={m} className="text-center w-auto px-4">{m}</TableHead>
                     ))}
                     <TableHead className="text-right font-bold w-[110px] pr-4">Total</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
@@ -638,7 +638,7 @@ export default function StudentFeesPage() {
                   {donationMatrix.map((row) => (
                     <TableRow key={row.student.id} className={`hover:bg-muted/5 transition-colors group ${row.student.status === 'Inactive' ? 'opacity-50' : ''}`}>
                       <TableCell className="text-muted-foreground">{row.student.studentId || '-'}</TableCell>
-                      <TableCell className="font-semibold py-3">
+                      <TableCell className="font-semibold py-3 whitespace-nowrap">
                         <button onClick={() => {setSelectedStudent(row.student); setIsStudentDetailsOpen(true);}} className="hover:underline text-left">
                           {row.student.name}
                         </button>
@@ -689,15 +689,15 @@ export default function StudentFeesPage() {
                   ))}
                   {donationMatrix.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={19} className="text-center py-20 text-muted-foreground">
+                      <TableCell colSpan={20} className="text-center py-20 text-muted-foreground">
                         No students found for the selected filters.
                       </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
+            )}
             </div>
-          </div>
         </CardContent>
       </Card>
 
