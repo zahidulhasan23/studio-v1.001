@@ -678,7 +678,8 @@ export default function StudentFeesPage() {
                   )}
                 </TableBody>
               </Table>
-            </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 

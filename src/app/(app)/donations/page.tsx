@@ -618,7 +618,8 @@ export default function MonthlyDonationsPage() {
                   )}
                 </TableBody>
               </Table>
-            </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
