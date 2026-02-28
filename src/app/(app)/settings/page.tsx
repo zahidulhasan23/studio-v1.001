@@ -45,6 +45,7 @@ import {
   Check,
   Layers,
   GraduationCap,
+  Settings2,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -84,7 +85,6 @@ import {
   deleteDoc, 
   doc, 
   getDocs, 
-  setDoc,
 } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -98,7 +98,14 @@ const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
 });
 
+const headingFormSchema = z.object({
+  line1: z.string().min(1, 'Line 1 is required.'),
+  line2: z.string().optional(),
+  line3: z.string().optional(),
+});
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
+type HeadingFormValues = z.infer<typeof headingFormSchema>;
 
 const availablePageIds = [
     '/dashboard',
@@ -203,6 +210,72 @@ const textures = [
   { id: 'bricks', name: 'Bricks' },
 ];
 
+function ManageHeadingDialog({
+  isOpen,
+  onOpenChange,
+  organization,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  organization: Organization | null;
+}) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const form = useForm<HeadingFormValues>({
+    resolver: zodResolver(headingFormSchema),
+    defaultValues: {
+      line1: '',
+      line2: '',
+      line3: '',
+    },
+  });
+
+  useEffect(() => {
+    if (organization?.reportHeading) {
+      form.reset(organization.reportHeading);
+    } else {
+      form.reset({ line1: organization?.name || '', line2: '', line3: '' });
+    }
+  }, [organization, form]);
+
+  const onSubmit = (data: HeadingFormValues) => {
+    if (!firestore || !organization) return;
+    updateDoc(doc(firestore, 'organizations', organization.id), { reportHeading: data })
+      .then(() => {
+        toast({ title: 'Heading Updated', description: 'The custom heading for reports has been saved.' });
+        onOpenChange(false);
+      });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Manage Report Heading</DialogTitle>
+          <DialogDescription>Set the header content for all PDF reports generated for {organization?.name}.</DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField control={form.control} name="line1" render={({ field }) => (
+              <FormItem><FormLabel>Line 1 (Main Title)</FormLabel><FormControl><Input placeholder="e.g. GreenByte Financials" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="line2" render={({ field }) => (
+              <FormItem><FormLabel>Line 2 (Sub-heading/Address)</FormLabel><FormControl><Input placeholder="e.g. 123 Finance St, Dhaka" {...field} /></FormControl></FormItem>
+            )} />
+            <FormField control={form.control} name="line3" render={({ field }) => (
+              <FormItem><FormLabel>Line 3 (Contact/Other)</FormLabel><FormControl><Input placeholder="e.g. Email: info@greenbyte.com" {...field} /></FormControl></FormItem>
+            )} />
+            <DialogFooter>
+              <Button type="submit">Save Heading</Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ManagePagesDialog({
   isOpen,
   onOpenChange,
@@ -279,6 +352,9 @@ export default function SettingsPage() {
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
+  
+  const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
+  const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
   const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
@@ -321,6 +397,7 @@ export default function SettingsPage() {
   const handleEdit = (org: Organization) => { setDialogMode('edit'); setCurrentOrganization(org); setDialogOpen(true); };
   const handleDeleteConfirm = (org: Organization) => { setCurrentOrganization(org); setDeleteDialogOpen(true); };
   const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
+  const handleManageHeading = (org: Organization) => { setHeadingDialogOrg(org); setHeadingDialogOpen(true); };
 
   const onSubmit = (values: OrgFormValues) => {
     if (!firestore || !user) return;
@@ -330,19 +407,18 @@ export default function SettingsPage() {
         name: values.name, 
         logo: 'Landmark',
         activePages: availablePageIds,
-        members: { [user.uid]: 'Admin' } // Add creator as admin
+        members: { [user.uid]: 'Admin' }
       };
       addDoc(collection(firestore, 'organizations'), orgData)
         .then(() => {
           toast({ title: 'Organization added', description: `${values.name} has been created.` });
         })
         .catch((serverError) => {
-          const permissionError = new FirestorePermissionError({
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: 'organizations',
             operation: 'create',
             requestResourceData: orgData,
-          });
-          errorEmitter.emit('permission-error', permissionError);
+          }));
         });
     } else if (currentOrganization) {
       const docRef = doc(firestore, 'organizations', currentOrganization.id);
@@ -352,12 +428,11 @@ export default function SettingsPage() {
           toast({ title: 'Organization updated', description: 'Your changes have been saved.' });
         })
         .catch((serverError) => {
-          const permissionError = new FirestorePermissionError({
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: docRef.path,
             operation: 'update',
             requestResourceData: dataToSave,
-          });
-          errorEmitter.emit('permission-error', permissionError);
+          }));
         });
     }
     setDialogOpen(false);
@@ -486,7 +561,10 @@ export default function SettingsPage() {
                     <TableCell className="font-semibold">{org.name}</TableCell>
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
-                        <Button variant="outline" onClick={() => handleManagePages(org)}>Manage Pages</Button>
+                        <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
+                          <Settings2 className="mr-2 h-3 w-3" /> Manage Heading
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => handleManagePages(org)}>Manage Pages</Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => handleEdit(org)}>Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteConfirm(org)}>Delete</DropdownMenuItem></DropdownMenuContent>
@@ -593,6 +671,12 @@ export default function SettingsPage() {
         isOpen={pagesDialogOpen}
         onOpenChange={setPagesDialogOpen}
         organization={pagesDialogOrg}
+      />
+
+      <ManageHeadingDialog
+        isOpen={headingDialogOpen}
+        onOpenChange={setHeadingDialogOpen}
+        organization={headingDialogOrg}
       />
     </>
   );

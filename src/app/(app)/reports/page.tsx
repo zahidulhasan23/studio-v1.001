@@ -1,151 +1,298 @@
 'use client';
 
+import { useState, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Download, Printer } from 'lucide-react';
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer
-} from 'recharts';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Download, FileText, Loader2, Table as TableIcon } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
-import type { Transaction } from '@/lib/types';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import type { Income, Expense, BankTransaction, Liability, Organization } from '@/lib/types';
+import { formatCurrency, formatDate } from '@/lib/utils';
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
-const getCategoryReport = (type: 'Income' | 'Expense', transactions: Transaction[]) => {
-    const categoryTotals: { [key: string]: number } = {};
-    transactions
-        .filter(t => t.type === type)
-        .forEach(t => {
-            if (!categoryTotals[t.category]) {
-                categoryTotals[t.category] = 0;
-            }
-            categoryTotals[t.category] += t.amount;
-        });
+type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
 
-    return Object.entries(categoryTotals)
-        .map(([name, value]) => ({ name, value }))
-        .sort((a, b) => b.value - a.value);
-};
-
-const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+const reportOptions: { id: ReportType; label: string }[] = [
+  { id: 'income', label: 'Other Income' },
+  { id: 'expenses', label: 'Expenses' },
+  { id: 'donations', label: 'Monthly Donations' },
+  { id: 'fees', label: 'Student Fees' },
+  { id: 'bank', label: 'Bank Transactions' },
+  { id: 'liabilities', label: 'Liabilities' },
+];
 
 export default function ReportsPage() {
-    const { userData } = useUser();
-    const firestore = useFirestore();
-  
-    const transactionsQuery = useMemoFirebase(() => {
-      if (!firestore || !userData?.organizationId) return null;
-      return query(
-        collection(firestore, `organizations/${userData.organizationId}/transactions`)
-      );
-    }, [firestore, userData?.organizationId]);
-  
-    const { data: transactions, loading } = useCollection<Transaction>(transactionsQuery);
+  const { userData } = useUser();
+  const firestore = useFirestore();
 
-  const incomeByCategory = getCategoryReport('Income', transactions || []);
-  const expenseByCategory = getCategoryReport('Expense', transactions || []);
-  
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedTypes, setSelectedTypes] = useState<ReportType[]>(['income', 'expenses']);
+
+  // Fetch all potential data sources
+  const incomeQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/income`), orderBy('date', 'desc'));
+  }, [firestore, userData?.organizationId]);
+
+  const expenseQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/expenses`), orderBy('date', 'desc'));
+  }, [firestore, userData?.organizationId]);
+
+  const bankQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), orderBy('date', 'desc'));
+  }, [firestore, userData?.organizationId]);
+
+  const liabilityQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`), orderBy('dueDate', 'desc'));
+  }, [firestore, userData?.organizationId]);
+
+  const orgRef = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return collection(firestore, 'organizations');
+  }, [firestore, userData?.organizationId]);
+
+  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
+  const { data: bankData, loading: bankLoading } = useCollection<BankTransaction>(bankQuery);
+  const { data: liabilityData, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: allOrgs } = useCollection<Organization>(orgRef);
+
+  const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
+
+  const filteredData = useMemo(() => {
+    const start = startDate ? new Date(startDate) : new Date(0);
+    const end = endDate ? new Date(endDate) : new Date();
+    end.setHours(23, 59, 59, 999);
+
+    const isWithin = (date: any) => {
+      const d = date?.toDate ? date.toDate() : new Date(date);
+      return d >= start && d <= end;
+    };
+
+    const results: any[] = [];
+
+    if (selectedTypes.includes('income')) {
+      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Donation' && i.category !== 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Income' }));
+    }
+    if (selectedTypes.includes('donations')) {
+      (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Donation').forEach(i => results.push({ ...i, reportType: 'Donation' }));
+    }
+    if (selectedTypes.includes('fees')) {
+      (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Student Fee' }));
+    }
+    if (selectedTypes.includes('expenses')) {
+      (expenseData || []).filter(e => isWithin(e.date)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
+    }
+    if (selectedTypes.includes('bank')) {
+      (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx' }));
+    }
+    if (selectedTypes.includes('liabilities')) {
+      (liabilityData || []).filter(l => isWithin(l.dueDate)).forEach(l => results.push({ ...l, date: l.dueDate, reportType: 'Liability' }));
+    }
+
+    return results.sort((a, b) => {
+      const dateA = a.date?.toDate ? a.date.toDate() : new Date(a.date);
+      const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date);
+      return dateB - dateA;
+    });
+  }, [incomeData, expenseData, bankData, liabilityData, startDate, endDate, selectedTypes]);
+
+  const reportSummary = useMemo(() => {
+    const summary: Record<string, number> = {};
+    filteredData.forEach(item => {
+      const type = item.reportType;
+      summary[type] = (summary[type] || 0) + (item.amount || item.currentBalance || 0);
+    });
+    return summary;
+  }, [filteredData]);
+
+  const exportCSV = () => {
+    const headers = ['Date', 'Type', 'Description', 'Category', 'Amount'];
+    const rows = filteredData.map(i => [
+      formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
+      i.reportType,
+      i.description || '',
+      i.category || '-',
+      i.amount || i.currentBalance || 0
+    ]);
+    const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Report_${startDate || 'all'}_to_${endDate || 'all'}.csv`);
+    link.click();
+  };
+
+  const exportXLSX = () => {
+    const rows = filteredData.map(i => ({
+      Date: formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
+      Type: i.reportType,
+      Description: i.description || '',
+      Category: i.category || '-',
+      Amount: i.amount || i.currentBalance || 0
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
+    XLSX.writeFile(workbook, `Report_${startDate || 'all'}_to_${endDate || 'all'}.xlsx`);
+  };
+
+  const exportPDF = () => {
+    const doc = new jsPDF();
+    const heading = currentOrg?.reportHeading || { line1: currentOrg?.name || 'GreenByte Finance', line2: '', line3: '' };
+    
+    // Header
+    doc.setFontSize(18);
+    doc.text(heading.line1, 105, 15, { align: 'center' });
+    doc.setFontSize(10);
+    if (heading.line2) doc.text(heading.line2, 105, 22, { align: 'center' });
+    if (heading.line3) doc.text(heading.line3, 105, 27, { align: 'center' });
+    
+    doc.setFontSize(14);
+    doc.text('Financial Activity Report', 105, 40, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(`Period: ${startDate || 'Start'} to ${endDate || 'Present'}`, 105, 46, { align: 'center' });
+
+    const tableData = filteredData.map(i => [
+      formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
+      i.reportType,
+      i.description || '',
+      i.category || '-',
+      formatCurrency(i.amount || i.currentBalance || 0)
+    ]);
+
+    autoTable(doc, {
+      startY: 55,
+      head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
+      body: tableData,
+      theme: 'striped',
+      headStyles: { fillColor: [26, 77, 46] }
+    });
+
+    // Summary at the end
+    const finalY = (doc as any).lastAutoTable.finalY + 10;
+    doc.setFontSize(12);
+    doc.text('Summary Totals:', 14, finalY);
+    Object.entries(reportSummary).forEach(([type, total], idx) => {
+      doc.text(`${type}: ${formatCurrency(total)}`, 14, finalY + 7 + (idx * 6));
+    });
+
+    doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
+  };
+
+  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading;
+
   return (
     <>
-      <PageHeader
-        title="Reports"
-        description="Analyze your financial performance."
-      >
-        <Button variant="outline">
-          <Printer className="mr-2 h-4 w-4" />
-          Print
-        </Button>
-        <Button>
-          <Download className="mr-2 h-4 w-4" />
-          Download
-        </Button>
-      </PageHeader>
-      <Tabs defaultValue="overview">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="monthly">Monthly</TabsTrigger>
-          <TabsTrigger value="yearly">Yearly</TabsTrigger>
-          <TabsTrigger value="custom">Custom Range</TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4">
-            { loading ? <p>Loading reports...</p> :
-                <div className="grid gap-4 md:grid-cols-2">
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>Income by Category</CardTitle>
-                        <CardDescription>A breakdown of your income sources.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ResponsiveContainer width="100%" height={300}>
-                        <PieChart>
-                            <Pie data={incomeByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
-                                {incomeByCategory.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                            </Pie>
-                            <Tooltip />
-                        </PieChart>
-                        </ResponsiveContainer>
-                    </CardContent>
-                    </Card>
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>Expenses by Category</CardTitle>
-                        <CardDescription>A breakdown of where your money is going.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ResponsiveContainer width="100%" height={300}>
-                        <PieChart>
-                            <Pie data={expenseByCategory} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
-                                {expenseByCategory.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                            </Pie>
-                            <Tooltip />
-                        </PieChart>
-                        </ResponsiveContainer>
-                    </CardContent>
-                    </Card>
-                </div>
-            }
-        </TabsContent>
-        <TabsContent value="monthly" className="mt-4">
-           <Card>
-                <CardHeader>
-                    <CardTitle>Monthly Report</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Monthly report view is coming soon.</p>
-                </CardContent>
-            </Card>
-        </TabsContent>
-        <TabsContent value="yearly" className="mt-4">
-           <Card>
-                <CardHeader>
-                    <CardTitle>Yearly Report</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Yearly report view is coming soon.</p>
-                </CardContent>
-            </Card>
-        </TabsContent>
-        <TabsContent value="custom" className="mt-4">
-           <Card>
-                <CardHeader>
-                    <CardTitle>Custom Date Range Report</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Custom date range selection and report view is coming soon.</p>
-                </CardContent>
-            </Card>
-        </TabsContent>
-      </Tabs>
+      <PageHeader title="Custom Reports" description="Generate detailed reports by date range and transaction type." />
+      
+      <div className="space-y-6">
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Report Configuration</CardTitle></CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Start Date</Label>
+                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>End Date</Label>
+                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label>Include Transaction Types</Label>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                {reportOptions.map(opt => (
+                  <div key={opt.id} className="flex items-center space-x-2 border p-3 rounded-md bg-accent/5">
+                    <Checkbox
+                      id={opt.id}
+                      checked={selectedTypes.includes(opt.id)}
+                      onCheckedChange={(checked) => {
+                        setSelectedTypes(prev => checked ? [...prev, opt.id] : prev.filter(t => t !== opt.id));
+                      }}
+                    />
+                    <label htmlFor={opt.id} className="text-xs font-medium cursor-pointer">{opt.label}</label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-4 border-t">
+              <Button onClick={exportCSV} disabled={filteredData.length === 0} variant="outline" size="sm">
+                <TableIcon className="mr-2 h-4 w-4" /> CSV
+              </Button>
+              <Button onClick={exportXLSX} disabled={filteredData.length === 0} variant="outline" size="sm">
+                <Download className="mr-2 h-4 w-4" /> Excel
+              </Button>
+              <Button onClick={exportPDF} disabled={filteredData.length === 0} size="sm">
+                <FileText className="mr-2 h-4 w-4" /> PDF Report
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Results Preview */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Results Preview</CardTitle>
+                <CardDescription>Showing {filteredData.length} records.</CardDescription>
+              </div>
+              <div className="text-right">
+                {Object.entries(reportSummary).map(([type, total]) => (
+                  <p key={type} className="text-[10px] font-bold uppercase text-muted-foreground">
+                    {type}: <span className="text-primary">{formatCurrency(total)}</span>
+                  </p>
+                ))}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
+              <div className="max-h-[500px] overflow-auto border rounded-md">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted sticky top-0">
+                    <tr className="text-left">
+                      <th className="p-2 border-b">Date</th>
+                      <th className="p-2 border-b">Type</th>
+                      <th className="p-2 border-b">Description</th>
+                      <th className="p-2 border-b text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredData.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-accent/5">
+                        <td className="p-2 border-b whitespace-nowrap">{formatDate(item.date?.toDate ? item.date.toDate() : new Date(item.date))}</td>
+                        <td className="p-2 border-b font-medium">{item.reportType}</td>
+                        <td className="p-2 border-b italic text-muted-foreground truncate max-w-[200px]">{item.description || '-'}</td>
+                        <td className="p-2 border-b text-right font-bold">{formatCurrency(item.amount || item.currentBalance || 0)}</td>
+                      </tr>
+                    ))}
+                    {filteredData.length === 0 && (
+                      <tr><td colSpan={4} className="p-10 text-center text-muted-foreground italic">No data matches your selection.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }

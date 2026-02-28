@@ -10,6 +10,14 @@ export interface Organization {
   id: string;
   name: string;
   ownerId: string;
+  logo?: string;
+  activePages?: string[];
+  reportHeading?: {
+    line1: string;
+    line2: string;
+    line3: string;
+  };
+  members?: Record<string, string>;
 }
 
 export interface BankAccount {
@@ -26,7 +34,7 @@ export interface Income {
   id: string;
   amount: number;
   date: Timestamp | Date | string;
-  category: 'Donation' | 'Student Fees' | 'Other';
+  category: 'Donation' | 'Student Fees' | 'Other' | string;
   description: string;
   organizationId: string;
   userId: string;
@@ -71,9 +79,34 @@ export interface Liability {
   id: string;
   lenderName: string;
   amount: number;
+  currentBalance: number;
   dueDate: Timestamp | Date | string;
   description?: string;
   organizationId: string;
   userId: string;
   proofUrl?: string;
 }
+
+export interface LiabilityPayment {
+  id: string;
+  amount: number;
+  date: Timestamp | Date | string;
+  description: string;
+  organizationId: string;
+  userId: string;
+  liabilityId: string;
+}
+
+export interface BankTransaction {
+  id: string;
+  amount: number;
+  date: Timestamp | Date | string;
+  description: string;
+  type: 'Deposit' | 'Withdraw' | 'Charges' | 'Profit';
+  bankAccountId: string;
+  organizationId: string;
+  userId: string;
+  proofUrl?: string;
+}
+
+export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
