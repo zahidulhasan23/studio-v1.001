@@ -224,7 +224,8 @@ export default function StudentFeesPage() {
         }
       });
     const importable = [];
-    for (const [key, student] of latestStudentRecords.entries()) {
+    for (const student of latestStudentRecords.values()) {
+        const key = `${student.name}|${student.fatherName || ''}`;
         if (!activeStudentKeys.has(key)) {
             importable.push(student);
         }

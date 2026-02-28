@@ -1,10 +1,9 @@
 'use client';
 
 import { SidebarTrigger } from '../ui/sidebar';
-import { useUser, useFirestore, useCollection } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
 export default function AppHeader() {
   const { user, userData } = useUser();

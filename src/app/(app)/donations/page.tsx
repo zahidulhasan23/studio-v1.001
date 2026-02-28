@@ -209,7 +209,8 @@ export default function MonthlyDonationsPage() {
       });
 
     const importable = [];
-    for (const [key, donor] of latestDonorRecords.entries()) {
+    for (const donor of latestDonorRecords.values()) {
+        const key = `${donor.name}|${donor.fatherName || ''}`;
         if (!activeDonorKeys.has(key)) {
             importable.push(donor);
         }
