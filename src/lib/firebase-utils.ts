@@ -70,6 +70,7 @@ export const createUserProfile = async (user: User) => {
       const name = displayName || (email ? email.split('@')[0] : 'New User');
       
       const userProfileData = {
+          id: user.uid, // Required by security rules
           name: name,
           email: email || '',
           avatarUrl: photoURL || '',

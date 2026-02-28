@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -72,7 +73,7 @@ const navItems = [
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userData, isLoading: isUserLoading } = useUser();
+  const { user, userData, loading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
   const { toggleSidebar, state } = useSidebar();
@@ -130,7 +131,9 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    if (!userData) return [];
+    if (isUserLoading) return [];
+    if (!userData && !isGlobalAdmin) return [];
+    
     const activePages = currentOrganization?.activePages || [];
     
     return navItems.filter(item => {
@@ -138,7 +141,7 @@ export default function AppSidebar() {
       if (activePages.length > 0 && !activePages.includes(item.href)) return false;
       return true;
     });
-  }, [userData, isGlobalAdmin, currentOrganization]);
+  }, [userData, isGlobalAdmin, currentOrganization, isUserLoading]);
 
   const activeHref = useMemo(() => {
     const allLinks = [

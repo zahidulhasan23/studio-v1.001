@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -121,7 +122,7 @@ const months = [
 ];
 
 export default function MonthlyDonationsPage() {
-  const { userData, user } = useUser();
+  const { userData, user, loading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -172,12 +173,12 @@ export default function MonthlyDonationsPage() {
   });
 
   const allDonorsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId || !user) return null;
+    if (isUserLoading || !firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/donors`),
       orderBy('name', 'asc')
     );
-  }, [firestore, userData?.organizationId, user]);
+  }, [firestore, userData?.organizationId, user, isUserLoading]);
 
   const { data: allDonors, isLoading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
 
@@ -219,19 +220,19 @@ export default function MonthlyDonationsPage() {
   }, [allDonors, activeDonors]);
 
   const donationsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId || !user) return null;
+    if (isUserLoading || !firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
       orderBy('date', 'desc')
     );
-  }, [firestore, userData?.organizationId, user]);
+  }, [firestore, userData?.organizationId, user, isUserLoading]);
 
   const { data: allIncome, isLoading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId || !user) return null;
+    if (isUserLoading || !firestore || !userData?.organizationId || !user) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData?.organizationId, user]);
+  }, [firestore, userData?.organizationId, user, isUserLoading]);
 
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 

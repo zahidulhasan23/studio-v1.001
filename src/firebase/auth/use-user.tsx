@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useContext } from 'react';
@@ -38,8 +39,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const { data: userData, isLoading: userDataLoading } = useDoc<UserProfile>(userDocRef);
 
+  // loading is true if auth is checking OR userData is fetching
+  const isOverallLoading = loading || (user !== null && userDataLoading);
+
   return (
-    <UserContext.Provider value={{ user, userData, loading: loading || userDataLoading }}>
+    <UserContext.Provider value={{ user, userData, loading: isOverallLoading }}>
       {children}
     </UserContext.Provider>
   );
