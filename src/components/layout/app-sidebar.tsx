@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -70,6 +69,14 @@ const navItems = [
   { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
 ];
 
+// Custom hook to get the current organization
+const useCurrentOrganization = (allOrganizations: Organization[] | null, userData: any) => {
+  return useMemo(() => {
+    if (!allOrganizations || !userData?.organizationId) return null;
+    return allOrganizations.find(org => org.id === userData.organizationId) || null;
+  }, [allOrganizations, userData?.organizationId]);
+};
+
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -78,7 +85,7 @@ export default function AppSidebar() {
   const { toast } = useToast();
   const { toggleSidebar, state } = useSidebar();
   const isCollapsed = state === 'collapsed';
-  
+
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -89,9 +96,7 @@ export default function AppSidebar() {
     return collection(firestore, 'organizations');
   }, [firestore, user, isUserLoading]);
 
-  const { data: allOrganizations } = useCollection<Organization>(
-    organizationsQuery
-  );
+  const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -102,9 +107,7 @@ export default function AppSidebar() {
     return allOrganizations.filter(org => userOrgIds.includes(org.id));
   }, [allOrganizations, userData, isGlobalAdmin]);
 
-  const currentOrganization = allOrganizations?.find(
-    (org) => org.id === userData?.organizationId
-  );
+  const currentOrganization = useCurrentOrganization(allOrganizations, userData);
 
   const handleLogout = async () => {
     const auth = getAuth();
@@ -131,17 +134,19 @@ export default function AppSidebar() {
   };
 
   const filteredNavItems = useMemo(() => {
-    if (isUserLoading) return [];
-    if (!userData && !isGlobalAdmin) return [];
-    
-    const activePages = currentOrganization?.activePages || [];
-    
+    if (isUserLoading || !userData) return [];
+
+    const activePages = currentOrganization?.activePages;
+
     return navItems.filter(item => {
-      if (isGlobalAdmin) return true;
-      if (activePages.length > 0 && !activePages.includes(item.href)) return false;
+      // If activePages is defined (including an empty array), respect it for all users
+      if (activePages !== undefined) {
+        return activePages.includes(item.href);
+      }
+      // If activePages is missing (legacy), default to showing everything
       return true;
     });
-  }, [userData, isGlobalAdmin, currentOrganization, isUserLoading]);
+  }, [isUserLoading, userData, currentOrganization]);
 
   const activeHref = useMemo(() => {
     const allLinks = [

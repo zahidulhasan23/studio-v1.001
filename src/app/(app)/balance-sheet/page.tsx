@@ -47,9 +47,9 @@ import {
   GraduationCap,
   Calculator
 } from 'lucide-react';
-import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, doc, updateDoc, addDoc, getDocs } from 'firebase/firestore';
-import type { BankAccount, Liability, Income, Expense, BankTransaction, LiabilityPayment } from '@/lib/types';
+import type { Organization, BankAccount, Liability, Income, Expense, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -78,6 +78,14 @@ export default function BalanceSheetPage() {
     resolver: zodResolver(cashFormSchema),
     defaultValues: { amount: '' },
   });
+
+  // Organization Data
+  const orgRef = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return doc(firestore, 'organizations', userData.organizationId);
+  }, [firestore, userData?.organizationId]);
+
+  const { data: currentOrganization, isLoading: orgLoading } = useDoc<Organization>(orgRef);
 
   // Fetch Data
   const bankQuery = useMemoFirebase(() => {
@@ -155,6 +163,18 @@ export default function BalanceSheetPage() {
       isMounted = false;
     };
   }, [liabilityData, firestore, toast]);
+
+  const donationsPageActive = useMemo(() => {
+    if (!currentOrganization) return true; // Default to true if not loaded
+    if (currentOrganization.activePages === undefined) return true; // Default to true if field not present
+    return currentOrganization.activePages.includes('/donations');
+  }, [currentOrganization]);
+
+  const studentFeesPageActive = useMemo(() => {
+    if (!currentOrganization) return true; // Default to true if not loaded
+    if (currentOrganization.activePages === undefined) return true; // Default to true if field not present
+    return currentOrganization.activePages.includes('/student-fees');
+  }, [currentOrganization]);
 
   const stats = useMemo(() => {
     const cashAcc = bankData?.find(b => 
@@ -255,7 +275,7 @@ export default function BalanceSheetPage() {
     }
   };
 
-  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading || bankTxLoading || netLiability === null;
+  const isLoading = orgLoading || bankLoading || liabilityLoading || incomeLoading || expenseLoading || bankTxLoading || netLiability === null;
 
   if (isLoading) {
     return (
@@ -407,9 +427,9 @@ export default function BalanceSheetPage() {
         </div>
 
         {/* Assets and Recurring Revenue Breakdown */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className={`grid gap-6 ${donationsPageActive && studentFeesPageActive ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {/* Assets Breakdown */}
-          <Card>
+          <Card className={`${donationsPageActive && studentFeesPageActive ? '' : 'col-span-1'}`}>
             <CardHeader>
               <div className="flex items-center gap-2">
                 <PieChart className="h-5 w-5 text-muted-foreground" />
@@ -446,76 +466,80 @@ export default function BalanceSheetPage() {
           </Card>
 
           {/* Donations Yearly Breakdown */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <CalendarDays className="h-5 w-5 text-primary" />
-                <CardTitle className="text-lg">Donations by Year</CardTitle>
-              </div>
-              <CardDescription>Historical donation matrix totals.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Year</TableHead>
-                    <TableHead className="text-right">Total Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {Object.entries(stats.donationsByYear)
-                    .sort(([a], [b]) => Number(b) - Number(a))
-                    .map(([year, amt]) => (
-                      <TableRow key={year}>
-                        <TableCell className="font-bold">{year}</TableCell>
-                        <TableCell className="text-right font-black text-primary">{formatCurrency(amt)}</TableCell>
-                      </TableRow>
-                    ))}
-                  {Object.keys(stats.donationsByYear).length === 0 && (
+          {donationsPageActive && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-lg">Donations by Year</CardTitle>
+                </div>
+                <CardDescription>Historical donation matrix totals.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No donation history.</TableCell>
+                      <TableHead>Year</TableHead>
+                      <TableHead className="text-right">Total Amount</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.entries(stats.donationsByYear)
+                      .sort(([a], [b]) => Number(b) - Number(a))
+                      .map(([year, amt]) => (
+                        <TableRow key={year}>
+                          <TableCell className="font-bold">{year}</TableCell>
+                          <TableCell className="text-right font-black text-primary">{formatCurrency(amt)}</TableCell>
+                        </TableRow>
+                      ))}
+                    {Object.keys(stats.donationsByYear).length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No donation history.</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Student Fees Yearly Breakdown */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <GraduationCap className="h-5 w-5 text-muted-foreground" />
-                <CardTitle className="text-lg">Fees by Year</CardTitle>
-              </div>
-              <CardDescription>Historical student fee collection totals.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Year</TableHead>
-                    <TableHead className="text-right">Total Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {Object.entries(stats.feesByYear)
-                    .sort(([a], [b]) => Number(b) - Number(a))
-                    .map(([year, amt]) => (
-                      <TableRow key={year}>
-                        <TableCell className="font-bold">{year}</TableCell>
-                        <TableCell className="text-right font-black text-primary">{formatCurrency(amt)}</TableCell>
-                      </TableRow>
-                    ))}
-                  {Object.keys(stats.feesByYear).length === 0 && (
+          {studentFeesPageActive && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5 text-muted-foreground" />
+                  <CardTitle className="text-lg">Fees by Year</CardTitle>
+                </div>
+                <CardDescription>Historical student fee collection totals.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No fee history.</TableCell>
+                      <TableHead>Year</TableHead>
+                      <TableHead className="text-right">Total Amount</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.entries(stats.feesByYear)
+                      .sort(([a], [b]) => Number(b) - Number(a))
+                      .map(([year, amt]) => (
+                        <TableRow key={year}>
+                          <TableCell className="font-bold">{year}</TableCell>
+                          <TableCell className="text-right font-black text-primary">{formatCurrency(amt)}</TableCell>
+                        </TableRow>
+                      ))}
+                    {Object.keys(stats.feesByYear).length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No fee history.</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Final Equity Status */}
