@@ -172,12 +172,12 @@ export default function MonthlyDonationsPage() {
   });
 
   const allDonorsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/donors`),
       orderBy('name', 'asc')
     );
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: allDonors, isLoading: allDonorsLoading } = useCollection<Donor>(allDonorsQuery);
 
@@ -219,19 +219,19 @@ export default function MonthlyDonationsPage() {
   }, [allDonors, activeDonors]);
 
   const donationsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
       orderBy('date', 'desc')
     );
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: allIncome, isLoading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 

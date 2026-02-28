@@ -363,9 +363,9 @@ export default function SettingsPage() {
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
   const organizationsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     return collection(firestore, 'organizations');
-  }, [firestore]);
+  }, [firestore, user]);
 
   const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
 

@@ -182,12 +182,12 @@ export default function StudentFeesPage() {
   });
 
   const allStudentsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/donors`),
       orderBy('name', 'asc')
     );
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: allStudents, isLoading: allStudentsLoading } = useCollection<Student>(allStudentsQuery);
 
@@ -234,19 +234,19 @@ export default function StudentFeesPage() {
   }, [allStudents, activeStudents]);
 
   const donationsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/income`),
       orderBy('date', 'desc')
     );
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: allIncome, isLoading: donationsLoading } = useCollection<Income>(donationsQuery);
 
   const bankAccountsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !user) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, user]);
 
   const { data: bankAccounts } = useCollection<BankAccount>(bankAccountsQuery);
 
@@ -880,7 +880,7 @@ export default function StudentFeesPage() {
       </Dialog>
 
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-md">
           <DialogHeader><DialogTitle>Import Students to {selectedYear}</DialogTitle></DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
             <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">

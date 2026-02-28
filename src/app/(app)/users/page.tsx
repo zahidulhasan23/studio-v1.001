@@ -90,9 +90,16 @@ export default function UsersPage() {
     defaultValues: { name: '', email: '', role: 'Viewer', organizationIds: [] },
   });
 
-  const orgsQuery = useMemoFirebase(() => { if (!firestore) return null; return collection(firestore, 'organizations'); }, [firestore]);
+  const orgsQuery = useMemoFirebase(() => { 
+    if (!firestore || !user) return null; 
+    return collection(firestore, 'organizations'); 
+  }, [firestore, user]);
   const { data: organizations } = useCollection<Organization>(orgsQuery);
-  const usersQuery = useMemoFirebase(() => { if (!firestore) return null; return collection(firestore, 'users'); }, [firestore]);
+  
+  const usersQuery = useMemoFirebase(() => { 
+    if (!firestore || !user) return null; 
+    return collection(firestore, 'users'); 
+  }, [firestore, user]);
   const { data: users, isLoading: loading } = useCollection<UserProfile>(usersQuery);
 
   if (!isGlobalAdmin) return <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4"><Lock className="h-12 w-12 text-muted-foreground" /><h2 className="text-xl font-semibold">Access Restricted</h2><p className="text-muted-foreground">Only the Global Admin can manage system members.</p></div>;
