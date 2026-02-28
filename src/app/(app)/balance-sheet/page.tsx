@@ -41,12 +41,16 @@ import {
   ArrowDownRight, 
   History, 
   ShieldCheck,
-  Pencil
+  Pencil,
+  TrendingUp,
+  TrendingDown,
+  CircleDollarSign,
+  PieChart
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { collection, query, doc, updateDoc } from 'firebase/firestore';
-import type { BankAccount, Liability } from '@/lib/types';
+import type { BankAccount, Liability, Income, Expense } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -75,20 +79,31 @@ export default function BalanceSheetPage() {
     defaultValues: { amount: '' },
   });
 
-  // Fetch Bank Accounts (includes Cash)
+  // Fetch Data
   const bankQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
   }, [firestore, userData?.organizationId]);
 
-  // Fetch Liabilities
   const liabilityQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`));
   }, [firestore, userData?.organizationId]);
 
+  const incomeQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/income`));
+  }, [firestore, userData?.organizationId]);
+
+  const expenseQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
+  }, [firestore, userData?.organizationId]);
+
   const { data: bankData, loading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilityData, loading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: incomeData, loading: incomeLoading } = useCollection<Income>(incomeQuery);
+  const { data: expenseData, loading: expenseLoading } = useCollection<Expense>(expenseQuery);
 
   const stats = useMemo(() => {
     const cashAcc = bankData?.find(b => b.accountName.toLowerCase().includes('cash'));
@@ -98,8 +113,24 @@ export default function BalanceSheetPage() {
     const totalBank = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
     const totalAssets = totalCash + totalBank;
     
-    const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.amount, 0);
+    const totalLiabilities = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
     const netPosition = totalAssets - totalLiabilities;
+
+    // Income breakdown
+    const incomeByCat: Record<string, number> = {};
+    (incomeData || []).forEach(i => {
+      const cat = i.category || 'Other';
+      incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
+    });
+    const totalIncome = (incomeData || []).reduce((acc, i) => acc + i.amount, 0);
+
+    // Expense breakdown
+    const expenseByCat: Record<string, number> = {};
+    (expenseData || []).forEach(e => {
+      const cat = e.category || 'Other';
+      expenseByCat[cat] = (expenseByCat[cat] || 0) + e.amount;
+    });
+    const totalExpense = (expenseData || []).reduce((acc, e) => acc + e.amount, 0);
 
     return {
       cashAcc,
@@ -108,9 +139,13 @@ export default function BalanceSheetPage() {
       totalBank,
       totalAssets,
       totalLiabilities,
-      netPosition
+      netPosition,
+      incomeByCat,
+      totalIncome,
+      expenseByCat,
+      totalExpense
     };
-  }, [bankData, liabilityData]);
+  }, [bankData, liabilityData, incomeData, expenseData]);
 
   const handleOpenEditCash = () => {
     if (stats.cashAcc) {
@@ -131,13 +166,13 @@ export default function BalanceSheetPage() {
       setIsEditDialogOpen(false);
     } catch (error) {
       console.error(error);
-      toast({ variant: 'destructive', title: 'Update Failed', description: 'You might not have permission to perform this action.' });
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'You might not have permission.' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isLoading = bankLoading || liabilityLoading;
+  const isLoading = bankLoading || liabilityLoading || incomeLoading || expenseLoading;
 
   if (isLoading) {
     return (
@@ -151,7 +186,7 @@ export default function BalanceSheetPage() {
     <>
       <PageHeader
         title="Balance Sheet"
-        description="Real-time summary of assets, liabilities, and net worth."
+        description="Comprehensive summary of assets, activities, and liabilities."
       >
         {isGlobalAdmin && (
           <Button variant="outline" onClick={handleOpenEditCash}>
@@ -162,52 +197,144 @@ export default function BalanceSheetPage() {
       </PageHeader>
 
       <div className="space-y-6">
-        {/* Top Level Summary */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Standing Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="bg-primary/5 border-primary/20">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs uppercase font-bold tracking-wider">Total Assets</CardDescription>
-              <CardTitle className="text-2xl font-bold text-primary flex items-center justify-between">
+              <CardDescription className="text-xs uppercase font-bold tracking-wider">Total Liquidity</CardDescription>
+              <CardTitle className="text-xl font-bold text-primary flex items-center justify-between">
                 {formatCurrency(stats.totalAssets)}
-                <ArrowUpRight className="h-5 w-5 opacity-50" />
+                <CircleDollarSign className="h-4 w-4 opacity-50" />
+              </CardTitle>
+              <p className="text-[10px] text-muted-foreground">Cash + Bank Balance</p>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs uppercase font-bold tracking-wider">Cash in Hand</CardDescription>
+              <CardTitle className="text-xl font-bold flex items-center justify-between">
+                {formatCurrency(stats.totalCash)}
+                <Wallet className="h-4 w-4 opacity-50" />
+              </CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs uppercase font-bold tracking-wider">Net Bank Balance</CardDescription>
+              <CardTitle className="text-xl font-bold flex items-center justify-between">
+                {formatCurrency(stats.totalBank)}
+                <Landmark className="h-4 w-4 opacity-50" />
               </CardTitle>
             </CardHeader>
           </Card>
           <Card className="bg-destructive/5 border-destructive/20">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs uppercase font-bold tracking-wider text-destructive">Total Liabilities</CardDescription>
-              <CardTitle className="text-2xl font-bold text-destructive flex items-center justify-between">
+              <CardDescription className="text-xs uppercase font-bold tracking-wider text-destructive">Net Liability</CardDescription>
+              <CardTitle className="text-xl font-bold text-destructive flex items-center justify-between">
                 {formatCurrency(stats.totalLiabilities)}
-                <ArrowDownRight className="h-5 w-5 opacity-50" />
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card className={stats.netPosition >= 0 ? "bg-green-50 border-green-200" : "bg-orange-50 border-orange-200"}>
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs uppercase font-bold tracking-wider">Net Position</CardDescription>
-              <CardTitle className={`text-2xl font-black flex items-center justify-between ${stats.netPosition >= 0 ? 'text-green-700' : 'text-orange-700'}`}>
-                {formatCurrency(stats.netPosition)}
-                <Scale className="h-5 w-5 opacity-50" />
+                <History className="h-4 w-4 opacity-50" />
               </CardTitle>
             </CardHeader>
           </Card>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Assets Breakdown */}
+        {/* Activities Overview */}
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Income Summary */}
           <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-primary" />
-                <CardTitle>Assets</CardTitle>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-lg">Income Activity</CardTitle>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground uppercase font-bold">Total</p>
+                  <p className="text-lg font-black text-primary">{formatCurrency(stats.totalIncome)}</p>
+                </div>
               </div>
-              <CardDescription>Liquid capital and bank deposits.</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Account Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead className="text-right">Sum Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.entries(stats.incomeByCat).map(([cat, amt]) => (
+                    <TableRow key={cat}>
+                      <TableCell className="font-medium">{cat}</TableCell>
+                      <TableCell className="text-right font-bold text-primary">{formatCurrency(amt)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {Object.keys(stats.incomeByCat).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No income records.</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Expense Summary */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingDown className="h-5 w-5 text-destructive" />
+                  <CardTitle className="text-lg">Expense Activity</CardTitle>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground uppercase font-bold">Total</p>
+                  <p className="text-lg font-black text-destructive">{formatCurrency(stats.totalExpense)}</p>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Category</TableHead>
+                    <TableHead className="text-right">Sum Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.entries(stats.expenseByCat).map(([cat, amt]) => (
+                    <TableRow key={cat}>
+                      <TableCell className="font-medium">{cat}</TableCell>
+                      <TableCell className="text-right font-bold text-destructive">{formatCurrency(amt)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {Object.keys(stats.expenseByCat).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No expense records.</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Balance Sheet Core */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Assets Breakdown */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <PieChart className="h-5 w-5 text-muted-foreground" />
+                <CardTitle className="text-lg">Asset Details</CardTitle>
+              </div>
+              <CardDescription>Breakdown of current liquid capital.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Account</TableHead>
                     <TableHead className="text-right">Balance</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -226,45 +353,38 @@ export default function BalanceSheetPage() {
                       <TableCell className="text-right">{formatCurrency(acc.currentBalance)}</TableCell>
                     </TableRow>
                   ))}
-                  {stats.bankAccs.length === 0 && stats.totalCash === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No assets recorded.</TableCell>
-                    </TableRow>
-                  )}
                 </TableBody>
               </Table>
             </CardContent>
           </Card>
 
-          {/* Liabilities Breakdown */}
+          {/* Liabilities Details */}
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-destructive" />
-                <CardTitle>Liabilities</CardTitle>
+                <Scale className="h-5 w-5 text-muted-foreground" />
+                <CardTitle className="text-lg">Liability Details</CardTitle>
               </div>
-              <CardDescription>Outstanding financial obligations.</CardDescription>
+              <CardDescription>Summary of remaining debt obligations.</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Obligation</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Lender</TableHead>
+                    <TableHead className="text-right">Remaining Balance</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(liabilityData || []).map((l) => (
                     <TableRow key={l.id}>
                       <TableCell>{l.lenderName}</TableCell>
-                      <TableCell className="text-right text-destructive">{formatCurrency(l.amount)}</TableCell>
+                      <TableCell className="text-right text-destructive">{formatCurrency(l.currentBalance)}</TableCell>
                     </TableRow>
                   ))}
                   {(!liabilityData || liabilityData.length === 0) && (
                     <TableRow>
-                      <TableCell colSpan={2} className="text-center py-10 text-muted-foreground italic">
-                        Excellent! No outstanding liabilities.
-                      </TableCell>
+                      <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No liabilities.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -273,10 +393,25 @@ export default function BalanceSheetPage() {
           </Card>
         </div>
 
+        {/* Final Equity Status */}
+        <Card className={stats.netPosition >= 0 ? "bg-green-50/50 border-green-200" : "bg-orange-50/50 border-orange-200"}>
+          <CardHeader className="py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-xl">Net Position</CardTitle>
+                <CardDescription>Total Assets - Total Liabilities</CardDescription>
+              </div>
+              <div className={`text-3xl font-black ${stats.netPosition >= 0 ? 'text-green-700' : 'text-orange-700'}`}>
+                {formatCurrency(stats.netPosition)}
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+
         {!isGlobalAdmin && (
           <div className="flex items-center gap-2 p-4 bg-muted/50 rounded-lg border text-sm text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
-            Note: Only the Global Admin can adjust the starting capital (Initial Cash).
+            Note: Only the Global Admin can adjust fundamental capital starting balances.
           </div>
         )}
       </div>
@@ -287,7 +422,7 @@ export default function BalanceSheetPage() {
           <DialogHeader>
             <DialogTitle>Adjust Cash Balance</DialogTitle>
             <DialogDescription>
-              Set the current "Cash in Hand" to reflect your actual starting or adjusted capital.
+              Set the current "Cash in Hand" to reflect adjusted starting capital.
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
