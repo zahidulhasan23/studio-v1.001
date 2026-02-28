@@ -194,7 +194,8 @@ export default function BalanceSheetPage() {
 
     const totalLiabilities = netLiability ?? 0;
 
-    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits);
+    // Formula updated: (Base + Income + Withdrawals) - (Expenses + Deposits) + Liability
+    const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits) + totalLiabilities;
     const totalLiquidity = cashInHand + netBankBalance;
     const netPosition = totalLiquidity - totalLiabilities;
 
@@ -321,7 +322,7 @@ export default function BalanceSheetPage() {
               </CardTitle>
               <div className="flex items-center gap-1 text-[9px] text-muted-foreground mt-1">
                 <Calculator className="h-2 w-2" />
-                <span>(Base {formatCurrency(stats.initialCash)} + Income + Withdraw) - (Exp + Deposit)</span>
+                <span>(Base {formatCurrency(stats.initialCash)} + Inc + Withdraw) - (Exp + Deposit) + Liability</span>
               </div>
             </CardHeader>
           </Card>
