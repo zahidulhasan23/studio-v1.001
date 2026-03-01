@@ -1,165 +1,99 @@
-import { Timestamp } from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 
-export interface UserData {
-  organizationId: string;
-  name: string;
+export interface UserProfile {
+  uid: string;
   email: string;
+  displayName: string;
+  photoURL: string;
+  organizationId?: string;
+  roles: string[];
+}
+
+export interface Organization {
+  id?: string;
+  name: string;
+  ownerId: string;
+  members: string[];
+  reportHeadingLines?: HeadingLine[];
+  pdfBodyFontSize?: number;
+  pdfHeadingFontSize?: number;
 }
 
 export interface HeadingLine {
   text: string;
   fontSize: number;
   isBold: boolean;
-  spacing: number; // bottom margin in mm
   isArabic: boolean;
-}
-
-export interface Organization {
-  id: string;
-  name: string;
-  ownerId: string;
-  logo?: string;
-  activePages?: string[];
-  reportHeading?: {
-    line1: string;
-    line2: string;
-    line3: string;
-  };
-  reportHeadingLines?: HeadingLine[];
-  members?: Record<string, string>;
-}
-
-export interface CustomPalette {
-  id: string;
-  name: string;
-  background: string;
-  card: string;
-  primary: string;
-}
-
-export interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  avatarUrl: string;
-  role: 'Admin' | 'Contributor' | 'Viewer';
-  organizationId: string;
-  organizationIds: string[];
-  appearance?: {
-    font?: string;
-    color?: string;
-    customPalettes?: CustomPalette[];
-  };
-}
-
-export interface BankAccount {
-  id: string;
-  accountName: string;
-  accountNumber: string;
-  bankName: string;
-  bankBranch: string;
-  accountType: 'Savings' | 'Current' | 'FDR' | 'DPS';
-  initialBalance: number;
-  currentBalance: number;
-  organizationId: string;
+  spacing: number;
 }
 
 export interface Income {
-  id: string;
-  amount: number;
+  id?: string;
   date: Timestamp | Date | string;
-  category: 'Donation' | 'Student Fees' | 'Other' | string;
+  category: string;
+  amount: number;
   description: string;
-  organizationId: string;
-  userId: string;
-  donorId?: string;
-  bankAccountId: string;
-  proofUrl?: string;
 }
 
 export interface Expense {
-  id: string;
-  amount: number;
+  id?: string;
   date: Timestamp | Date | string;
   category: string;
-  description: string;
-  organizationId: string;
-  userId: string;
-  bankAccountId: string;
-  proofUrl?: string;
-}
-
-export interface Donor {
-  id: string;
-  name: string;
-  fatherName?: string;
-  phone?: string;
-  monthlyAmount: number;
-  note?: string;
-  organizationId: string;
-  type: 'Donor' | 'Student';
-  activeYears?: number[];
-  status?: 'Active' | 'Inactive';
-}
-
-export interface Student extends Donor {
-  className?: string;
-  studentId?: string;
-  classRoll?: string;
-  address?: string;
-}
-
-export interface Liability {
-  id: string;
-  lenderName: string;
   amount: number;
+  description: string;
+}
+
+export interface BankAccount {
+  id?: string;
+  accountName: string;
+  bankName: string;
+  accountNumber: string;
+  IBAN: string;
+  openingBalance: number;
   currentBalance: number;
-  dueDate: Timestamp | Date | string;
-  description?: string;
-  organizationId: string;
-  userId: string;
-  proofUrl?: string;
-}
-
-export interface LiabilityPayment {
-  id: string;
-  amount: number;
-  date: Timestamp | Date | string;
-  description: string;
-  organizationId: string;
-  userId: string;
-  liabilityId: string;
+  isPrimary: boolean;
+  notes: string;
 }
 
 export interface BankTransaction {
-  id: string;
-  amount: number;
+  id?: string;
+  accountId: string;
   date: Timestamp | Date | string;
+  type: 'Deposit' | 'Withdrawal' | 'Transfer';
+  category: string;
+  amount: number;
   description: string;
-  type: 'Deposit' | 'Withdraw' | 'Charges' | 'Profit';
-  bankAccountId: string;
-  organizationId: string;
-  userId: string;
-  proofUrl?: string;
+  fromAccountId?: string;
+  toAccountId?: string;
 }
 
-export interface TrashItem {
-  id: string;
-  originalPath: string;
-  entityType: string;
-  data: any;
-  deletedByUserId: string;
-  deletedByUserName: string;
-  deletedAt: Timestamp | Date | string;
-  expiresAt: Timestamp | Date | string;
+export interface Liability {
+  id?: string;
+  lenderName: string;
+  initialAmount: number;
+  currentBalance: number;
+  interestRate: number;
+  startDate: Timestamp | Date | string;
+  paymentDate: string; 
+  notes: string;
 }
 
-export type Transaction = (Income | Expense) & { type: 'Income' | 'Expense' };
+export interface LiabilityPayment {
+  id?: string;
+  liabilityId: string;
+  date: Timestamp | Date | string;
+  amount: number;
+  principal: number;
+  interest: number;
+  notes: string;
+}
 
-export interface Category {
-  id: string;
-  name: string;
-  type: 'Income' | 'Expense';
-  icon: string;
-  organizationId: string;
+export interface Report {
+  id?: string;
+  title: string;
+  type: string; 
+  startDate: string;
+  endDate: string;
+  generatedAt: Timestamp;
+  data: any; 
 }

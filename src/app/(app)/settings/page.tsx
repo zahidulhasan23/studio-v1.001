@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -102,6 +102,11 @@ const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
 });
 
+const reportSettingsSchema = z.object({
+  pdfBodyFontSize: z.coerce.number().min(6).max(24),
+  pdfHeadingFontSize: z.coerce.number().min(8).max(36),
+});
+
 const headingLineSchema = z.object({
   text: z.string().min(1, 'Required'),
   fontSize: z.coerce.number().min(6).max(72),
@@ -122,6 +127,7 @@ const customPaletteFormSchema = z.object({
 });
 
 type OrgFormValues = z.infer<typeof orgFormSchema>;
+type ReportSettingsFormValues = z.infer<typeof reportSettingsSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
 type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
 
@@ -498,18 +504,50 @@ export default function SettingsPage() {
 
   const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
 
-  const form = useForm<OrgFormValues>({
+  const currentUserOrg = useMemo(() => {
+    if (!organizations || !userData?.organizationId) return null;
+    return organizations.find(org => org.id === userData.organizationId);
+  }, [organizations, userData?.organizationId]);
+
+  const orgForm = useForm<OrgFormValues>({
     resolver: zodResolver(orgFormSchema),
     defaultValues: { name: '' },
   });
 
+  const reportSettingsForm = useForm<ReportSettingsFormValues>({
+    resolver: zodResolver(reportSettingsSchema),
+    defaultValues: { 
+      pdfBodyFontSize: 12, 
+      pdfHeadingFontSize: 14 
+    },
+  });
+
+  useEffect(() => {
+    if (currentUserOrg) {
+      reportSettingsForm.reset({
+        pdfBodyFontSize: currentUserOrg.pdfBodyFontSize || 12,
+        pdfHeadingFontSize: currentUserOrg.pdfHeadingFontSize || 14,
+      });
+    }
+  }, [currentUserOrg, reportSettingsForm]);
+
+  const handleReportSettingsSubmit = (values: ReportSettingsFormValues) => {
+    if (!firestore || !userData?.organizationId) return;
+    const orgRef = doc(firestore, 'organizations', userData.organizationId);
+    updateDoc(orgRef, values)
+      .then(() => {
+        toast({ title: 'Report Settings Updated' });
+      })
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: orgRef.path, operation: 'update' })));
+  };
+
   useEffect(() => {
     if (dialogMode === 'edit' && currentOrganization) {
-      form.reset({ name: currentOrganization.name });
+      orgForm.reset({ name: currentOrganization.name });
     } else {
-      form.reset({ name: '' });
+      orgForm.reset({ name: '' });
     }
-  }, [dialogMode, currentOrganization, form]);
+  }, [dialogMode, currentOrganization, orgForm]);
 
   const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
@@ -565,7 +603,7 @@ export default function SettingsPage() {
   const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
   const handleManageHeading = (org: Organization) => { setHeadingDialogOrg(org); setHeadingDialogOpen(true); };
 
-  const onSubmit = (values: OrgFormValues) => {
+  const onOrgSubmit = (values: OrgFormValues) => {
     if (!firestore || !user) return;
 
     if (dialogMode === 'add') {
@@ -729,7 +767,7 @@ export default function SettingsPage() {
                     <button
                       onClick={() => handleUpdateAppearance({ color: p.id })}
                       className={cn(
-                        "flex flex-col items-start p-4 rounded-xl border text-left transition-all hover:bg-accent/50 w-full",
+                        "w-full flex flex-col items-start p-4 rounded-xl border text-left transition-all hover:bg-accent/50",
                         userData?.appearance?.color === p.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-md" : "border-border bg-card"
                       )}
                     >
@@ -760,6 +798,50 @@ export default function SettingsPage() {
               </div>
             </div>
           </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+              <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" /><CardTitle>Report Settings</CardTitle></div>
+              <CardDescription>Customize PDF report styles for the current organization.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...reportSettingsForm}>
+                <form onSubmit={reportSettingsForm.handleSubmit(handleReportSettingsSubmit)} className="space-y-6">
+                  <div className="grid sm:grid-cols-2 gap-6">
+                    <FormField
+                      control={reportSettingsForm.control}
+                      name="pdfBodyFontSize"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>PDF Body Font Size</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={reportSettingsForm.control}
+                      name="pdfHeadingFontSize"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>PDF Heading Font Size</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button type="submit">Save Report Settings</Button>
+                  </div>
+                </form>
+              </Form>
+            </CardContent>
         </Card>
 
         <Card>
@@ -859,9 +941,9 @@ export default function SettingsPage() {
             <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
             <DialogDescription>{dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}</DialogDescription>
           </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField control={form.control} name="name" render={({ field }) => (
+          <Form {...orgForm}>
+            <form onSubmit={orgForm.handleSubmit(onOrgSubmit)} className="space-y-4">
+              <FormField control={orgForm.control} name="name" render={({ field }) => (
                 <FormItem><FormLabel>Organization Name</FormLabel><FormControl><Input placeholder="e.g. GreenByte Financial" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save Organization</Button></DialogFooter>
