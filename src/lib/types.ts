@@ -26,6 +26,10 @@ export interface Organization {
     line3: string;
   };
   reportHeadingLines?: HeadingLine[];
+  pdfFontSizes?: {
+    headingFontSize: number;
+    bodyFontSize: number;
+  };
   members?: Record<string, string>;
 }
 
@@ -127,7 +131,6 @@ export interface LiabilityPayment {
   date: Timestamp | Date | string;
   description: string;
   organizationId: string;
-  userId: string;
   liabilityId: string;
 }
 

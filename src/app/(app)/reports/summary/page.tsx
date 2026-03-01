@@ -15,6 +15,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 export default function SummaryReportPage() {
   const { userData } = useUser();
@@ -129,8 +130,13 @@ export default function SummaryReportPage() {
 
   const exportPDF = () => {
     if (!stats) return;
+
+    const headingFontSize = currentOrg?.pdfFontSizes?.headingFontSize || 12;
+    const bodyFontSize = currentOrg?.pdfFontSizes?.bodyFontSize || 10;
+
     const doc = new jsPDF();
     registerFonts(doc);
+    doc.setTextColor(0, 0, 0);
     
     // Draw Dynamic Heading
     let nextY = 15;
@@ -145,36 +151,21 @@ export default function SummaryReportPage() {
     
     doc.setFont('Times', 'normal');
     doc.setFontSize(14).text('Executive Summary Report', 105, nextY + 10, { align: 'center' });
-    doc.setFontSize(10).text(`Period: ${startDate} to ${endDate}`, 105, nextY + 16, { align: 'center' });
-
-    // Status at Start
-    doc.setFontSize(12).text('1. Financial Status at Start Date', 14, nextY + 30);
-    const startTable = [
-      ['Cash in Hand', formatCurrency(stats.before.cash)],
-      ['Net Bank Balance', formatCurrency(stats.before.bank)],
-      ['Total Liquidity (Cash + Bank)', formatCurrency(stats.before.total)],
-      ['Net Liability', formatCurrency(stats.before.liability)],
-    ];
-    autoTable(doc, { 
-      startY: nextY + 35, 
-      body: startTable, 
-      theme: 'grid',
-      bodyStyles: { font: 'Times' }
-    });
+    doc.setFontSize(bodyFontSize).text(`Period: ${startDate} to ${endDate}`, 105, nextY + 16, { align: 'center' });
+    doc.setFont('Times', 'bold').setFontSize(bodyFontSize).text(`Generated on: ${new Date().toLocaleDateString()}`, 105, nextY + 22, { align: 'center' });
 
     // Activity in Range
-    const activityY = (doc as any).lastAutoTable.finalY + 15;
-    doc.setFontSize(12).text('2. Activity During Period', 14, activityY);
+    doc.setFontSize(headingFontSize).text('1. Activity During Period', 14, nextY + 30);
     
     const incomeRows = Object.entries(stats.incomeByCategory).map(([cat, amt]) => [cat, formatCurrency(amt)]);
     incomeRows.push([{ content: 'Total Income', styles: { fontStyle: 'bold' } }, { content: formatCurrency(stats.totalIncomeRange), styles: { fontStyle: 'bold' } }]);
     
     autoTable(doc, { 
-      startY: activityY + 5, 
+      startY: nextY + 35, 
       head: [['Income Category', 'Amount']], 
       body: incomeRows,
-      headStyles: { fillColor: [26, 77, 46], font: 'Times' },
-      bodyStyles: { font: 'Times' }
+      headStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize },
+      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
     });
 
     const expY = (doc as any).lastAutoTable.finalY + 10;
@@ -185,13 +176,28 @@ export default function SummaryReportPage() {
       startY: expY, 
       head: [['Expense Category', 'Amount']], 
       body: expenseRows,
-      headStyles: { fillColor: [153, 27, 27], font: 'Times' },
-      bodyStyles: { font: 'Times' }
+      headStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize },
+      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
+    });
+
+    // Status at Start
+    const activityY = (doc as any).lastAutoTable.finalY + 15;
+    doc.setFontSize(headingFontSize).text('2. Financial Status at Start Date', 14, activityY);
+    const startTable = [
+      ['Cash in Hand', formatCurrency(stats.before.cash)],
+      ['Net Bank Balance', formatCurrency(stats.before.bank)],
+      ['Total Liquidity (Cash + Bank)', formatCurrency(stats.before.total)],
+      ['Net Liability', formatCurrency(stats.before.liability)],
+    ];
+    autoTable(doc, { 
+      startY: activityY + 5, 
+      body: startTable, 
+      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
     });
 
     // Status at End
     const endY = (doc as any).lastAutoTable.finalY + 15;
-    doc.setFontSize(12).text('3. Financial Status at End Date', 14, endY);
+    doc.setFontSize(headingFontSize).text('3. Financial Status at End Date', 14, endY);
     const endTable = [
       ['Cash in Hand', formatCurrency(stats.after.cash)],
       ['Net Bank Balance', formatCurrency(stats.after.bank)],
@@ -201,11 +207,80 @@ export default function SummaryReportPage() {
     autoTable(doc, { 
       startY: endY + 5, 
       body: endTable, 
-      theme: 'grid',
-      bodyStyles: { font: 'Times' }
+      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
     });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
+  };
+
+  const exportXLSX = () => {
+    if (!stats) return;
+
+    const wb = XLSX.utils.book_new();
+
+    // Activity During Period
+    const activitySheet = XLSX.utils.json_to_sheet([]);
+    XLSX.utils.sheet_add_aoa(activitySheet, [['Activity During Period']], { origin: 'A1' });
+    XLSX.utils.sheet_add_aoa(activitySheet, [['Income Category', 'Amount']], { origin: 'A3' });
+    XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.incomeByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt) })), { origin: 'A4', skipHeader: true });
+    XLSX.utils.sheet_add_aoa(activitySheet, [['Total Income', formatCurrency(stats.totalIncomeRange)]], { origin: -1 });
+
+    XLSX.utils.sheet_add_aoa(activitySheet, [['Expense Category', 'Amount']], { origin: 'D3' });
+    XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.expenseByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt) })), { origin: 'D4', skipHeader: true });
+    XLSX.utils.sheet_add_aoa(activitySheet, [['Total Expenses', formatCurrency(stats.totalExpenseRange)]], { origin: -1 });
+    XLSX.utils.book_append_sheet(wb, activitySheet, "Activity");
+
+
+    // Financial Status at Start Date
+    const startSheetData = [
+        ['Financial Status at Start Date'],
+        [],
+        ['Cash in Hand', formatCurrency(stats.before.cash)],
+        ['Net Bank Balance', formatCurrency(stats.before.bank)],
+        ['Total Liquidity (Cash + Bank)', formatCurrency(stats.before.total)],
+        ['Net Liability', formatCurrency(stats.before.liability)],
+    ];
+    const startSheet = XLSX.utils.aoa_to_sheet(startSheetData);
+    XLSX.utils.book_append_sheet(wb, startSheet, "Start Status");
+
+    // Financial Status at End Date
+    const endSheetData = [
+        ['Financial Status at End Date'],
+        [],
+        ['Cash in Hand', formatCurrency(stats.after.cash)],
+        ['Net Bank Balance', formatCurrency(stats.after.bank)],
+        ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
+        ['Net Liability', formatCurrency(stats.after.liability)],
+    ];
+    const endSheet = XLSX.utils.aoa_to_sheet(endSheetData);
+    XLSX.utils.book_append_sheet(wb, endSheet, "End Status");
+
+    XLSX.writeFile(wb, `Summary_Report_${startDate}_to_${endDate}.xlsx`);
+  };
+
+  const exportCSV = () => {
+      if (!stats) return;
+
+      const activitySheet = XLSX.utils.json_to_sheet([]);
+      XLSX.utils.sheet_add_aoa(activitySheet, [['Activity During Period']], { origin: 'A1' });
+      XLSX.utils.sheet_add_aoa(activitySheet, [['Income Category', 'Amount']], { origin: 'A3' });
+      XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.incomeByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt) })), { origin: 'A4', skipHeader: true });
+      XLSX.utils.sheet_add_aoa(activitySheet, [['Total Income', formatCurrency(stats.totalIncomeRange)]], { origin: -1 });
+
+      XLSX.utils.sheet_add_aoa(activitySheet, [['Expense Category', 'Amount']], { origin: 'D3' });
+      XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.expenseByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt) })), { origin: 'D4', skipHeader: true });
+      XLSX.utils.sheet_add_aoa(activitySheet, [['Total Expenses', formatCurrency(stats.totalExpenseRange)]], { origin: -1 });
+
+      const csv = XLSX.utils.sheet_to_csv(activitySheet);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Summary_Report_Activity_${startDate}_to_${endDate}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
   };
 
   const isLoading = incomeLoading || expenseLoading || accountsLoading || txLoading || liabilityLoading;
@@ -218,18 +293,32 @@ export default function SummaryReportPage() {
         <Card>
           <CardHeader><CardTitle>Selection Criteria</CardTitle></CardHeader>
           <CardContent>
-            <div className="grid gap-4 md:grid-cols-3 items-end">
-              <div className="space-y-2">
-                <Label>Start Date</Label>
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <div className="flex justify-between items-end">
+              <div className="flex items-end gap-2">
+                <div className="space-y-2">
+                  <Label>Start Date</Label>
+                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-40" />
+                </div>
+                <div className="space-y-2">
+                  <Label>End Date</Label>
+                  <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-40" />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label>End Date</Label>
-                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              <div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button disabled={!stats || isLoading} className="w-auto">
+                      <Download className="mr-2 h-4 w-4" />
+                      Download
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportXLSX}>Excel (XLSX)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportCSV}>CSV</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-              <Button onClick={exportPDF} disabled={!stats || isLoading} className="w-full">
-                <FileText className="mr-2 h-4 w-4" /> Download PDF Summary
-              </Button>
             </div>
           </CardContent>
         </Card>

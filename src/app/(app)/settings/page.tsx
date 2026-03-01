@@ -121,9 +121,15 @@ const customPaletteFormSchema = z.object({
   primary: z.string().startsWith('#', 'Must be a hex color'),
 });
 
+const pdfFontFormSchema = z.object({
+  headingFontSize: z.coerce.number().min(8).max(24),
+  bodyFontSize: z.coerce.number().min(6).max(18),
+});
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
 type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
+type PdfFontFormValues = z.infer<typeof pdfFontFormSchema>;
 
 const availablePageIds = [
     '/dashboard',
@@ -482,6 +488,14 @@ export default function SettingsPage() {
     defaultValues: { name: '', background: '#ffffff', card: '#ffffff', primary: '#1a4d2e' },
   });
 
+  const pdfFontForm = useForm<PdfFontFormValues>({
+    resolver: zodResolver(pdfFontFormSchema),
+    defaultValues: {
+      headingFontSize: 12,
+      bodyFontSize: 10,
+    },
+  });
+
   const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
   const [showDangerConfirm, setShowDangerConfirm] = useState(false);
@@ -506,10 +520,13 @@ export default function SettingsPage() {
   useEffect(() => {
     if (dialogMode === 'edit' && currentOrganization) {
       form.reset({ name: currentOrganization.name });
-    } else {
-      form.reset({ name: '' });
     }
-  }, [dialogMode, currentOrganization, form]);
+    if (currentOrganization?.pdfFontSizes) {
+      pdfFontForm.reset(currentOrganization.pdfFontSizes);
+    } else {
+      pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
+    }
+  }, [dialogMode, currentOrganization, form, pdfFontForm]);
 
   const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
@@ -602,6 +619,14 @@ export default function SettingsPage() {
         });
     }
     setDialogOpen(false);
+  };
+
+  const onPdfFontSubmit = (data: PdfFontFormValues) => {
+    if (!firestore || !currentOrganization) return;
+    updateDoc(doc(firestore, 'organizations', currentOrganization.id), { pdfFontSizes: data })
+      .then(() => {
+        toast({ title: 'PDF Font Sizes Updated', description: 'The font sizes for PDF reports have been saved.' });
+      });
   };
 
   const handleFactoryReset = async () => {
@@ -759,6 +784,22 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
+
+             <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> PDF Font Sizes</div>
+              <Form {...pdfFontForm}>
+                <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
+                  <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
+                    <FormItem><FormLabel>Heading Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={pdfFontForm.control} name="bodyFontSize" render={({ field }) => (
+                    <FormItem><FormLabel>Body Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <Button type="submit">Save PDF Fonts</Button>
+                </form>
+              </Form>
+            </div>
+
           </CardContent>
         </Card>
 
@@ -873,7 +914,7 @@ export default function SettingsPage() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</QaedaAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
