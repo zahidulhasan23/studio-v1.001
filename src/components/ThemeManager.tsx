@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useMemo } from 'react';
@@ -69,10 +68,7 @@ export function ThemeManager() {
 
   const activePalette = useMemo(() => {
     if (!userData?.appearance?.color) return null;
-    
     const colorId = userData.appearance.color;
-    
-    // Check custom first
     const custom = userData.appearance.customPalettes?.find(p => p.id === colorId);
     if (custom) {
       return {
@@ -82,24 +78,17 @@ export function ThemeManager() {
         primaryForeground: getContrastColorHsl(custom.primary)
       };
     }
-    
-    // Check presets
     return presetPalettes[colorId] || null;
   }, [userData?.appearance?.color, userData?.appearance?.customPalettes]);
 
   useEffect(() => {
     if (!userData?.appearance) return;
-
     const { font } = userData.appearance;
     const root = document.documentElement;
-
-    // Apply Fonts
     if (font && fontMap[font]) {
       root.style.setProperty('--font-body', fontMap[font]);
       root.style.setProperty('--font-headline', fontMap[font]);
     }
-
-    // Apply Palette
     if (activePalette) {
       root.style.setProperty('--background', activePalette.background);
       root.style.setProperty('--card', activePalette.card);
@@ -107,19 +96,13 @@ export function ThemeManager() {
       root.style.setProperty('--primary', activePalette.primary);
       root.style.setProperty('--ring', activePalette.primary);
       root.style.setProperty('--chart-1', activePalette.primary);
-
       root.style.setProperty('--sidebar-background', activePalette.primary);
       root.style.setProperty('--sidebar-foreground', activePalette.primaryForeground);
       root.style.setProperty('--sidebar-primary', activePalette.primaryForeground);
       root.style.setProperty('--sidebar-primary-foreground', activePalette.primary);
-      root.style.setProperty('--sidebar-accent', '0 0% 100% / 0.12');
-      root.style.setProperty('--sidebar-accent-foreground', '0 0% 100%');
-      root.style.setProperty('--sidebar-border', '0 0% 100% / 0.1');
       root.style.setProperty('--sidebar-ring', activePalette.primaryForeground);
-
       const parts = activePalette.background.split(' ');
       const lightness = parseInt(parts[2].replace('%', ''));
-      
       if (lightness < 50) {
         root.style.setProperty('--foreground', '210 40% 98%');
         root.style.setProperty('--card-foreground', '210 40% 98%');

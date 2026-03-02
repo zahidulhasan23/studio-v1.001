@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { doc, setDoc, getFirestore } from 'firebase/firestore';
-import { useAuth } from '@/firebase';
+import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 
 export default function DebugPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const [log, setLog] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -20,7 +20,7 @@ export default function DebugPage() {
     };
 
     if (!user) {
-      addLog('Error: User is not authenticated.');
+      addLog('Error: User is not authenticated or auth state is loading.');
       setIsLoading(false);
       return;
     }

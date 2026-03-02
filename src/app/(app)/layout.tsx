@@ -16,12 +16,10 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="flex flex-col min-h-screen bg-background">
+      <SidebarInset className="flex flex-col min-h-screen w-full min-w-0 bg-background overflow-x-hidden">
         <AppHeader />
-        <main className="flex-1 p-4 md:p-6 lg:p-10 overflow-y-auto">
-          <div className="w-full h-full">
-            {children}
-          </div>
+        <main className="flex-1 p-4 md:p-6 lg:p-10 relative w-full">
+          {children}
         </main>
       </SidebarInset>
     </SidebarProvider>

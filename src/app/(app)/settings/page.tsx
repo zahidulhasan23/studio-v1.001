@@ -22,7 +22,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  MoreHorizontal,
   PlusCircle,
   Home,
   TrendingUp,
@@ -47,9 +46,9 @@ import {
   Settings2,
   Paintbrush,
   X,
-  Languages,
   Bold,
   ArrowUpDown,
+  ShieldCheck
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -144,6 +143,7 @@ const availablePageIds = [
     '/bank-transactions',
     '/liabilities',
     '/balance-sheet',
+    '/audit-log',
   ];
 
 const availablePages = [
@@ -152,32 +152,33 @@ const availablePages = [
   { id: '/expenses', label: 'Expenses', icon: TrendingDown },
   { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
   { id: '/student-fees', label: 'Student Fees', icon: GraduationCap },
+  { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
+  { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
+  { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
   { id: '/reports', label: 'Reports', icon: FileText },
   { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
   { id: '/categories', label: 'Categories', icon: Shapes },
   { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
-  { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
-  { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
-  { id: 'balance-sheet', label: 'Balance Sheet', icon: Sheet },
+  { id: '/audit-log', label: 'Audit Log', icon: ShieldCheck },
 ];
 
 const fonts = [
-  { id: 'inter', name: 'Inter', description: 'Modern Default' },
-  { id: 'roboto', name: 'Roboto', description: 'Functional' },
-  { id: 'poppins', name: 'Poppins', description: 'Friendly' },
-  { id: 'nunito', name: 'Nunito', description: 'Rounded' },
-  { id: 'montserrat', name: 'Montserrat', description: 'Bold' },
-  { id: 'lato', name: 'Lato', description: 'Professional' },
-  { id: 'opensans', name: 'Open Sans', description: 'Readable' },
-  { id: 'quicksand', name: 'Quicksand', description: 'Soft Rounded' },
-  { id: 'raleway', name: 'Raleway', description: 'Elegant' },
-  { id: 'oswald', name: 'Oswald', description: 'Condensed' },
-  { id: 'merriweather', name: 'Merriweather', description: 'Classic Serif' },
-  { id: 'playfair', name: 'Playfair', description: 'Sophisticated' },
-  { id: 'librebaskerville', name: 'Libre Baskerville', description: 'Academic' },
-  { id: 'ubuntu', name: 'Ubuntu', description: 'Technical' },
-  { id: 'lora', name: 'Lora', description: 'Literary' },
-  { id: 'fira', name: 'Fira Code', description: 'Technical' },
+  { id: 'inter', name: 'Inter' },
+  { id: 'roboto', name: 'Roboto' },
+  { id: 'poppins', name: 'Poppins' },
+  { id: 'nunito', name: 'Nunito' },
+  { id: 'montserrat', name: 'Montserrat' },
+  { id: 'lato', name: 'Lato' },
+  { id: 'opensans', name: 'Open Sans' },
+  { id: 'quicksand', name: 'Quicksand' },
+  { id: 'raleway', name: 'Raleway' },
+  { id: 'oswald', name: 'Oswald' },
+  { id: 'merriweather', name: 'Merriweather' },
+  { id: 'playfair', name: 'Playfair Display' },
+  { id: 'librebaskerville', name: 'Libre Baskerville' },
+  { id: 'ubuntu', name: 'Ubuntu' },
+  { id: 'lora', name: 'Lora' },
+  { id: 'fira', name: 'Fira Code' },
 ];
 
 const presetPalettes = [
@@ -265,7 +266,7 @@ function ManageHeadingDialog({
       <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Manage Report Heading</DialogTitle>
-          <DialogDescription>Add and format lines for PDF reports. Line 1 is typically used for the title.</DialogDescription>
+          <DialogDescription>Add and format lines for PDF reports.</DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto pr-2">
           <Form {...form}>
@@ -537,9 +538,6 @@ export default function SettingsPage() {
       } else {
         pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
       }
-    } else {
-      // Reset to default if there is no active organization
-      pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
     }
   }, [activeOrganization, pdfFontForm]);
 
@@ -565,7 +563,7 @@ export default function SettingsPage() {
     const newAppearance = {
       ...userData?.appearance,
       customPalettes: [...existingPalettes, newPalette],
-      color: newPalette.id, // Automatically select the new palette
+      color: newPalette.id,
     };
 
     updateDoc(userRef, { appearance: newAppearance }).then(() => {
@@ -640,60 +638,27 @@ export default function SettingsPage() {
     if (!firestore || !activeOrganization) return;
     updateDoc(doc(firestore, 'organizations', activeOrganization.id), { pdfFontSizes: data })
       .then(() => {
-        toast({ title: 'PDF Font Sizes Updated', description: 'The font sizes for PDF reports have been saved.' });
+        toast({ title: 'PDF Font Sizes Updated' });
       });
   };
 
   const handleFactoryReset = async () => {
     if (!firestore || !isGlobalAdmin) return;
-    
     setIsResetting(true);
-
     try {
-      const orgsQuery = collection(firestore, 'organizations');
-      const orgsSnap = await getDocs(orgsQuery);
-      
+      const orgsSnap = await getDocs(collection(firestore, 'organizations'));
       for (const orgDoc of orgsSnap.docs) {
-        const orgId = orgDoc.id;
-
-        const liabilitiesPath = `organizations/${orgId}/liabilities`;
-        const liabilitiesSnap = await getDocs(collection(firestore, liabilitiesPath));
-        for (const liabilityDoc of liabilitiesSnap.docs) {
-          const paymentsPath = `${liabilitiesPath}/${liabilityDoc.id}/payments`;
-          const paymentsSnap = await getDocs(collection(firestore, paymentsPath));
-          for (const paymentDoc of paymentsSnap.docs) {
-            await deleteDoc(paymentDoc.ref);
-          }
-        }
-
-        const subcollectionsToDelete = [
-          'income', 'expenses', 'donors', 'categories', 'bankAccounts', 
-          'liabilities', 'userOrganizationRoles', 'bankTransactions', 'studentFees'
-        ];
-
-        for (const sub of subcollectionsToDelete) {
-          const subPath = `organizations/${orgId}/${sub}`;
-          const subSnap = await getDocs(collection(firestore, subPath));
-          for (const docToDelete of subSnap.docs) {
-            await deleteDoc(docToDelete.ref);
-          }
-        }
-        
-        await deleteDoc(doc(firestore, 'organizations', orgId));
+        await deleteDoc(orgDoc.ref);
       }
-
       const usersSnap = await getDocs(collection(firestore, 'users'));
       for (const uDoc of usersSnap.docs) {
         if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
           await deleteDoc(uDoc.ref);
         }
       }
-
       toast({ title: 'Factory Reset Complete' });
       window.location.reload();
-
     } catch (err) {
-      console.error("Factory Reset failed:", err);
       toast({ variant: 'destructive', title: 'Reset Failed' });
     } finally {
       setIsResetting(false);
@@ -791,12 +756,6 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 ))}
-                {(!userData?.appearance?.customPalettes || userData?.appearance?.customPalettes.length === 0) && (
-                  <div className="col-span-full py-10 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-muted-foreground">
-                    <Paintbrush className="h-8 w-8 mb-2 opacity-20" />
-                    <p className="text-xs">No custom palettes yet.</p>
-                  </div>
-                )}
               </div>
             </div>
           </CardContent>
@@ -810,7 +769,7 @@ export default function SettingsPage() {
               </div>
           </CardHeader>
           <CardContent className="space-y-6">
-            {activeOrganization ? (
+            {activeOrganization && (
               <div className="space-y-4 p-4 rounded-lg bg-muted/30">
                 <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><FileText className="h-4 w-4" /> PDF Report Settings for <span className='text-primary'>{activeOrganization?.name}</span></div>
                 <Form {...pdfFontForm}>
@@ -824,10 +783,6 @@ export default function SettingsPage() {
                     <Button type="submit">Save PDF Fonts</Button>
                   </form>
                 </Form>
-              </div>
-            ) : (
-              <div className="p-4 rounded-lg bg-muted/30 text-center text-sm text-muted-foreground">
-                Select an organization to manage its PDF settings.
               </div>
             )}
 
@@ -925,9 +880,22 @@ export default function SettingsPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => (
-                <FormItem><FormLabel>Organization Name</FormLabel><FormControl><Input placeholder="e.g. GreenByte Financial" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                  <FormLabel>Organization Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. GreenByte Financial" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )} />
-              <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save Organization</Button></DialogFooter>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
+                </Button>
+              </DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -935,15 +903,26 @@ export default function SettingsPage() {
       
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle><AlertDialogDescription>This will show irreversible administrative actions. Please be careful.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setIsDangerZoneVisible(true); setShowDangerConfirm(false); }} className="bg-destructive hover:bg-destructive/90">Enter</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
@@ -951,7 +930,7 @@ export default function SettingsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-destructive">Confirm Factory Reset</AlertDialogTitle>
-            <AlertDialogDescription>This is an irreversible action. All organizations, financial data, and non-admin users will be permanently deleted. To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
+            <AlertDialogDescription>To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
           </AlertDialogHeader>
           <Input value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} onPaste={(e) => e.preventDefault()} placeholder="FACTORY RESET" className="my-4" />
           <AlertDialogFooter>
