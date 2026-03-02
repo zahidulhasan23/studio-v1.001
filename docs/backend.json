@@ -278,287 +278,23 @@
         "isDeleted"
       ]
     },
-    "MonthlyDonation": {
+    "AuditLog": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "MonthlyDonation",
+      "title": "AuditLog",
       "type": "object",
-      "description": "Tracks recurring monthly (or other frequency) donations from individual donors to an organization.",
+      "description": "Represents a historical log of an action performed by a user within an organization.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the MonthlyDonation entity."
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization receiving the donation. (Relationship: Organization 1:N MonthlyDonation)"
-        },
-        "donorName": {
-          "type": "string",
-          "description": "The name of the donor."
-        },
-        "amount": {
-          "type": "number",
-          "description": "The amount of each recurring donation."
-        },
-        "frequency": {
-          "type": "string",
-          "description": "The frequency of the recurring donation (e.g., 'monthly', 'quarterly', 'annually', 'weekly').",
-          "items": {
-            "type": "string"
-          }
-        },
-        "startDate": {
-          "type": "string",
-          "description": "The date when the recurring donation started.",
-          "format": "date-time"
-        },
-        "endDate": {
-          "type": "string",
-          "description": "Optional: The date when the recurring donation is scheduled to end. Null if ongoing.",
-          "format": "date-time"
-        },
-        "lastDonationDate": {
-          "type": "string",
-          "description": "The date of the last successful donation.",
-          "format": "date-time"
-        },
-        "nextDonationDate": {
-          "type": "string",
-          "description": "The scheduled date for the next donation.",
-          "format": "date-time"
-        },
-        "description": {
-          "type": "string",
-          "description": "Additional notes or description about the donation."
-        },
-        "recordedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who recorded this monthly donation setup. (Relationship: User 1:N MonthlyDonation)"
-        },
-        "isDeleted": {
-          "type": "boolean",
-          "description": "Indicates if the monthly donation record has been logically deleted and moved to trash."
-        },
-        "deletedAt": {
-          "type": "string",
-          "description": "Timestamp when the monthly donation record was moved to trash. Null if not deleted.",
-          "format": "date-time"
-        },
-        "deletedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who deleted this monthly donation record. Null if not deleted or deleted by system. (Relationship: User 1:N MonthlyDonation)"
-        }
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "action": { "type": "string", "enum": ["Create", "Update", "Delete", "Restore"] },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "organizationId": { "type": "string" }
       },
-      "required": [
-        "id",
-        "organizationId",
-        "donorName",
-        "amount",
-        "frequency",
-        "startDate",
-        "lastDonationDate",
-        "nextDonationDate",
-        "recordedByUserId",
-        "isDeleted"
-      ]
-    },
-    "Liability": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Liability",
-      "type": "object",
-      "description": "Represents a financial obligation or debt for an organization.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Liability entity."
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization this liability belongs to. (Relationship: Organization 1:N Liability)"
-        },
-        "name": {
-          "type": "string",
-          "description": "A descriptive name for the liability (e.g., 'Loan Payment', 'Accounts Payable')."
-        },
-        "amount": {
-          "type": "number",
-          "description": "The total monetary amount of the liability."
-        },
-        "dueDate": {
-          "type": "string",
-          "description": "The date by which the liability is due.",
-          "format": "date-time"
-        },
-        "description": {
-          "type": "string",
-          "description": "Detailed description of the liability."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the liability (e.g., 'Pending', 'Paid', 'Overdue', 'Partial Payment').",
-          "items": {
-            "type": "string"
-          }
-        },
-        "recordedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who recorded this liability. (Relationship: User 1:N Liability)"
-        },
-        "isDeleted": {
-          "type": "boolean",
-          "description": "Indicates if the liability entry has been logically deleted and moved to trash."
-        },
-        "deletedAt": {
-          "type": "string",
-          "description": "Timestamp when the liability entry was moved to trash. Null if not deleted.",
-          "format": "date-time"
-        },
-        "deletedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who deleted this liability entry. Null if not deleted or deleted by system. (Relationship: User 1:N Liability)"
-        }
-      },
-      "required": [
-        "id",
-        "organizationId",
-        "name",
-        "amount",
-        "dueDate",
-        "status",
-        "recordedByUserId",
-        "isDeleted"
-      ]
-    },
-    "BankAccount": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "BankAccount",
-      "type": "object",
-      "description": "Represents a bank account associated with an organization, used for tracking bank transactions and balances.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the BankAccount entity."
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization this bank account belongs to. (Relationship: Organization 1:N BankAccount)"
-        },
-        "name": {
-          "type": "string",
-          "description": "A descriptive name for the bank account (e.g., 'Main Checking', 'Savings')."
-        },
-        "bankName": {
-          "type": "string",
-          "description": "The name of the bank where the account is held."
-        },
-        "accountNumberLast4": {
-          "type": "string",
-          "description": "The last four digits of the bank account number for identification purposes, adhering to security best practices."
-        },
-        "initialBalance": {
-          "type": "number",
-          "description": "The initial balance of the account when it was added to the system."
-        },
-        "currency": {
-          "type": "string",
-          "description": "The currency of the bank account (e.g., 'USD', 'EUR', 'GBP')."
-        },
-        "isDeleted": {
-          "type": "boolean",
-          "description": "Indicates if the bank account record has been logically deleted and moved to trash."
-        },
-        "deletedAt": {
-          "type": "string",
-          "description": "Timestamp when the bank account record was moved to trash. Null if not deleted.",
-          "format": "date-time"
-        },
-        "deletedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who deleted this bank account record. Null if not deleted or deleted by system. (Relationship: User 1:N BankAccount)"
-        }
-      },
-      "required": [
-        "id",
-        "organizationId",
-        "name",
-        "bankName",
-        "accountNumberLast4",
-        "initialBalance",
-        "currency",
-        "isDeleted"
-      ]
-    },
-    "BankTransaction": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "BankTransaction",
-      "type": "object",
-      "description": "Represents an individual transaction recorded for a bank account within an organization.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the BankTransaction entity."
-        },
-        "organizationId": {
-          "type": "string",
-          "description": "Reference to the Organization this bank transaction belongs to. (Relationship: Organization 1:N BankTransaction)"
-        },
-        "bankAccountId": {
-          "type": "string",
-          "description": "Reference to the BankAccount this transaction is associated with. (Relationship: BankAccount 1:N BankTransaction)"
-        },
-        "transactionType": {
-          "type": "string",
-          "description": "The type of the bank transaction (e.g., 'Deposit', 'Withdrawal', 'Transfer', 'Fee', 'Interest').",
-          "items": {
-            "type": "string"
-          }
-        },
-        "amount": {
-          "type": "number",
-          "description": "The monetary amount of the transaction."
-        },
-        "date": {
-          "type": "string",
-          "description": "The date and time when the transaction occurred.",
-          "format": "date-time"
-        },
-        "description": {
-          "type": "string",
-          "description": "A description or memo for the transaction."
-        },
-        "referenceNumber": {
-          "type": "string",
-          "description": "A unique reference number for the bank transaction (e.g., check number, bank statement ID)."
-        },
-        "recordedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who recorded this bank transaction. (Relationship: User 1:N BankTransaction)"
-        },
-        "isDeleted": {
-          "type": "boolean",
-          "description": "Indicates if the bank transaction entry has been logically deleted and moved to trash."
-        },
-        "deletedAt": {
-          "type": "string",
-          "description": "Timestamp when the bank transaction entry was moved to trash. Null if not deleted.",
-          "format": "date-time"
-        },
-        "deletedByUserId": {
-          "type": "string",
-          "description": "Reference to the User who deleted this bank transaction entry. Null if not deleted or deleted by system. (Relationship: User 1:N BankTransaction)"
-        }
-      },
-      "required": [
-        "id",
-        "organizationId",
-        "bankAccountId",
-        "transactionType",
-        "amount",
-        "date",
-        "description",
-        "recordedByUserId",
-        "isDeleted"
-      ]
+      "required": ["userId", "userName", "action", "entityType", "timestamp", "organizationId"]
     },
     "TrashItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -617,73 +353,13 @@
         }
       },
       {
-        "path": "/organizations/{organizationId}/categories/{categoryId}",
+        "path": "/organizations/{organizationId}/auditLogs/{logId}",
         "definition": {
-          "entityName": "Category",
+          "entityName": "AuditLog",
           "schema": {
-            "$ref": "#/backend/entities/Category"
+            "$ref": "#/backend/entities/AuditLog"
           },
-          "description": "Stores custom financial categories."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/income/{incomeId}",
-        "definition": {
-          "entityName": "Income",
-          "schema": {
-            "$ref": "#/backend/entities/Income"
-          },
-          "description": "Stores individual income transactions."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/expenses/{expenseId}",
-        "definition": {
-          "entityName": "Expense",
-          "schema": {
-            "$ref": "#/backend/entities/Expense"
-          },
-          "description": "Stores individual expense transactions."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/monthlyDonations/{monthlyDonationId}",
-        "definition": {
-          "entityName": "MonthlyDonation",
-          "schema": {
-            "$ref": "#/backend/entities/MonthlyDonation"
-          },
-          "description": "Tracks recurring monthly donation setups."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/liabilities/{liabilityId}",
-        "definition": {
-          "entityName": "Liability",
-          "schema": {
-            "$ref": "#/backend/entities/Liability"
-          },
-          "description": "Stores financial liabilities."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}",
-        "definition": {
-          "entityName": "BankAccount",
-          "schema": {
-            "$ref": "#/backend/entities/BankAccount"
-          },
-          "description": "Stores bank account details."
-        }
-      },
-      {
-        "path": "/organizations/{organizationId}/bankAccounts/{bankAccountId}/transactions/{bankTransactionId}",
-        "definition": {
-          "entityName": "BankTransaction",
-          "schema": {
-            "$ref": "#/backend/entities/BankTransaction"
-          },
-          "description": "Stores individual bank transactions."
+          "description": "Stores activity logs for an organization."
         }
       },
       {

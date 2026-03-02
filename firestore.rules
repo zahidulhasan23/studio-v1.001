@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -61,6 +62,13 @@ service cloud.firestore {
       allow create: if request.auth != null;
       allow update: if isOrgAdmin(orgId);
       allow delete: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid);
+
+      // Audit Logs - Restricted access
+      match /auditLogs/{logId} {
+        allow read: if isOrgAdmin(orgId);
+        allow create: if canContribute(orgId);
+        allow delete: if isGlobalAdmin();
+      }
 
       // Organization subcollections (donors, income, expenses, bankAccounts, liabilities, bankTransactions, studentFees, etc.)
       match /{subcollection}/{docId} {

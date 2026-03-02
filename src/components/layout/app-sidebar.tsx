@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -23,7 +24,8 @@ import {
   PanelLeftClose,
   PanelRightClose,
   Trash2,
-  Copyright
+  Copyright,
+  ShieldCheck
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -66,17 +68,10 @@ const navItems = [
   { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/reports/summary', icon: PieChart, label: 'Summary Report' },
+  { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
   { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
 ];
-
-// Custom hook to get the current organization
-const useCurrentOrganization = (allOrganizations: Organization[] | null, userData: any) => {
-  return useMemo(() => {
-    if (!allOrganizations || !userData?.organizationId) return null;
-    return allOrganizations.find(org => org.id === userData.organizationId) || null;
-  }, [allOrganizations, userData?.organizationId]);
-};
 
 export default function AppSidebar() {
   const pathname = usePathname();
@@ -100,6 +95,7 @@ export default function AppSidebar() {
   const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
 
   const accessibleOrganizations = useMemo(() => {
     if (!allOrganizations) return [];
@@ -108,7 +104,10 @@ export default function AppSidebar() {
     return allOrganizations.filter(org => userOrgIds.includes(org.id));
   }, [allOrganizations, userData, isGlobalAdmin]);
 
-  const currentOrganization = useCurrentOrganization(allOrganizations, userData);
+  const currentOrganization = useMemo(() => {
+    if (!allOrganizations || !userData?.organizationId) return null;
+    return allOrganizations.find(org => org.id === userData.organizationId) || null;
+  }, [allOrganizations, userData?.organizationId]);
 
   const handleLogout = async () => {
     const auth = getAuth();
@@ -140,14 +139,16 @@ export default function AppSidebar() {
     const activePages = currentOrganization?.activePages;
 
     return navItems.filter(item => {
-      // If activePages is defined (including an empty array), respect it for all users
+      // Audit Log is mandatory for admins/global admins
+      if (item.href === '/audit-log') return isAdmin;
+
+      // Respect active pages settings
       if (activePages !== undefined) {
         return activePages.includes(item.href);
       }
-      // If activePages is missing (legacy), default to showing everything
       return true;
     });
-  }, [isUserLoading, userData, currentOrganization]);
+  }, [isUserLoading, userData, currentOrganization, isAdmin]);
 
   const activeHref = useMemo(() => {
     const allLinks = [
@@ -163,9 +164,7 @@ export default function AppSidebar() {
     ];
 
     const exactMatch = allLinks.find((link) => link.href === pathname);
-    if (exactMatch) {
-      return exactMatch.href;
-    }
+    if (exactMatch) return exactMatch.href;
 
     const partialMatches = allLinks.filter(
       (link) => pathname.startsWith(link.href) && link.href !== '/'
@@ -178,7 +177,6 @@ export default function AppSidebar() {
     }
 
     if (pathname === '/') return '/dashboard';
-
     return null;
   }, [pathname, filteredNavItems, isGlobalAdmin]);
 

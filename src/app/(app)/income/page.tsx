@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -84,6 +85,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { moveToTrash } from '@/lib/trash-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const incomeFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -228,6 +230,16 @@ export default function IncomePage() {
         user.uid, 
         userData.name || user.email || 'Admin'
       );
+
+      recordAuditLog(firestore, userData.organizationId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Delete',
+        entityType: 'Income',
+        entityId: deleteTarget.id,
+        details: `Deleted income: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount)})`
+      });
+
       toast({ title: 'Moved to Trash', description: 'Item will be permanently deleted in 30 days.' });
     } catch (err) {
       toast({ variant: 'destructive', title: 'Delete Failed', description: 'Could not move to trash.' });
@@ -252,13 +264,29 @@ export default function IncomePage() {
 
     if (dialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/income`), incomeData)
-        .then(() => {
+        .then((docRef) => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'Income',
+            entityId: docRef.id,
+            details: `Added income: ${values.description} (${formatCurrency(incomeData.amount)})`
+          });
           toast({ title: 'Income added' });
           setIsDialogOpen(false);
         });
     } else if (selectedIncome) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, selectedIncome.id), incomeData)
         .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'Income',
+            entityId: selectedIncome.id,
+            details: `Updated income: ${values.description} (${formatCurrency(incomeData.amount)})`
+          });
           toast({ title: 'Income updated' });
           setIsDialogOpen(false);
         });

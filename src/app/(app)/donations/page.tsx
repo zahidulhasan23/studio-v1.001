@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -87,6 +88,7 @@ import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const numberRegex = /^-?\d+$/;
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
@@ -141,7 +143,7 @@ export default function MonthlyDonationsPage() {
   const [selectedDonor, setSelectedDonor] = useState<Donor | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState<number | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Income | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ type: 'donor' | 'payment', id: string, amount?: number } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'donor' | 'payment', id: string, amount?: number, description?: string } | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Active');
@@ -302,7 +304,7 @@ export default function MonthlyDonationsPage() {
   };
 
   const onDonorSubmit = (values: DonorFormValues) => {
-    if (!firestore || !userData?.organizationId) return;
+    if (!firestore || !userData?.organizationId || !user) return;
 
     if (dialogMode === 'add') {
       const donorData = {
@@ -313,7 +315,15 @@ export default function MonthlyDonationsPage() {
         activeYears: [selectedYear],
       };
       addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), donorData)
-        .then(() => {
+        .then((docRef) => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'Donor',
+            entityId: docRef.id,
+            details: `Added donor: ${values.name} (Pledge: ${formatCurrency(donorData.monthlyAmount)})`
+          });
           toast({ title: 'Donor added' });
           setIsDonorDialogOpen(false);
         });
@@ -325,27 +335,53 @@ export default function MonthlyDonationsPage() {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedDonor.id);
       updateDoc(docRef, donorData)
         .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'Donor',
+            entityId: selectedDonor.id,
+            details: `Updated donor info: ${values.name}`
+          });
           toast({ title: 'Donor updated' });
           setIsDonorDialogOpen(false);
         });
     }
   };
 
-  const confirmDelete = (type: 'donor' | 'payment', id: string, amount?: number) => {
-    setDeleteTarget({ type, id, amount });
+  const confirmDelete = (type: 'donor' | 'payment', id: string, amount?: number, description?: string) => {
+    setDeleteTarget({ type, id, amount, description });
     setIsDeleteDialogOpen(true);
   };
 
   const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteTarget) return;
+    if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
 
     if (deleteTarget.type === 'donor') {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, deleteTarget.id);
-      deleteDoc(docRef).then(() => toast({ title: 'Donor deleted' }));
+      deleteDoc(docRef).then(() => {
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'Donor',
+          entityId: deleteTarget.id,
+          details: `Deleted donor entry.`
+        });
+        toast({ title: 'Donor deleted' });
+      });
     } else {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
       deleteDoc(docRef)
         .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Delete',
+            entityType: 'Income',
+            entityId: deleteTarget.id,
+            details: `Deleted donation payment: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount || 0)})`
+          });
           toast({ title: 'Payment removed' });
           setIsViewPaymentOpen(false);
         });
@@ -354,7 +390,7 @@ export default function MonthlyDonationsPage() {
   };
 
   const handleImport = () => {
-    if (!firestore || !userData?.organizationId || !allDonors || selectedImportIds.length === 0) return;
+    if (!firestore || !userData?.organizationId || !allDonors || selectedImportIds.length === 0 || !user) return;
 
     const donorsToImport = allDonors.filter(donor => selectedImportIds.includes(donor.id));
 
@@ -376,7 +412,15 @@ export default function MonthlyDonationsPage() {
       return addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), newDonorData);
     });
 
-    Promise.all(promises).then(() => {
+    Promise.all(promises).then((results) => {
+      recordAuditLog(firestore, userData.organizationId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Create',
+        entityType: 'Donor',
+        entityId: 'Multiple',
+        details: `Imported ${results.length} donors into year ${selectedYear}`
+      });
       toast({ title: 'Donors imported' });
       setIsImportDialogOpen(false);
       setSelectedImportIds([]);
@@ -443,13 +487,29 @@ export default function MonthlyDonationsPage() {
 
     if (paymentDialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/income`), incomeData)
-        .then(() => {
+        .then((docRef) => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'Income',
+            entityId: docRef.id,
+            details: `Recorded donation payment from ${selectedDonor.name}: ${description} (${formatCurrency(amountNum)})`
+          });
           toast({ title: 'Donation recorded' });
           setIsPaymentDialogOpen(false);
         });
     } else if (viewingPayment) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id), incomeData)
         .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'Income',
+            entityId: viewingPayment.id,
+            details: `Updated donation payment for ${selectedDonor.name}: ${description}`
+          });
           toast({ title: 'Donation updated' });
           setIsPaymentDialogOpen(false);
         });
@@ -640,7 +700,7 @@ export default function MonthlyDonationsPage() {
               )}
               <div className="grid grid-cols-2 gap-2 pt-4">
                 <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
-                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
+                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, viewingPayment.description)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
               </div>
             </div>
           )}

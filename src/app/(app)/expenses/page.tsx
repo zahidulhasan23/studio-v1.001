@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -84,6 +85,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { moveToTrash } from '@/lib/trash-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const expenseFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -191,6 +193,16 @@ export default function ExpensesPage() {
         user.uid, 
         userData.name || user.email || 'Admin'
       );
+
+      recordAuditLog(firestore, userData.organizationId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Delete',
+        entityType: 'Expense',
+        entityId: deleteTarget.id,
+        details: `Deleted expense: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount)})`
+      });
+
       toast({ title: 'Moved to Trash' });
     } catch (err) {
       toast({ variant: 'destructive', title: 'Error', description: 'Could not move item to trash.' });
@@ -212,9 +224,31 @@ export default function ExpensesPage() {
       userId: user.uid,
     };
     if (dialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData).then(() => { toast({ title: 'Expense added' }); setIsDialogOpen(false); });
+      addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData).then((docRef) => {
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Create',
+          entityType: 'Expense',
+          entityId: docRef.id,
+          details: `Added expense: ${values.description} (${formatCurrency(expenseData.amount)})`
+        });
+        toast({ title: 'Expense added' }); 
+        setIsDialogOpen(false); 
+      });
     } else if (selectedExpense) {
-      updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, selectedExpense.id), expenseData).then(() => { toast({ title: 'Expense updated' }); setIsDialogOpen(false); });
+      updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, selectedExpense.id), expenseData).then(() => {
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Update',
+          entityType: 'Expense',
+          entityId: selectedExpense.id,
+          details: `Updated expense: ${values.description} (${formatCurrency(expenseData.amount)})`
+        });
+        toast({ title: 'Expense updated' }); 
+        setIsDialogOpen(false); 
+      });
     }
   };
 

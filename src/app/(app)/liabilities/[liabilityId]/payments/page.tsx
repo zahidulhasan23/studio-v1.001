@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, use } from 'react';
@@ -16,13 +17,14 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, where, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
 import type { Liability, LiabilityPayment, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const paymentFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && parseFloat(val) > 0, {
@@ -122,22 +124,40 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
     try {
       const batch = writeBatch(firestore);
-      let newBankBalance = bankAccount.balance;
+      let newBankBalance = bankAccount.currentBalance;
       
       if (dialogMode === 'add') {
         const newPaymentRef = doc(collection(liabilityRef, 'payments'));
         batch.set(newPaymentRef, paymentData);
         newBankBalance -= paymentData.amount;
+        
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Create',
+          entityType: 'LiabilityPayment',
+          entityId: newPaymentRef.id,
+          details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+        });
         toast({ title: 'Payment added' });
       } else if (selectedPayment) {
         const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
         const originalAmount = selectedPayment.amount;
         batch.update(paymentRef, paymentData);
         newBankBalance = newBankBalance + originalAmount - paymentData.amount;
+
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Update',
+          entityType: 'LiabilityPayment',
+          entityId: selectedPayment.id,
+          details: `Updated payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+        });
         toast({ title: 'Payment updated' });
       }
       
-      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { balance: newBankBalance });
+      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: newBankBalance });
       await batch.commit();
       setIsDialogOpen(false);
 
@@ -150,7 +170,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   const confirmDelete = (id: string) => { setDeleteId(id); setIsDeleteDialogOpen(true); };
 
   const handleDelete = async () => {
-    if (!firestore || !deleteId || !liabilityRef) return;
+    if (!firestore || !deleteId || !liabilityRef || !user) return;
     const paymentToDelete = payments?.find(p => p.id === deleteId);
     if (!paymentToDelete) return;
     const bankAccount = bankAccounts?.find(ba => ba.id === paymentToDelete.bankAccountId);
@@ -160,9 +180,19 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
       const batch = writeBatch(firestore);
       const paymentRef = doc(liabilityRef, 'payments', deleteId);
       batch.delete(paymentRef);
-      const newBankBalance = bankAccount.balance + paymentToDelete.amount;
-      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { balance: newBankBalance });
+      const newBankBalance = bankAccount.currentBalance + paymentToDelete.amount;
+      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: newBankBalance });
       await batch.commit();
+
+      recordAuditLog(firestore, userData.organizationId!, {
+        userId: user.uid,
+        userName: userData!.name || user.email || 'Admin',
+        action: 'Delete',
+        entityType: 'LiabilityPayment',
+        entityId: deleteId,
+        details: `Deleted liability payment of ${formatCurrency(paymentToDelete.amount)}`
+      });
+
       toast({ title: 'Payment removed' });
       setIsDeleteDialogOpen(false);
     } catch (error) {
@@ -251,7 +281,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                             <FormControl><SelectTrigger><SelectValue placeholder="Select a bank account" /></SelectTrigger></FormControl>
                             <SelectContent>
                                 {bankAccountsLoading && <div className="p-4 text-center text-sm">Loading...</div>}
-                                {bankAccounts?.map(ba => <SelectItem key={ba.id} value={ba.id}>{ba.accountName} ({ba.bankName}) - {formatCurrency(ba.balance)}</SelectItem>)}
+                                {bankAccounts?.map(ba => <SelectItem key={ba.id} value={ba.id}>{ba.accountName} ({ba.bankName}) - {formatCurrency(ba.currentBalance)}</SelectItem>)}
                             </SelectContent>
                         </Select>
                         <FormMessage />

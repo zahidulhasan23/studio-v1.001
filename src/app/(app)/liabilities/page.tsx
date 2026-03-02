@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -22,6 +23,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const liabilityFormSchema = z.object({
   lenderName: z.string().min(2, 'Lender name must be at least 2 characters.'),
@@ -155,13 +157,29 @@ export default function LiabilitiesPage() {
     };
 
     if (dialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${orgId}/liabilities`), liabilityData).then(() => {
+      addDoc(collection(firestore, `organizations/${orgId}/liabilities`), liabilityData).then((docRef) => {
+        recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Create',
+          entityType: 'Liability',
+          entityId: docRef.id,
+          details: `Added liability from ${values.lenderName}: ${formatCurrency(liabilityData.amount)}`
+        });
         toast({ title: 'Liability added' });
         setIsDialogOpen(false);
       });
     } else if (selectedLiability) {
       const docRef = doc(firestore, `organizations/${orgId}/liabilities`, selectedLiability.id);
       updateDoc(docRef, liabilityData).then(() => {
+        recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Update',
+          entityType: 'Liability',
+          entityId: selectedLiability.id,
+          details: `Updated liability info for ${values.lenderName}`
+        });
         toast({ title: 'Liability updated' });
         setIsDialogOpen(false);
       });
@@ -174,10 +192,18 @@ export default function LiabilitiesPage() {
   };
 
   const handleDelete = () => {
-    if (!firestore || !selectedLiability) return;
-    const { organizationId, id } = selectedLiability;
+    if (!firestore || !selectedLiability || !user) return;
+    const { organizationId, id, lenderName } = selectedLiability;
     const docRef = doc(firestore, `organizations/${organizationId}/liabilities`, id);
     deleteDoc(docRef).then(() => {
+      recordAuditLog(firestore, organizationId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Delete',
+        entityType: 'Liability',
+        entityId: id,
+        details: `Removed liability: ${lenderName}`
+      });
       toast({ title: 'Liability removed' });
       setIsDeleteDialogOpen(false);
     });

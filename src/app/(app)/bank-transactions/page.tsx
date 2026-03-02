@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -84,6 +85,7 @@ import type { BankAccount, BankTransaction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import { recordAuditLog } from '@/lib/audit-utils';
 
 const accountFormSchema = z.object({
   accountName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -127,7 +129,7 @@ export default function BankTransactionsPage() {
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<{ type: 'account' | 'tx', id: string, amount?: number, accId?: string, txType?: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'account' | 'tx', id: string, amount?: number, accId?: string, txType?: string, description?: string } | null>(null);
 
   const accountForm = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
@@ -179,7 +181,7 @@ export default function BankTransactionsPage() {
   }, [transactions, searchTerm]);
 
   const onAccountSubmit = (values: AccountFormValues) => {
-    if (!firestore || !userData?.organizationId) return;
+    if (!firestore || !userData?.organizationId || !user) return;
     const accountData = {
       ...values,
       initialBalance: Number(values.initialBalance),
@@ -189,10 +191,32 @@ export default function BankTransactionsPage() {
 
     if (accountDialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`), accountData)
-        .then(() => { toast({ title: 'Account created' }); setIsAccountDialogOpen(false); });
+        .then((docRef) => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'BankAccount',
+            entityId: docRef.id,
+            details: `Created bank account: ${values.accountName} (${values.bankName})`
+          });
+          toast({ title: 'Account created' }); 
+          setIsAccountDialogOpen(false); 
+        });
     } else if (selectedAccount) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, selectedAccount.id), accountData)
-        .then(() => { toast({ title: 'Account updated' }); setIsAccountDialogOpen(false); });
+        .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'BankAccount',
+            entityId: selectedAccount.id,
+            details: `Updated bank account: ${values.accountName}`
+          });
+          toast({ title: 'Account updated' }); 
+          setIsAccountDialogOpen(false); 
+        });
     }
   };
 
@@ -210,7 +234,7 @@ export default function BankTransactionsPage() {
     const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, values.bankAccountId);
 
     if (txDialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then(() => {
+      addDoc(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`), txData).then((docRef) => {
         if (values.type === 'Deposit') {
           updateDoc(bankAccRef, { currentBalance: increment(amount) });
         } else if (values.type === 'Withdraw') {
@@ -220,6 +244,15 @@ export default function BankTransactionsPage() {
         } else if (values.type === 'Profit') {
           updateDoc(bankAccRef, { currentBalance: increment(amount) });
         }
+
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Create',
+          entityType: 'BankTransaction',
+          entityId: docRef.id,
+          details: `Recorded ${values.type}: ${values.description} (${formatCurrency(amount)})`
+        });
 
         toast({ title: 'Transaction recorded' });
         setIsTransactionDialogOpen(false);
@@ -249,6 +282,16 @@ export default function BankTransactionsPage() {
           } else if (values.type === 'Profit') {
             updateDoc(bankAccRef, { currentBalance: increment(amount) });
           }
+
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'BankTransaction',
+            entityId: selectedTx.id,
+            details: `Updated ${values.type}: ${values.description} (${formatCurrency(amount)})`
+          });
+
           toast({ title: 'Transaction updated' });
           setIsTransactionDialogOpen(false);
         });
@@ -256,10 +299,10 @@ export default function BankTransactionsPage() {
   };
 
   const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteTarget) return;
+    if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
 
     if (deleteTarget.type === 'tx') {
-      const { id, amount, accId, txType } = deleteTarget;
+      const { id, amount, accId, txType, description } = deleteTarget;
       deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, id)).then(() => {
         const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, accId!);
         const val = amount!;
@@ -273,11 +316,31 @@ export default function BankTransactionsPage() {
         } else if (txType === 'Profit') {
           updateDoc(bankAccRef, { currentBalance: increment(-val) });
         }
+
+        recordAuditLog(firestore, userData.organizationId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'BankTransaction',
+          entityId: id,
+          details: `Deleted bank transaction: ${description}`
+        });
+
         toast({ title: 'Transaction removed' });
       });
     } else {
       deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, deleteTarget.id))
-        .then(() => toast({ title: 'Account removed' }));
+        .then(() => {
+          recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Delete',
+            entityType: 'BankAccount',
+            entityId: deleteTarget.id,
+            details: `Removed bank account.`
+          });
+          toast({ title: 'Account removed' });
+        });
     }
     setIsDeleteDialogOpen(false);
   };
@@ -370,7 +433,7 @@ export default function BankTransactionsPage() {
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                              <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                              <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>

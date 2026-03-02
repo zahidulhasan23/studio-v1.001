@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export interface UserData {
@@ -129,9 +130,14 @@ export interface LiabilityPayment {
   id: string;
   amount: number;
   date: Timestamp | Date | string;
+  paymentDate: Timestamp | Date | string;
   description: string;
+  notes?: string;
   organizationId: string;
   liabilityId: string;
+  bankAccountId: string;
+  proofUrl?: string;
+  userId: string;
 }
 
 export interface BankTransaction {
@@ -144,6 +150,18 @@ export interface BankTransaction {
   organizationId: string;
   userId: string;
   proofUrl?: string;
+}
+
+export interface AuditLog {
+  id: string;
+  userId: string;
+  userName: string;
+  action: 'Create' | 'Update' | 'Delete' | 'Restore';
+  entityType: 'Income' | 'Expense' | 'Donor' | 'Student' | 'BankTransaction' | 'BankAccount' | 'Liability' | 'LiabilityPayment';
+  entityId: string;
+  details: string;
+  timestamp: Timestamp | Date | string;
+  organizationId: string;
 }
 
 export interface TrashItem {
