@@ -48,7 +48,8 @@ import {
   X,
   Bold,
   ArrowUpDown,
-  ShieldCheck
+  ShieldCheck,
+  MoreHorizontal
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -645,26 +646,58 @@ export default function SettingsPage() {
   const handleFactoryReset = async () => {
     if (!firestore || !isGlobalAdmin) return;
     setIsResetting(true);
+    toast({ title: 'Resetting Financial Data...', description: 'Please do not navigate away from this page.' });
+
+    const financialSubCollections = [
+      'income', 'expenses', 'donations', 'student-fees',
+      'bank-transactions', 'audit-log', 'categories', 'liabilities'
+    ];
+
     try {
       const orgsSnap = await getDocs(collection(firestore, 'organizations'));
+
       for (const orgDoc of orgsSnap.docs) {
-        await deleteDoc(orgDoc.ref);
-      }
-      const usersSnap = await getDocs(collection(firestore, 'users'));
-      for (const uDoc of usersSnap.docs) {
-        if (uDoc.data().email?.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
-          await deleteDoc(uDoc.ref);
+        // For liabilities, we need to delete the nested 'payments' sub-collection first
+        const liabilitiesSnap = await getDocs(collection(orgDoc.ref, 'liabilities'));
+        for (const liabilityDoc of liabilitiesSnap.docs) {
+          const paymentsSnap = await getDocs(collection(liabilityDoc.ref, 'payments'));
+          for (const paymentDoc of paymentsSnap.docs) {
+            await deleteDoc(paymentDoc.ref);
+          }
+          // After deleting payments, delete the liability document itself
+          await deleteDoc(liabilityDoc.ref);
+        }
+
+        // Now, delete documents from all other specified financial sub-collections
+        for (const subCollectionName of financialSubCollections) {
+          if (subCollectionName === 'liabilities') continue; // Already handled
+
+          const subCollectionSnap = await getDocs(collection(orgDoc.ref, subCollectionName));
+          for (const subDoc of subCollectionSnap.docs) {
+            await deleteDoc(subDoc.ref);
+          }
         }
       }
-      toast({ title: 'Factory Reset Complete' });
-      window.location.reload();
-    } catch (err) {
-      toast({ variant: 'destructive', title: 'Reset Failed' });
+
+      toast({ title: 'Financial Data Cleared', description: 'All financial data has been successfully reset. The page will now reload.' });
+      
+      setTimeout(() => {
+        window.location.reload();
+      }, 2000);
+
+    } catch (err: any) {
+      console.error("Factory Reset Failed:", err);
+      toast({ 
+        variant: 'destructive', 
+        title: 'Reset Failed', 
+        description: err.message || 'An unknown error occurred during the data reset.' 
+      });
     } finally {
       setIsResetting(false);
       setIsResetConfirmationOpen(false);
     }
   };
+
 
   return (
     <>
@@ -930,7 +963,7 @@ export default function SettingsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-destructive">Confirm Factory Reset</AlertDialogTitle>
-            <AlertDialogDescription>To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently delete all financial data (income, expenses, donations, etc.) within all organizations. Organizations, users, and their roles will NOT be affected. To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
           </AlertDialogHeader>
           <Input value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} onPaste={(e) => e.preventDefault()} placeholder="FACTORY RESET" className="my-4" />
           <AlertDialogFooter>
