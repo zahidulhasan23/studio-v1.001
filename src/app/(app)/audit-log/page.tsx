@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -15,23 +14,12 @@ import {
 } from '@/components/ui/table';
 import {
   History,
-  Search,
   Loader2,
   Trash2,
   ShieldCheck,
-  Filter,
-  UserCircle,
   CalendarClock,
-  ExternalLink,
+  UserCircle,
 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { AuditLog } from '@/lib/types';
@@ -48,6 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { AuditLogFilters } from './components/audit-log-filters';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
@@ -59,6 +48,7 @@ export default function AuditLogPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState('All');
   const [entityFilter, setEntityFilter] = useState('All');
+  const [userFilter, setUserFilter] = useState('All');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [logToDelete, setLogToDelete] = useState<AuditLog | null>(null);
 
@@ -74,6 +64,12 @@ export default function AuditLogPage() {
   }, [firestore, userData?.organizationId, isAdmin]);
 
   const { data: logs, isLoading: loading } = useCollection<AuditLog>(logsQuery);
+
+  const uniqueUsers = useMemo(() => {
+    if (!logs) return [];
+    const userNames = logs.map(log => log.userName);
+    return ['All', ...Array.from(new Set(userNames))];
+  }, [logs]);
 
   const filteredLogs = useMemo(() => {
     if (!logs) return [];
@@ -96,8 +92,12 @@ export default function AuditLogPage() {
       result = result.filter(log => log.entityType === entityFilter);
     }
 
+    if (userFilter !== 'All') {
+      result = result.filter(log => log.userName === userFilter);
+    }
+
     return result;
-  }, [logs, searchTerm, actionFilter, entityFilter]);
+  }, [logs, searchTerm, actionFilter, entityFilter, userFilter]);
 
   if (!isAdmin) {
     return (
@@ -150,45 +150,17 @@ export default function AuditLogPage() {
                 </CardTitle>
                 <CardDescription>Track who changed what and when.</CardDescription>
               </div>
-              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                <div className="relative w-full md:w-[250px]">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    placeholder="Search logs..." 
-                    className="pl-9 h-9 text-sm" 
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <Select value={actionFilter} onValueChange={setActionFilter}>
-                  <SelectTrigger className="h-9 w-[120px] text-xs">
-                    <Filter className="mr-2 h-3 w-3" />
-                    <SelectValue placeholder="Action" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="All">All Actions</SelectItem>
-                    <SelectItem value="Create">Create</SelectItem>
-                    <SelectItem value="Update">Update</SelectItem>
-                    <SelectItem value="Delete">Delete</SelectItem>
-                    <SelectItem value="Restore">Restore</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={entityFilter} onValueChange={setEntityFilter}>
-                  <SelectTrigger className="h-9 w-[140px] text-xs">
-                    <SelectValue placeholder="Entity Type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="All">All Entities</SelectItem>
-                    <SelectItem value="Income">Income</SelectItem>
-                    <SelectItem value="Expense">Expense</SelectItem>
-                    <SelectItem value="Donor">Donor</SelectItem>
-                    <SelectItem value="Student">Student</SelectItem>
-                    <SelectItem value="BankTransaction">Bank Transaction</SelectItem>
-                    <SelectItem value="Liability">Liability</SelectItem>
-                    <SelectItem value="LiabilityPayment">Liability Payment</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <AuditLogFilters
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+                actionFilter={actionFilter}
+                setActionFilter={setActionFilter}
+                entityFilter={entityFilter}
+                setEntityFilter={setEntityFilter}
+                userFilter={userFilter}
+                setUserFilter={setUserFilter}
+                uniqueUsers={uniqueUsers}
+              />
             </div>
           </CardHeader>
           <CardContent className="p-0">
