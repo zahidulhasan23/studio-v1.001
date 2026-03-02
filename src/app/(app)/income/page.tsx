@@ -120,6 +120,20 @@ export default function IncomePage() {
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
 
+  // Helper to robustly convert different date formats to a JS Date object
+  const getDate = (date: any): Date => {
+    if (!date) return new Date(NaN); // Return an invalid date
+    // Handle Firestore Timestamp (both SDK object and plain object from server)
+    if (typeof date.toDate === 'function') {
+        return date.toDate();
+    }
+    if (typeof date === 'object' && date !== null && 'seconds' in date) {
+        return new Date(date.seconds * 1000);
+    }
+    // Handle ISO string, JS Date object, or milliseconds timestamp
+    return new Date(date);
+  };
+
   const form = useForm<IncomeFormValues>({
     resolver: zodResolver(incomeFormSchema),
     defaultValues: {
@@ -166,8 +180,8 @@ export default function IncomePage() {
 
     result.sort((a, b) => {
       if (sortBy === 'date') {
-        const dateA = (a.date as any).toDate ? (a.date as any).toDate().getTime() : new Date(a.date).getTime();
-        const dateB = (b.date as any).toDate ? (b.date as any).toDate().getTime() : new Date(b.date).getTime();
+        const dateA = getDate(a.date).getTime();
+        const dateB = getDate(b.date).getTime();
         return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
       } else {
         const valA = a.category.toLowerCase();
@@ -197,9 +211,7 @@ export default function IncomePage() {
   const handleOpenEdit = (income: Income) => {
     setDialogMode('edit');
     setSelectedIncome(income);
-    const dateStr = (income.date as any).toDate 
-      ? (income.date as any).toDate().toISOString().split('T')[0]
-      : new Date(income.date).toISOString().split('T')[0];
+    const dateStr = getDate(income.date).toISOString().split('T')[0];
     
     form.reset({
       amount: income.amount.toString(),
@@ -339,7 +351,7 @@ export default function IncomePage() {
               <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredAndSortedIncome.map((t) => {
-                  const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+                  const dateObj = getDate(t.date);
                   return (
                     <TableRow key={t.id}>
                       <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>

@@ -25,7 +25,8 @@ import {
   PanelRightClose,
   Trash2,
   Copyright,
-  ShieldCheck
+  ShieldCheck,
+  DatabaseBackup
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -68,9 +69,10 @@ const navItems = [
   { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
   { href: '/reports', icon: FileText, label: 'Reports' },
   { href: '/reports/summary', icon: PieChart, label: 'Summary Report' },
-  { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log' },
   { href: '/categories', icon: Shapes, label: 'Categories' },
   { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
+  { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', adminOnly: true },
+  { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true },
 ];
 
 export default function AppSidebar() {
@@ -139,13 +141,18 @@ export default function AppSidebar() {
     const activePages = currentOrganization?.activePages;
 
     return navItems.filter(item => {
-      // Audit Log is mandatory for admins/global admins
-      if (item.href === '/audit-log') return isAdmin;
+      // Rule 1: If an item is marked as adminOnly, it should only be visible to admins.
+      // This rule takes precedence over activePages.
+      if (item.adminOnly) {
+        return isAdmin;
+      }
 
-      // Respect active pages settings
+      // Rule 2: For non-admin items, check against the activePages list if it exists.
       if (activePages !== undefined) {
         return activePages.includes(item.href);
       }
+
+      // Rule 3: If activePages is not defined, show the item.
       return true;
     });
   }, [isUserLoading, userData, currentOrganization, isAdmin]);
@@ -312,7 +319,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.1.1 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.2.0 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
