@@ -21,11 +21,6 @@ export interface Organization {
   ownerId: string;
   logo?: string;
   activePages?: string[];
-  reportHeading?: {
-    line1: string;
-    line2: string;
-    line3: string;
-  };
   reportHeadingLines?: HeadingLine[];
   pdfFontSizes?: {
     headingFontSize: number;

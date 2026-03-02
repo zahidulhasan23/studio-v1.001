@@ -1,16 +1,27 @@
 import jsPDF from 'jspdf';
 import { HeadingLine } from '@/lib/types';
-import { timesBase64 } from './fonts/times-base64';
-import { amiriBase64 } from './fonts/amiri-base64';
+import { amiriRegularBase64 } from './fonts/amiri-regular-base64';
+import { amiriBoldBase64 } from './fonts/amiri-bold-base64';
+import { timesNewRomanBase64 } from './fonts/times-new-roman-base64';
 
 export const registerFonts = (doc: jsPDF) => {
-  if (timesBase64) {
-    doc.addFileToVFS('Times.ttf', timesBase64);
-    doc.addFont('Times.ttf', 'Times', 'normal');
+  // Register Times New Roman
+  if (timesNewRomanBase64) {
+    doc.addFileToVFS('Times-New-Roman.ttf', timesNewRomanBase64);
+    doc.addFont('Times-New-Roman.ttf', 'Times New Roman', 'normal');
+    doc.addFont('Times-New-Roman.ttf', 'Times New Roman', 'bold');
   }
-  if (amiriBase64) {
-    doc.addFileToVFS('Amiri.ttf', amiriBase64);
-    doc.addFont('Amiri.ttf', 'Amiri', 'normal');
+
+  // Register Amiri Regular
+  if (amiriRegularBase64) {
+    doc.addFileToVFS('Amiri-Regular.ttf', amiriRegularBase64);
+    doc.addFont('Amiri-Regular.ttf', 'Amiri', 'normal');
+  }
+
+  // Register Amiri Bold
+  if (amiriBoldBase64) {
+    doc.addFileToVFS('Amiri-Bold.ttf', amiriBoldBase64);
+    doc.addFont('Amiri-Bold.ttf', 'Amiri', 'bold');
   }
 };
 
@@ -19,11 +30,13 @@ export const drawReportHeading = (doc: jsPDF, lines: HeadingLine[], startY: numb
   const pageWidth = doc.internal.pageSize.getWidth();
 
   lines.forEach((line) => {
-    if (!line.text.trim()) return;
+    if (!line || !line.text.trim()) return;
 
     // Font family logic
-    const font = line.isArabic ? 'Amiri' : 'Times';
-    doc.setFont(font, line.isBold ? 'bold' : 'normal');
+    const font = line.isArabic ? 'Amiri' : 'Times New Roman';
+    const fontWeight = line.isBold ? 'bold' : 'normal';
+
+    doc.setFont(font, fontWeight);
     doc.setFontSize(line.fontSize);
 
     // Render text
