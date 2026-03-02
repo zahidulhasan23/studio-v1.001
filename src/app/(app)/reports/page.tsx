@@ -20,7 +20,7 @@ import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
 
 const reportOptions: { id: ReportType; label: string }[] = [
-  { id: 'income', label: 'Other Income' },
+  { id: 'income', label: 'General Income' },
   { id: 'expenses', label: 'Expenses' },
   { id: 'donations', label: 'Monthly Donations' },
   { id: 'fees', label: 'Student Fees' },
@@ -83,7 +83,7 @@ export default function ReportsPage() {
     const results: any[] = [];
 
     if (selectedTypes.includes('income')) {
-      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Donation' && i.category !== 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Income' }));
+      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Donation' && i.category !== 'Student Fees').forEach(i => results.push({ ...i, reportType: 'General Income' }));
     }
     if (selectedTypes.includes('donations')) {
       (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Donation').forEach(i => results.push({ ...i, reportType: 'Donation' }));
@@ -184,8 +184,6 @@ export default function ReportsPage() {
       head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
       body: tableData,
       theme: 'striped',
-      headStyles: { fillColor: [26, 77, 46], font: 'Times' },
-      bodyStyles: { font: 'Times' }
     });
 
     // Summary at the end

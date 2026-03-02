@@ -164,8 +164,7 @@ export default function SummaryReportPage() {
       startY: nextY + 35, 
       head: [['Income Category', 'Amount']], 
       body: incomeRows,
-      headStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize },
-      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
+      theme: 'striped',
     });
 
     const expY = (doc as any).lastAutoTable.finalY + 10;
@@ -176,8 +175,7 @@ export default function SummaryReportPage() {
       startY: expY, 
       head: [['Expense Category', 'Amount']], 
       body: expenseRows,
-      headStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize },
-      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
+      theme: 'striped',
     });
 
     // Status at Start
@@ -192,7 +190,6 @@ export default function SummaryReportPage() {
     autoTable(doc, { 
       startY: activityY + 5, 
       body: startTable, 
-      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
     });
 
     // Status at End
@@ -207,7 +204,6 @@ export default function SummaryReportPage() {
     autoTable(doc, { 
       startY: endY + 5, 
       body: endTable, 
-      bodyStyles: { font: 'Times', textColor: '#000000', fontSize: bodyFontSize }
     });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
