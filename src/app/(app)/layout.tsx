@@ -3,10 +3,11 @@
 import AppSidebar from '@/components/layout/app-sidebar';
 import AppHeader from '@/components/layout/app-header';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { useUser } from '@/firebase';
+import { useUser, UserProvider } from '@/firebase'; // Import UserProvider
 import Loader from '@/components/loader';
+import { AuthProvider } from '@/firebase/auth/auth-context';
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const { loading } = useUser();
 
   if (loading) {
@@ -25,5 +26,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <UserProvider>
+        <AppLayoutContent>{children}</AppLayoutContent>
+      </UserProvider>
+    </AuthProvider>
   );
 }

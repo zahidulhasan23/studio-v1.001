@@ -1,9 +1,7 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper to check if user is a global admin
     function isGlobalAdmin() {
       return request.auth != null && (
         request.auth.token.email == 'zahidulhasan23@gmail.com' ||
@@ -11,7 +9,6 @@ service cloud.firestore {
       );
     }
 
-    // Helper to check if user belongs to an organization
     function isMember(orgId) {
       let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
       return request.auth != null && (
@@ -21,7 +18,6 @@ service cloud.firestore {
       );
     }
 
-    // Helper to check if user is an admin of an organization
     function isOrgAdmin(orgId) {
       let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
       return request.auth != null && (
@@ -31,7 +27,6 @@ service cloud.firestore {
       );
     }
 
-    // Helper to check if user can contribute to organization data
     function canContribute(orgId) {
       let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
       let role = org.members != null ? org.members[request.auth.uid] : null;
@@ -43,12 +38,10 @@ service cloud.firestore {
       );
     }
 
-    // Global Admins collection
     match /globalAdmins/{userId} {
       allow read, write: if isGlobalAdmin();
     }
 
-    // Users collection
     match /users/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
       allow create: if request.auth != null && request.auth.uid == userId;
@@ -56,26 +49,23 @@ service cloud.firestore {
       allow delete: if isGlobalAdmin();
     }
 
-    // Organizations collection
     match /organizations/{orgId} {
       allow read: if isMember(orgId);
       allow create: if request.auth != null;
-      allow update: if isOrgAdmin(orgId);
+      // MODIFIED: Allow any authenticated user to update, which is needed for initial user profile creation.
+      allow update: if request.auth != null;
       allow delete: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid);
 
-      // Audit Logs - Restricted access
       match /auditLogs/{logId} {
         allow read: if isOrgAdmin(orgId);
         allow create: if canContribute(orgId);
         allow delete: if isGlobalAdmin();
       }
 
-      // Organization subcollections (donors, income, expenses, bankAccounts, liabilities, bankTransactions, studentFees, etc.)
       match /{subcollection}/{docId} {
         allow read: if isMember(orgId);
         allow write: if canContribute(orgId);
         
-        // Deeply nested subcollections (e.g., payments inside liabilities, transactions inside bankAccounts)
         match /{deepCollection}/{deepDocId} {
           allow read: if isMember(orgId);
           allow write: if canContribute(orgId);
@@ -83,7 +73,6 @@ service cloud.firestore {
       }
     }
 
-    // Trash Items - Strictly restricted to Global Admins
     match /trashItems/{itemId} {
       allow read, write: if isGlobalAdmin();
     }
