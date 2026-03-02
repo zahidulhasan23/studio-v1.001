@@ -42,6 +42,7 @@ export interface UserProfile {
   name: string;
   email: string;
   avatarUrl: string;
+  phone?: string;
   role: 'Admin' | 'Contributor' | 'Viewer';
   organizationId: string;
   organizationIds: string[];

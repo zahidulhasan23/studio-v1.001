@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useFirestore, useIsGlobalAdmin } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -28,6 +28,7 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function ProfilePage() {
   const { user, userData, loading } = useUser();
+  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -73,7 +74,7 @@ export default function ProfilePage() {
         });
   };
 
-  if (loading) {
+  if (loading || isLoadingGlobalAdmin) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-12 w-48" />
@@ -98,9 +99,16 @@ export default function ProfilePage() {
                   Update your contact details and display name.
                 </CardDescription>
               </div>
-              <Badge variant="secondary" className="px-3 py-1">
-                Role: {userData?.role || 'User'}
-              </Badge>
+              <div className="flex items-center space-x-2">
+                {isGlobalAdmin && (
+                  <Badge variant="destructive" className="px-3 py-1">
+                    Global Admin
+                  </Badge>
+                )}
+                <Badge variant="secondary" className="px-3 py-1">
+                  Role: {userData?.role || 'User'}
+                </Badge>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -175,6 +183,17 @@ export default function ProfilePage() {
                 {userData?.role}
               </Badge>
             </div>
+            {isGlobalAdmin && (
+              <div className="flex items-center justify-between p-4 border rounded-lg bg-destructive/10">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium leading-none" style={{ color: 'hsl(224 71% 4%)' }}>Global Administrator</p>
+                  <p className="text-sm" style={{ color: 'hsl(145 15% 55%)' }}>
+                    You have unrestricted access to all system features.
+                  </p>
+                </div>
+                <Badge variant="destructive">Global Admin</Badge>
+              </div>
+            )}
             <p className="text-sm text-muted-foreground">
               Permissions are managed at the organization level. If you believe your role should be different, please contact your administrator.
             </p>
