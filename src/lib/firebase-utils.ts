@@ -101,6 +101,16 @@ export const createUserProfile = async (user: User) => {
         await setDoc(orgRef, { members: { [user.uid]: role } }, { merge: true });
       }
     }
+
+    // Ensure global admin status
+    if (user.email === GLOBAL_ADMIN_EMAIL) {
+        const globalAdminDocRef = doc(firestore, 'globalAdmins', user.uid);
+        const globalAdminDoc = await getDoc(globalAdminDocRef);
+        if (!globalAdminDoc.exists()) {
+            await setDoc(globalAdminDocRef, { active: true });
+        }
+    }
+
   } catch (error: any) {
     console.error('Profile initialization failed:', error.message);
   }
