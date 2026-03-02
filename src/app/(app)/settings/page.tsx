@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -158,7 +158,7 @@ const availablePages = [
   { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
   { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
   { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
-  { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
+  { id: 'balance-sheet', label: 'Balance Sheet', icon: Sheet },
 ];
 
 const fonts = [
@@ -511,6 +511,11 @@ export default function SettingsPage() {
   }, [firestore, user]);
 
   const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
+  
+  const activeOrganization = useMemo(() => {
+    if (!organizations || !userData?.organizationId) return null;
+    return organizations.find(org => org.id === userData.organizationId);
+  }, [organizations, userData?.organizationId]);
 
   const form = useForm<OrgFormValues>({
     resolver: zodResolver(orgFormSchema),
@@ -520,13 +525,23 @@ export default function SettingsPage() {
   useEffect(() => {
     if (dialogMode === 'edit' && currentOrganization) {
       form.reset({ name: currentOrganization.name });
-    }
-    if (currentOrganization?.pdfFontSizes) {
-      pdfFontForm.reset(currentOrganization.pdfFontSizes);
     } else {
+      form.reset({ name: '' });
+    }
+  }, [dialogMode, currentOrganization, form]);
+
+  useEffect(() => {
+    if (activeOrganization) {
+      if (activeOrganization.pdfFontSizes) {
+        pdfFontForm.reset(activeOrganization.pdfFontSizes);
+      } else {
+        pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
+      }
+    } else {
+      // Reset to default if there is no active organization
       pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
     }
-  }, [dialogMode, currentOrganization, form, pdfFontForm]);
+  }, [activeOrganization, pdfFontForm]);
 
   const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
@@ -622,8 +637,8 @@ export default function SettingsPage() {
   };
 
   const onPdfFontSubmit = (data: PdfFontFormValues) => {
-    if (!firestore || !currentOrganization) return;
-    updateDoc(doc(firestore, 'organizations', currentOrganization.id), { pdfFontSizes: data })
+    if (!firestore || !activeOrganization) return;
+    updateDoc(doc(firestore, 'organizations', activeOrganization.id), { pdfFontSizes: data })
       .then(() => {
         toast({ title: 'PDF Font Sizes Updated', description: 'The font sizes for PDF reports have been saved.' });
       });
@@ -694,7 +709,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary" /><CardTitle>Appearance</CardTitle></div>
-            <CardDescription>Customize typography and colors.</CardDescription>
+            <CardDescription>Customize typography and colors for your user account.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-12">
             
@@ -719,7 +734,7 @@ export default function SettingsPage() {
 
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Preset Palettes</div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {presetPalettes.map((p) => (
                   <button
                     key={p.id}
@@ -729,13 +744,13 @@ export default function SettingsPage() {
                       userData?.appearance?.color === p.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-md" : "border-border bg-card"
                     )}
                   >
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="flex -space-x-2">
+                    <div className="flex items-center gap-3 mb-3 w-full">
+                      <div className="flex -space-x-2 flex-shrink-0">
                         {p.colors.map((c, i) => (
                           <div key={i} className={cn("h-6 w-6 rounded-full border border-white/20 shadow-sm", c)} />
                         ))}
                       </div>
-                      <span className="font-bold text-sm truncate">{p.name}</span>
+                      <span className="font-bold text-sm truncate min-w-0">{p.name}</span>
                     </div>
                     {userData?.appearance?.color === p.id && <Check className="absolute top-2 right-2 h-4 w-4 text-primary" />}
                   </button>
@@ -748,7 +763,7 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Your Custom Palettes</div>
                 <Button variant="outline" size="sm" onClick={() => setCustomPaletteDialogOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Create New</Button>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {userData?.appearance?.customPalettes?.map((p) => (
                   <div key={p.id} className="relative group">
                     <button
@@ -758,13 +773,13 @@ export default function SettingsPage() {
                         userData?.appearance?.color === p.id ? "border-primary bg-primary/5 ring-2 ring-primary shadow-md" : "border-border bg-card"
                       )}
                     >
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="flex -space-x-2">
+                      <div className="flex items-center gap-3 mb-3 w-full">
+                        <div className="flex -space-x-2 flex-shrink-0">
                           <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.background }} />
                           <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.card }} />
                           <div className="h-6 w-6 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: p.primary }} />
                         </div>
-                        <span className="font-bold text-sm truncate">{p.name}</span>
+                        <span className="font-bold text-sm truncate min-w-0">{p.name}</span>
                       </div>
                       {userData?.appearance?.color === p.id && <Check className="absolute top-2 right-2 h-4 w-4 text-primary" />}
                     </button>
@@ -784,55 +799,62 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
-
-             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Type className="h-4 w-4" /> PDF Font Sizes</div>
-              <Form {...pdfFontForm}>
-                <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
-                  <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
-                    <FormItem><FormLabel>Heading Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={pdfFontForm.control} name="bodyFontSize" render={({ field }) => (
-                    <FormItem><FormLabel>Body Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <Button type="submit">Save PDF Fonts</Button>
-                </form>
-              </Form>
-            </div>
-
           </CardContent>
         </Card>
-
+        
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div><CardTitle>Manage Organizations</CardTitle><CardDescription>Add, edit, and manage your organizations.</CardDescription></div>
-              <Button onClick={handleAddNew}><PlusCircle className="mr-2 h-4 w-4" /> Add Organization</Button>
-            </div>
+              <div className="flex items-center justify-between">
+                  <div><CardTitle>Manage Organization</CardTitle><CardDescription>Organization-specific settings.</CardDescription></div>
+                  {isGlobalAdmin && <Button onClick={handleAddNew}><PlusCircle className="mr-2 h-4 w-4" /> Add Organization</Button>}
+              </div>
           </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader><TableRow><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {loading ? <TableRow><TableCell colSpan={2}>Loading...</TableCell></TableRow> : organizations?.map((org) => (
-                  <TableRow key={org.id}>
-                    <TableCell className="font-semibold">{org.name}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center space-x-2">
-                        <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
-                          <Settings2 className="mr-2 h-3 w-3" /> Manage Heading
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => handleManagePages(org)}>Manage Pages</Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild><Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                          <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => handleEdit(org)}>Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteConfirm(org)}>Delete</DropdownMenuItem></DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <CardContent className="space-y-6">
+            {activeOrganization ? (
+              <div className="space-y-4 p-4 rounded-lg bg-muted/30">
+                <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><FileText className="h-4 w-4" /> PDF Report Settings for <span className='text-primary'>{activeOrganization?.name}</span></div>
+                <Form {...pdfFontForm}>
+                  <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
+                    <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
+                      <FormItem><FormLabel>Heading Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={pdfFontForm.control} name="bodyFontSize" render={({ field }) => (
+                      <FormItem><FormLabel>Body Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <Button type="submit">Save PDF Fonts</Button>
+                  </form>
+                </Form>
+              </div>
+            ) : (
+              <div className="p-4 rounded-lg bg-muted/30 text-center text-sm text-muted-foreground">
+                Select an organization to manage its PDF settings.
+              </div>
+            )}
+
+            {isGlobalAdmin && (
+              <Table>
+                <TableHeader><TableRow><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {loading ? <TableRow><TableCell colSpan={2}>Loading...</TableCell></TableRow> : organizations?.map((org) => (
+                    <TableRow key={org.id}>
+                      <TableCell className="font-semibold">{org.name}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
+                            <Settings2 className="mr-2 h-3 w-3" /> Manage Heading
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleManagePages(org)}>Manage Pages</Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => handleEdit(org)}>Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteConfirm(org)}>Delete</DropdownMenuItem></DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
@@ -914,7 +936,7 @@ export default function SettingsPage() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</QaedaAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
