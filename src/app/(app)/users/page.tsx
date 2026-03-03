@@ -16,7 +16,7 @@ import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -50,9 +50,7 @@ async function addGlobalAdmin(firestore: any) {
       organizationIds: [],
       avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${adminEmail}`,
     };
-    // This is a simplified version. In a real app, you would use Firebase Auth to create the user
-    // and then add the user's data to Firestore. For this example, we'll just add the doc.
-    const userDocRef = doc(usersRef); // Create a new doc with a random ID
+    const userDocRef = doc(usersRef); 
     await setDoc(userDocRef, adminDoc);
     console.log('Global Admin created');
   }
@@ -198,7 +196,12 @@ export default function UsersPage() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Member</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Member</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add' ? 'Add a new member to the system.' : 'Edit the member\'s details.'}
+            </DialogDescription>
+            </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
