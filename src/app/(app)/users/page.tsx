@@ -7,12 +7,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import type { UserProfile, Organization } from '@/lib/types';
+import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -58,7 +58,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Checkbox } from '@/components/ui/checkbox';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
@@ -70,13 +69,12 @@ const memberFormSchema = z.object({
   email: z.string().email('Invalid email address.'),
   password: z.string().min(6, 'Password must be at least 6 characters.').optional(),
   role: z.enum(['Admin', 'Contributor', 'Viewer']),
-  organizationIds: z.array(z.string()),
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
 
 export default function UsersPage() {
-  const { user, userData } = useUser();
+  const { user } = useUser();
   const firestore = useFirestore();
   const auth = useAuth();
   const { toast } = useToast();
@@ -91,15 +89,9 @@ export default function UsersPage() {
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
-    defaultValues: { name: '', email: '', role: 'Viewer', organizationIds: [] },
+    defaultValues: { name: '', email: '', role: 'Viewer' },
   });
 
-  const orgsQuery = useMemoFirebase(() => { 
-    if (!firestore || !user) return null; 
-    return collection(firestore, 'organizations'); 
-  }, [firestore, user]);
-  const { data: organizations } = useCollection<Organization>(orgsQuery);
-  
   const usersQuery = useMemoFirebase(() => { 
     if (!firestore) return null;
     return collection(firestore, 'users'); 
@@ -108,6 +100,8 @@ export default function UsersPage() {
 
   const isFirstUser = users && users.length === 0;
   const canAccess = isGlobalAdmin || (users && users.length === 0);
+  
+  const globalAdminProfile = users?.find(u => u.email.toLowerCase() === GLOBAL_ADMIN_EMAIL);
 
   if (loading) {
       return <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>;
@@ -139,7 +133,7 @@ export default function UsersPage() {
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
         const { password, ...profileData } = values;
-        const finalProfileData = { ...profileData, organizationId: values.organizationIds[0], avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
+        const finalProfileData = { ...profileData, avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
         await setDoc(doc(firestore, 'users', userCredential.user.uid), finalProfileData);
         toast({ title: 'Member added' });
         setIsDialogOpen(false);
@@ -148,7 +142,7 @@ export default function UsersPage() {
       }
     } else if (selectedUser) {
         const { password, ...profileData } = values;
-        const finalProfileData = { ...profileData, organizationId: selectedUser.organizationId, organizationIds: selectedUser.organizationIds, avatarUrl: selectedUser.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
+        const finalProfileData = { ...profileData, avatarUrl: selectedUser.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
       await updateDoc(doc(firestore, 'users', selectedUser.id), finalProfileData);
       toast({ title: 'Profile updated' });
       setIsDialogOpen(false);
@@ -159,7 +153,7 @@ export default function UsersPage() {
     setDialogMode('add'); 
     setSelectedUser(null); 
     
-    let defaultValues: MemberFormValues = { name: '', email: '', role: 'Viewer', organizationIds: userData?.organizationId ? [userData.organizationId] : [] };
+    let defaultValues: MemberFormValues = { name: '', email: '', role: 'Viewer' };
 
     if (isFirstUser) {
         defaultValues.email = GLOBAL_ADMIN_EMAIL;
@@ -173,30 +167,38 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader title="Users" description={isFirstUser ? "Create the first user for this application. This user will be the Global Admin." : "Manage system-wide access."}>
-          <Button onClick={handleOpenDialog}><PlusCircle className="mr-2 h-4 w-4" /> Add Member</Button>
+          {!isFirstUser && <Button onClick={handleOpenDialog}><PlusCircle className="mr-2 h-4 w-4" /> Add Member</Button>}
+          {isFirstUser && <Button onClick={handleOpenDialog}><PlusCircle className="mr-2 h-4 w-4" /> Create Global Admin</Button>}
       </PageHeader>
       <Card>
         <CardContent className="pt-6 text-sm">
           {loading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div> : (
             <Table>
-              <TableHeader><TableRow><TableHead className="w-[80px]">Avatar</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead className="w-[80px]"></TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead className="w-[80px]">Avatar</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>System Role</TableHead><TableHead className="w-[80px]"></TableHead></TableRow></TableHeader>
               <TableBody>
-                {users?.map((u) => (
+                {globalAdminProfile && (
+                    <TableRow key={globalAdminProfile.id}>
+                        <TableCell><Avatar><AvatarImage src={globalAdminProfile.avatarUrl} /><AvatarFallback><CircleUser /></AvatarFallback></Avatar></TableCell>
+                        <TableCell className="font-medium">{globalAdminProfile.name}<Badge variant="outline" className="ml-2">Global Admin</Badge></TableCell>
+                        <TableCell className="text-muted-foreground">{globalAdminProfile.email}</TableCell>
+                        <TableCell><Badge variant={globalAdminProfile.role === 'Admin' ? 'default' : 'secondary'}>{globalAdminProfile.role}</Badge></TableCell>
+                        <TableCell></TableCell>
+                    </TableRow>
+                )}
+                {users?.filter(u => u.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL).map((u) => (
                   <TableRow key={u.id}>
                     <TableCell><Avatar><AvatarImage src={u.avatarUrl} /><AvatarFallback><CircleUser /></AvatarFallback></Avatar></TableCell>
-                    <TableCell className="font-medium">{u.name}{u.email.toLowerCase() === GLOBAL_ADMIN_EMAIL && <Badge variant="outline" className="ml-2">Global Admin</Badge>}</TableCell>
+                    <TableCell className="font-medium">{u.name}</TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
                     <TableCell><Badge variant={u.role === 'Admin' ? 'default' : 'secondary'}>{u.role}</Badge></TableCell>
                     <TableCell>
-                      {u.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedUser(u); form.reset({ name: u.name, email: u.email, role: u.role, organizationIds: u.organizationIds || [u.organizationId] }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(u.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedUser(u); form.reset({ name: u.name, email: u.email, role: u.role }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(u.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -213,14 +215,13 @@ export default function UsersPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="email" render={({ field }) => ( <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} disabled={dialogMode === 'edit' || isFirstUser} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="email" render={({ field }) => ( <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} disabled={dialogMode === 'edit' || (isFirstUser && form.getValues("email").toLowerCase() === GLOBAL_ADMIN_EMAIL.toLowerCase())} /></FormControl><FormMessage /></FormItem> )} />
               </div>
-              {dialogMode === 'add' && (
+              {dialogMode === 'add' && (!isFirstUser || form.getValues("email").toLowerCase() !== GLOBAL_ADMIN_EMAIL.toLowerCase()) && (
                 <FormField control={form.control} name="password" render={({ field }) => ( <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
               )}
               <FormField control={form.control} name="role" render={({ field }) => ( <FormItem><FormLabel>Role</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isFirstUser}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Admin">Admin</SelectItem><SelectItem value="Contributor">Contributor</SelectItem><SelectItem value="Viewer">Viewer</SelectItem></SelectContent></Select></FormItem> )} />
               
-              {!isFirstUser && organizations && organizations.length > 0 && <FormField control={form.control} name="organizationIds" render={() => ( <FormItem><FormLabel>Organizations</FormLabel><div className="grid grid-cols-2 gap-2 border p-4 rounded-md bg-accent/10">{organizations?.map(org => <FormField key={org.id} control={form.control} name="organizationIds" render={({ field }) => ( <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><Checkbox checked={field.value?.includes(org.id)} onCheckedChange={(checked) => checked ? field.onChange([...(field.value || []), org.id]) : field.onChange(field.value?.filter(v => v !== org.id))} /></FormControl><FormLabel className="font-normal cursor-pointer">{org.name}</FormLabel></FormItem> )} />)}</div></FormItem> )} />}
               {isFirstUser && <FormDescription>The first user will be assigned to a new default organization.</FormDescription>}
 
               <DialogFooter><Button type="submit">Save Changes</Button></DialogFooter>
@@ -231,7 +232,7 @@ export default function UsersPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Remove User?</AlertDialogTitle><AlertDialogDescription>This will revoke their access to all assigned organizations.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Remove User?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

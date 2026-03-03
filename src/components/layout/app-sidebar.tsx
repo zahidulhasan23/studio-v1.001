@@ -26,7 +26,8 @@ import {
   Trash2,
   Copyright,
   ShieldCheck,
-  DatabaseBackup
+  DatabaseBackup,
+  Building
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -165,6 +166,7 @@ export default function AppSidebar() {
         ? [
             { href: '/users', label: 'Users' },
             { href: '/settings', label: 'Settings' },
+            { href: '/organization-management', label: 'Organization Management' },
             { href: '/trash', label: 'Trash' },
           ]
         : []),
@@ -297,6 +299,14 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                       <SidebarMenuItem>
+                        <SidebarMenuButton asChild tooltip="Organization Management" isActive={activeHref === '/organization-management'}>
+                          <Link href="/organization-management">
+                            <Building className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">Org Management</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Trash" isActive={activeHref === '/trash'} className="text-destructive hover:text-destructive">
                           <Link href="/trash">
                             <Trash2 className="h-4 w-4" />
@@ -319,7 +329,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.2.9 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.4.0 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

@@ -1,12 +1,16 @@
+
 'use client';
 
-import { useEffect, useState, useContext, createContext } from 'react';
+import { useEffect, useState, useContext, createContext, useMemo } from 'react';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
-import type { UserProfile } from '@/lib/types';
+import { doc, collection } from 'firebase/firestore';
+import type { UserProfile, Organization } from '@/lib/types';
 import { createUserProfile } from '@/lib/firebase-utils';
 import { useMemoFirebase, useFirestore, useFirebaseApp } from '../provider';
 import { useDoc } from '../firestore/use-doc';
+import { useCollection } from '../firestore/use-collection';
+
+const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 export interface UserContextType {
   user: User | null;
@@ -48,9 +52,36 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
-  const { data: userData, isLoading: userDataLoading } = useDoc<UserProfile>(userDocRef);
+  const { data: rawUserData, isLoading: userDataLoading } = useDoc<UserProfile>(userDocRef);
 
-  // loading is true if auth is checking OR userData is fetching
+  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+
+  const orgsQuery = useMemoFirebase(() => {
+    if (!firestore || !isGlobalAdmin) return null;
+    return collection(firestore, 'organizations');
+  }, [firestore, isGlobalAdmin]);
+
+  const { data: organizations } = useCollection<Organization>(orgsQuery);
+
+  const userData = useMemo(() => {
+    if (!rawUserData) return null;
+
+    if (isGlobalAdmin && organizations) {
+      const adminRoles = organizations.map(org => ({
+        organizationId: org.id,
+        role: 'Admin'
+      }));
+
+      return {
+        ...rawUserData,
+        organizationRoles: adminRoles,
+        role: 'Admin'
+      };
+    }
+
+    return rawUserData;
+  }, [rawUserData, isGlobalAdmin, organizations]);
+
   const isOverallLoading = loading || (user !== null && userDataLoading);
 
   return (

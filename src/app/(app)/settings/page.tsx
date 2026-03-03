@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
@@ -14,26 +14,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   PlusCircle,
-  Home,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
   FileText,
-  Shapes,
-  UploadCloud,
-  Landmark,
-  ScrollText,
-  Sheet,
-  PieChart,
   AlertTriangle,
   Eye,
   EyeOff,
@@ -42,21 +24,9 @@ import {
   Palette,
   Type,
   Check,
-  GraduationCap,
-  Settings2,
   Paintbrush,
   X,
-  Bold,
-  ArrowUpDown,
-  ShieldCheck,
-  MoreHorizontal
 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -64,7 +34,6 @@ import {
   DialogTitle,
   DialogFooter,
   DialogDescription,
-  DialogClose,
 } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -77,42 +46,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { 
   collection, 
-  addDoc, 
   updateDoc, 
   deleteDoc, 
   doc, 
   getDocs, 
 } from 'firebase/firestore';
-import type { Organization, CustomPalette, HeadingLine } from '@/lib/types';
+import type { Organization, CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
-import { Switch } from '@/components/ui/switch';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
-
-const orgFormSchema = z.object({
-  name: z.string().min(2, 'Organization name must be at least 2 characters.'),
-});
-
-const headingLineSchema = z.object({
-  text: z.string().min(1, 'Required'),
-  fontSize: z.coerce.number().min(6).max(72),
-  isBold: z.boolean(),
-  spacing: z.coerce.number().min(0).max(50),
-  isArabic: z.boolean(),
-});
-
-const headingFormSchema = z.object({
-  lines: z.array(headingLineSchema),
-});
 
 const customPaletteFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -126,42 +73,8 @@ const pdfFontFormSchema = z.object({
   bodyFontSize: z.coerce.number().min(6).max(18),
 });
 
-type OrgFormValues = z.infer<typeof orgFormSchema>;
-type HeadingFormValues = z.infer<typeof headingFormSchema>;
 type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
 type PdfFontFormValues = z.infer<typeof pdfFontFormSchema>;
-
-const availablePageIds = [
-    '/dashboard',
-    '/income',
-    '/expenses',
-    '/donations',
-    '/student-fees',
-    '/reports',
-    '/reports/summary',
-    '/categories',
-    '/upload-file',
-    '/bank-transactions',
-    '/liabilities',
-    '/balance-sheet',
-    '/audit-log',
-  ];
-
-const availablePages = [
-  { id: '/dashboard', label: 'Dashboard', icon: Home },
-  { id: '/income', label: 'Income', icon: TrendingUp },
-  { id: '/expenses', label: 'Expenses', icon: TrendingDown },
-  { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
-  { id: '/student-fees', label: 'Student Fees', icon: GraduationCap },
-  { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
-  { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
-  { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
-  { id: '/reports', label: 'Reports', icon: FileText },
-  { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
-  { id: '/categories', label: 'Categories', icon: Shapes },
-  { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
-  { id: '/audit-log', label: 'Audit Log', icon: ShieldCheck },
-];
 
 const fonts = [
   { id: 'inter', name: 'Inter' },
@@ -215,274 +128,10 @@ const presetPalettes = [
   { id: 'nordic-night', name: 'Nordic Night', colors: ['bg-[#1a1b26]', 'bg-[#24283b]', 'bg-[#7aa2f7]'] },
 ];
 
-function ManageHeadingDialog({
-  isOpen,
-  onOpenChange,
-  organization,
-}: {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-  organization: Organization | null;
-}) {
-  const firestore = useFirestore();
-  const { toast } = useToast();
-
-  const form = useForm<HeadingFormValues>({
-    resolver: zodResolver(headingFormSchema),
-    defaultValues: {
-      lines: [],
-    },
-  });
-
-  const { fields, append, remove, move } = useFieldArray({
-    control: form.control,
-    name: "lines",
-  });
-
-  useEffect(() => {
-    if (organization?.reportHeadingLines && organization.reportHeadingLines.length > 0) {
-      form.reset({ lines: organization.reportHeadingLines });
-    } else {
-      form.reset({
-        lines: [
-          { text: organization?.name || "", fontSize: 18, isBold: true, spacing: 5, isArabic: false },
-        ],
-      });
-    }
-  }, [organization, form]);
-
-  const onSubmit = (data: HeadingFormValues) => {
-    if (!firestore || !organization) return;
-    updateDoc(doc(firestore, 'organizations', organization.id), { 
-      reportHeadingLines: data.lines 
-    })
-      .then(() => {
-        toast({ title: 'Heading Updated', description: 'Report heading settings saved.' });
-        onOpenChange(false);
-      });
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
-          <DialogTitle>Manage Report Heading</DialogTitle>
-          <DialogDescription>Add and format lines for PDF reports.</DialogDescription>
-        </DialogHeader>
-        <div className="flex-1 overflow-y-auto pr-2">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-4">
-                {fields.map((field, index) => (
-                  <Card key={field.id} className="relative group">
-                    <CardContent className="p-4 pt-6">
-                      <div className="grid gap-4">
-                        <div className="flex items-start gap-2">
-                          <div className="flex flex-col gap-1 mt-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() => index > 0 && move(index, index - 1)}
-                              disabled={index === 0}
-                            >
-                              <ArrowUpDown className="h-3 w-3" />
-                            </Button>
-                          </div>
-                          <FormField
-                            control={form.control}
-                            name={`lines.${index}.text`}
-                            render={({ field }) => (
-                              <FormItem className="flex-1">
-                                <FormControl>
-                                  <Input 
-                                    placeholder="Enter line text..." 
-                                    {...field} 
-                                    className={cn(form.watch(`lines.${index}.isArabic`) && "text-right font-serif")}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive h-10 w-10"
-                            onClick={() => remove(index)}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-6 text-xs bg-muted/30 p-2 rounded-md">
-                          <div className="flex items-center gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Size</Label>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.fontSize`}
-                              render={({ field }) => (
-                                <FormControl>
-                                  <Input type="number" className="h-7 w-16 text-xs" {...field} />
-                                </FormControl>
-                              )}
-                            />
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Bold</Label>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.isBold`}
-                              render={({ field }) => (
-                                <FormControl>
-                                  <Switch 
-                                    checked={field.value} 
-                                    onCheckedChange={field.onChange}
-                                    className="scale-75"
-                                  />
-                                </FormControl>
-                              )}
-                            />
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Space Below (mm)</Label>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.spacing`}
-                              render={({ field }) => (
-                                <FormControl>
-                                  <Input type="number" className="h-7 w-16 text-xs" {...field} />
-                                </FormControl>
-                              )}
-                            />
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Arabic Font</Label>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.isArabic`}
-                              render={({ field }) => (
-                                <FormControl>
-                                  <Switch 
-                                    checked={field.value} 
-                                    onCheckedChange={field.onChange}
-                                    className="scale-75"
-                                  />
-                                </FormControl>
-                              )}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-dashed"
-                onClick={() => append({ text: "", fontSize: 12, isBold: false, spacing: 2, isArabic: false })}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Line
-              </Button>
-
-              <DialogFooter className="pt-4 sticky bottom-0 bg-background">
-                <Button type="submit">Save All Heading Lines</Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ManagePagesDialog({
-  isOpen,
-  onOpenChange,
-  organization,
-}: {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-  organization: Organization | null;
-}) {
-  const firestore = useFirestore();
-  const { toast } = useToast();
-
-  const form = useForm({
-    defaultValues: {
-      pages: [] as string[],
-    },
-  });
-
-  useEffect(() => {
-    if (organization) {
-      form.reset({
-        pages: organization.activePages || availablePages.map(p => p.id)
-      });
-    }
-  }, [organization, form]);
-
-  const onSubmit = (data: { pages: string[] }) => {
-    if (!firestore || !organization) return;
-    const orgDocRef = doc(firestore, 'organizations', organization.id);
-    
-    updateDoc(orgDocRef, { activePages: data.pages })
-        .then(() => {
-            toast({ title: 'Pages Updated', description: `Active pages for ${organization?.name} have been saved.` });
-            onOpenChange(false);
-        })
-        .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: orgDocRef.path, operation: 'update' })));
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Manage Pages for {organization?.name}</DialogTitle>
-          <DialogDescription>Select accessible pages.</DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <div className="space-y-2 max-h-80 overflow-y-auto">
-              {availablePages.map((item) => (
-                <FormField key={item.id} control={form.control} name="pages" render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                    <div className="flex items-center space-x-3"><item.icon className="h-5 w-5 text-muted-foreground" /><FormLabel className="font-normal !mt-0">{item.label}</FormLabel></div>
-                    <FormControl><Checkbox checked={field.value?.includes(item.id)} onCheckedChange={(checked) => checked ? field.onChange([...field.value, item.id]) : field.onChange(field.value.filter(v => v !== item.id))} /></FormControl>
-                  </FormItem>
-                )} />
-              ))}
-            </div>
-            <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save Changes</Button></DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export default function SettingsPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
-  const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
-  const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
-  const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
-  
-  const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
-  const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
   const [customPaletteDialogOpen, setCustomPaletteDialogOpen] = useState(false);
   const paletteForm = useForm<CustomPaletteFormValues>({
@@ -512,25 +161,12 @@ export default function SettingsPage() {
     return collection(firestore, 'organizations');
   }, [firestore, user]);
 
-  const { data: organizations, isLoading: loading } = useCollection<Organization>(organizationsQuery);
+  const { data: organizations } = useCollection<Organization>(organizationsQuery);
   
   const activeOrganization = useMemo(() => {
     if (!organizations || !userData?.organizationId) return null;
     return organizations.find(org => org.id === userData.organizationId);
   }, [organizations, userData?.organizationId]);
-
-  const form = useForm<OrgFormValues>({
-    resolver: zodResolver(orgFormSchema),
-    defaultValues: { name: '' },
-  });
-
-  useEffect(() => {
-    if (dialogMode === 'edit' && currentOrganization) {
-      form.reset({ name: currentOrganization.name });
-    } else {
-      form.reset({ name: '' });
-    }
-  }, [dialogMode, currentOrganization, form]);
 
   useEffect(() => {
     if (activeOrganization) {
@@ -588,51 +224,6 @@ export default function SettingsPage() {
     }).then(() => {
       toast({ title: 'Palette Removed' });
     });
-  };
-
-  const handleAddNew = () => { setDialogMode('add'); setCurrentOrganization(null); setDialogOpen(true); };
-  const handleEdit = (org: Organization) => { setDialogMode('edit'); setCurrentOrganization(org); setDialogOpen(true); };
-  const handleDeleteConfirm = (org: Organization) => { setCurrentOrganization(org); setDeleteDialogOpen(true); };
-  const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
-  const handleManageHeading = (org: Organization) => { setHeadingDialogOrg(org); setHeadingDialogOpen(true); };
-
-  const onSubmit = (values: OrgFormValues) => {
-    if (!firestore || !user) return;
-
-    if (dialogMode === 'add') {
-      const orgData = { 
-        name: values.name, 
-        logo: 'Landmark',
-        activePages: availablePageIds,
-        members: { [user.uid]: 'Admin' }
-      };
-      addDoc(collection(firestore, 'organizations'), orgData)
-        .then(() => {
-          toast({ title: 'Organization added', description: `${values.name} has been created.` });
-        })
-        .catch((serverError) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: 'organizations',
-            operation: 'create',
-            requestResourceData: orgData,
-          }));
-        });
-    } else if (currentOrganization) {
-      const docRef = doc(firestore, 'organizations', currentOrganization.id);
-      const dataToSave = { name: values.name };
-      updateDoc(docRef, dataToSave)
-        .then(() => {
-          toast({ title: 'Organization updated', description: 'Your changes have been saved.' });
-        })
-        .catch((serverError) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: docRef.path,
-            operation: 'update',
-            requestResourceData: dataToSave,
-          }));
-        });
-    }
-    setDialogOpen(false);
   };
 
   const onPdfFontSubmit = (data: PdfFontFormValues) => {
@@ -793,18 +384,19 @@ export default function SettingsPage() {
             </div>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardHeader>
-              <div className="flex items-center justify-between">
-                  <div><CardTitle>Manage Organization</CardTitle><CardDescription>Organization-specific settings.</CardDescription></div>
-                  {isGlobalAdmin && <Button onClick={handleAddNew}><PlusCircle className="mr-2 h-4 w-4" /> Add Organization</Button>}
+              <div className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                <CardTitle>PDF Report Settings</CardTitle>
               </div>
+              <CardDescription>
+                Customize PDF report font sizes for your currently active organization: <span className="font-semibold text-primary">{activeOrganization?.name || '...'}</span>
+              </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {activeOrganization && (
-              <div className="space-y-4 p-4 rounded-lg bg-muted/30">
-                <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><FileText className="h-4 w-4" /> PDF Report Settings for <span className='text-primary'>{activeOrganization?.name}</span></div>
+          <CardContent>
+            {activeOrganization ? (
                 <Form {...pdfFontForm}>
                   <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
                     <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
@@ -816,32 +408,10 @@ export default function SettingsPage() {
                     <Button type="submit">Save PDF Fonts</Button>
                   </form>
                 </Form>
-              </div>
-            )}
-
-            {isGlobalAdmin && (
-              <Table>
-                <TableHeader><TableRow><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {loading ? <TableRow><TableCell colSpan={2}>Loading...</TableCell></TableRow> : organizations?.map((org) => (
-                    <TableRow key={org.id}>
-                      <TableCell className="font-semibold">{org.name}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex items-center space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
-                            <Settings2 className="mr-2 h-3 w-3" /> Manage Heading
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleManagePages(org)}>Manage Pages</Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => handleEdit(org)}>Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteConfirm(org)}>Delete</DropdownMenuItem></DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    { !userData ? 'Loading user data...' : 'No active organization selected. Please select an organization from the sidebar.'}
+                </p>
             )}
           </CardContent>
         </Card>
@@ -904,51 +474,6 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add a new organization' : 'Edit organization'}</DialogTitle>
-            <DialogDescription>{dialogMode === 'add' ? 'Enter a name for your new organization.' : `You are editing ${currentOrganization?.name}.`}</DialogDescription>
-          </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField control={form.control} name="name" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Organization Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. GreenByte Financial" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save Organization'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-      
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the organization "{currentOrganization?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (!firestore || !currentOrganization) return; deleteDoc(doc(firestore, 'organizations', currentOrganization.id)).then(() => toast({ title: 'Deleted' })); setDeleteDialogOpen(false); }} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog open={showDangerConfirm} onOpenChange={setShowDangerConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle className="text-destructive">Enter Danger Zone?</AlertDialogTitle><AlertDialogDescription>This will show irreversible administrative actions. Please be careful.</AlertDialogDescription></AlertDialogHeader>
@@ -972,9 +497,6 @@ export default function SettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
-      <ManageHeadingDialog isOpen={headingDialogOpen} onOpenChange={setHeadingDialogOpen} organization={headingDialogOrg} />
     </>
   );
 }
