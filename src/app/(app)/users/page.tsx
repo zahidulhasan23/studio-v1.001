@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, deleteDoc, addDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -117,13 +117,80 @@ export default function UsersPage() {
     setIsDeleteDialogOpen(false);
   };
 
-  const onSubmit = async (values: MemberFormValues) => {
-    if (!firestore || !auth) return;
+  const handleCreateGlobalAdmin = async () => {
+    if (!firestore || !auth) {
+      toast({ title: 'Error', description: 'Firebase not initialized.', variant: 'destructive' });
+      return;
+    }
 
-    if (dialogMode === 'add' && isFirstUser && values.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL) {
-        form.setError('email', { message: 'The first user must be the Global Admin: ' + GLOBAL_ADMIN_EMAIL });
+    if (globalAdminProfile) {
+        toast({ title: 'Info', description: 'Global Admin user already exists.' });
         return;
     }
+
+    const tempPassword = Math.random().toString(36).substring(2, 10);
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, GLOBAL_ADMIN_EMAIL, tempPassword);
+      const user = userCredential.user;
+
+      const orgCollectionRef = collection(firestore, 'organizations');
+      const orgData = {
+        name: 'Default Organization',
+        logo: 'Landmark',
+        activePages: [
+            '/dashboard',
+            '/income',
+            '/expenses',
+            '/donations',
+            '/student-fees',
+            '/reports',
+            '/reports/summary',
+            '/categories',
+            '/upload-file',
+            '/bank-transactions',
+            '/liabilities',
+            '/balance-sheet',
+            '/audit-log',
+        ],
+        members: { [user.uid]: 'Admin' }
+      };
+      const orgDocRef = await addDoc(orgCollectionRef, orgData);
+
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userProfileData: Omit<UserProfile, 'id'> = {
+        name: 'Global Admin',
+        email: GLOBAL_ADMIN_EMAIL,
+        role: 'Admin',
+        avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${GLOBAL_ADMIN_EMAIL}`,
+        organizationId: orgDocRef.id,
+        organizationIds: [orgDocRef.id],
+        organizationRoles: [{ organizationId: orgDocRef.id, role: 'Admin' }]
+      };
+      await setDoc(userDocRef, userProfileData);
+
+      toast({
+        title: 'Global Admin Created Successfully!',
+        description: `Password: ${tempPassword}. Please save it securely.`,
+        duration: 30000,
+      });
+
+    } catch (error: any) {
+      console.error("Error creating global admin:", error);
+      if (error.code === 'auth/email-already-in-use') {
+         toast({
+            title: 'Admin Already Exists',
+            description: 'The global admin user already exists in the authentication system.',
+            variant: 'destructive'
+        });
+      } else {
+        toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      }
+    }
+  };
+
+  const onSubmit = async (values: MemberFormValues) => {
+    if (!firestore || !auth) return;
 
     if (dialogMode === 'add') {
       if (!values.password) {
@@ -133,7 +200,8 @@ export default function UsersPage() {
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
         const { password, ...profileData } = values;
-        const finalProfileData = { ...profileData, avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
+        const finalProfileData: Partial<UserProfile> = { ...profileData, avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}` };
+        
         await setDoc(doc(firestore, 'users', userCredential.user.uid), finalProfileData);
         toast({ title: 'Member added' });
         setIsDialogOpen(false);
@@ -148,27 +216,24 @@ export default function UsersPage() {
       setIsDialogOpen(false);
     }
   };
-  
-  const handleOpenDialog = () => {
-    setDialogMode('add'); 
-    setSelectedUser(null); 
-    
-    let defaultValues: MemberFormValues = { name: '', email: '', role: 'Viewer' };
-
-    if (isFirstUser) {
-        defaultValues.email = GLOBAL_ADMIN_EMAIL;
-        defaultValues.role = 'Admin';
-    }
-
-    form.reset(defaultValues); 
-    setIsDialogOpen(true);
-  }
 
   return (
     <>
       <PageHeader title="Users" description={isFirstUser ? "Create the first user for this application. This user will be the Global Admin." : "Manage system-wide access."}>
-          {!isFirstUser && <Button onClick={handleOpenDialog}><PlusCircle className="mr-2 h-4 w-4" /> Add Member</Button>}
-          {isFirstUser && <Button onClick={handleOpenDialog}><PlusCircle className="mr-2 h-4 w-4" /> Create Global Admin</Button>}
+          {isFirstUser ? (
+            <Button onClick={handleCreateGlobalAdmin}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Create Global Admin
+            </Button>
+        ) : (
+            <Button onClick={() => {
+                setDialogMode('add');
+                setSelectedUser(null);
+                form.reset({ name: '', email: '', role: 'Viewer' });
+                setIsDialogOpen(true);
+            }}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Member
+            </Button>
+        )}
       </PageHeader>
       <Card>
         <CardContent className="pt-6 text-sm">
@@ -215,15 +280,13 @@ export default function UsersPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="email" render={({ field }) => ( <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} disabled={dialogMode === 'edit' || (isFirstUser && form.getValues("email").toLowerCase() === GLOBAL_ADMIN_EMAIL.toLowerCase())} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="email" render={({ field }) => ( <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} disabled={dialogMode === 'edit'} /></FormControl><FormMessage /></FormItem> )} />
               </div>
-              {dialogMode === 'add' && (!isFirstUser || form.getValues("email").toLowerCase() !== GLOBAL_ADMIN_EMAIL.toLowerCase()) && (
+              {dialogMode === 'add' && (
                 <FormField control={form.control} name="password" render={({ field }) => ( <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
               )}
-              <FormField control={form.control} name="role" render={({ field }) => ( <FormItem><FormLabel>Role</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isFirstUser}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Admin">Admin</SelectItem><SelectItem value="Contributor">Contributor</SelectItem><SelectItem value="Viewer">Viewer</SelectItem></SelectContent></Select></FormItem> )} />
+              <FormField control={form.control} name="role" render={({ field }) => ( <FormItem><FormLabel>Role</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Admin">Admin</SelectItem><SelectItem value="Contributor">Contributor</SelectItem><SelectItem value="Viewer">Viewer</SelectItem></SelectContent></Select></FormItem> )} />
               
-              {isFirstUser && <FormDescription>The first user will be assigned to a new default organization.</FormDescription>}
-
               <DialogFooter><Button type="submit">Save Changes</Button></DialogFooter>
             </form>
           </Form>

@@ -97,20 +97,32 @@ export default function AppSidebar() {
 
   const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
 
+  const sortedOrganizations = useMemo(() => {
+    if (!allOrganizations) return [];
+    return [...allOrganizations].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }, [allOrganizations]);
+
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
   const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
 
   const accessibleOrganizations = useMemo(() => {
-    if (!allOrganizations) return [];
-    if (isGlobalAdmin) return allOrganizations;
+    if (!sortedOrganizations) return [];
+    if (isGlobalAdmin) return sortedOrganizations;
     const userOrgIds = userData?.organizationIds || (userData?.organizationId ? [userData.organizationId] : []);
-    return allOrganizations.filter(org => userOrgIds.includes(org.id));
-  }, [allOrganizations, userData, isGlobalAdmin]);
+    return sortedOrganizations.filter(org => userOrgIds.includes(org.id));
+  }, [sortedOrganizations, userData, isGlobalAdmin]);
 
   const currentOrganization = useMemo(() => {
     if (!allOrganizations || !userData?.organizationId) return null;
     return allOrganizations.find(org => org.id === userData.organizationId) || null;
   }, [allOrganizations, userData?.organizationId]);
+
+  useEffect(() => {
+    if (accessibleOrganizations.length > 0 && !currentOrganization) {
+      handleOrgChange(accessibleOrganizations[0].id, true);
+    }
+  }, [accessibleOrganizations, currentOrganization]);
+
 
   const handleLogout = async () => {
     const auth = getAuth();
@@ -118,12 +130,13 @@ export default function AppSidebar() {
     router.push('/login');
   };
 
-  const handleOrgChange = (orgId: string) => {
+  const handleOrgChange = (orgId: string, silent = false) => {
     if (!firestore || !user) return;
 
     const userDocRef = doc(firestore, 'users', user.uid);
     updateDoc(userDocRef, { organizationId: orgId })
       .then(() => {
+        if (silent) return;
         const orgName = allOrganizations?.find((o) => o.id === orgId)?.name || 'Selected';
         toast({ title: 'Organization Switched', description: `Switched to ${orgName}.` });
       })
@@ -329,7 +342,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.4.0 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.4.1 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

@@ -27,6 +27,7 @@ export interface Organization {
     bodyFontSize: number;
   };
   members?: Record<string, string>;
+  order?: number;
 }
 
 export interface CustomPalette {

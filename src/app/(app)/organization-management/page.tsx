@@ -42,7 +42,9 @@ import {
   Building,
   Shield,
   Loader2,
-  X
+  X,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -80,6 +82,7 @@ import {
   updateDoc, 
   deleteDoc, 
   doc, 
+  writeBatch,
 } from 'firebase/firestore';
 import type { Organization, UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -421,6 +424,11 @@ export default function OrganizationManagementPage() {
     return collection(firestore, 'organizations');
   }, [firestore]);
   const { data: organizations, isLoading: loadingOrgs } = useCollection<Organization>(orgsQuery);
+
+  const sortedOrganizations = useMemo(() => {
+    if (!organizations) return [];
+    return [...organizations].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }, [organizations]);
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -453,15 +461,52 @@ export default function OrganizationManagementPage() {
   const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
   const handleManageHeading = (org: Organization) => { setHeadingDialogOrg(org); setHeadingDialogOpen(true); };
 
+  const handleReorder = async (orgId: string, direction: 'up' | 'down') => {
+    if (!firestore || !organizations) return;
+
+    const sorted = [...organizations].sort((a, b) => (a.order || 0) - (b.order || 0));
+    const orgIndex = sorted.findIndex(o => o.id === orgId);
+
+    if (orgIndex === -1) return;
+
+    let newSorted = [...sorted];
+    const [movedOrg] = newSorted.splice(orgIndex, 1);
+
+    if (direction === 'up' && orgIndex > 0) {
+        newSorted.splice(orgIndex - 1, 0, movedOrg);
+    } else if (direction === 'down' && orgIndex < sorted.length -1) {
+        newSorted.splice(orgIndex + 1, 0, movedOrg);
+    } else {
+      return; // Should not happen if buttons are disabled correctly
+    }
+
+    const batch = writeBatch(firestore);
+    newSorted.forEach((org, index) => {
+      const docRef = doc(firestore, 'organizations', org.id);
+      batch.update(docRef, { order: index });
+    });
+
+    try {
+        await batch.commit();
+        toast({ title: 'Organizations reordered' });
+    } catch (error) {
+        console.error("Error reordering organizations: ", error);
+        toast({ title: 'Error', description: 'Could not reorder organizations.', variant: 'destructive' });
+    }
+  };
+
   const onSubmit = (values: OrgFormValues) => {
     if (!firestore || !user) return;
+
+    const maxOrder = organizations ? Math.max(-1, ...organizations.map(o => o.order || 0)) : -1;
 
     if (dialogMode === 'add') {
       const orgData = { 
         name: values.name, 
         logo: 'Landmark',
         activePages: availablePageIds,
-        members: { [user.uid]: 'Admin' }
+        members: { [user.uid]: 'Admin' },
+        order: maxOrder + 1,
       };
       addDoc(collection(firestore, 'organizations'), orgData)
         .then(() => {
@@ -535,7 +580,7 @@ export default function OrganizationManagementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead><User className="h-4 w-4 inline-block mr-2" />User</TableHead>
-                  {organizations?.map(org => (
+                  {sortedOrganizations.map(org => (
                     <TableHead key={org.id}><Building className="h-4 w-4 inline-block mr-2" />{org.name}</TableHead>
                   ))}
                 </TableRow>
@@ -555,7 +600,7 @@ export default function OrganizationManagementPage() {
                             {isUserGlobalAdmin && <Badge variant="outline" className="ml-2">Global Admin</Badge>}
                           </div>
                         </TableCell>
-                        {organizations?.map(org => (
+                        {sortedOrganizations.map(org => (
                           <TableCell key={org.id}>
                               {isUserGlobalAdmin ? (
                                   <Select value="Admin" disabled>
@@ -602,10 +647,16 @@ export default function OrganizationManagementPage() {
             </CardHeader>
             <CardContent>
               <Table>
-                <TableHeader><TableRow><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead className="w-[80px]"></TableHead><TableHead>Organization Name</TableHead><TableHead className="text-right w-[400px]">Actions</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {loadingOrgs ? <TableRow><TableCell colSpan={2}>Loading...</TableCell></TableRow> : organizations?.map((org) => (
+                  {loadingOrgs ? <TableRow><TableCell colSpan={3}>Loading...</TableCell></TableRow> : sortedOrganizations.map((org, index) => (
                     <TableRow key={org.id}>
+                       <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorder(org.id, 'up')} disabled={index === 0}><ArrowUp className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorder(org.id, 'down')} disabled={index === sortedOrganizations.length - 1}><ArrowDown className="h-4 w-4" /></Button>
+                        </div>
+                      </TableCell>
                       <TableCell className="font-semibold">{org.name}</TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center space-x-2">
