@@ -637,7 +637,7 @@ export default function StudentFeesPage() {
                         <TableCell key={idx} className="text-center p-0 border-x border-muted/10">
                           {payment ? (
                             <button
-                              onClick={() => { setViewingPayment(payment); setSelectedDonor(row.student); setSelectedMonthIndex(idx); setIsViewPaymentOpen(true); }}
+                              onClick={() => { setViewingPayment(payment); setSelectedStudent(row.student); setSelectedMonthIndex(idx); setIsViewPaymentOpen(true); }}
                               className="flex flex-col items-center justify-center w-full h-14 bg-primary/10 hover:bg-primary/20 transition-colors"
                             >
                               <CheckCircle2 className="h-4 w-4 text-primary mb-0.5" />
@@ -825,7 +825,7 @@ export default function StudentFeesPage() {
                   <FormItem><FormLabel>ID</FormLabel><FormControl><Input placeholder="e.g. S-101" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={studentForm.control} name="className" render={({ field }) => (
-                  <FormItem><FormLabel>Class</FormLabel><FormControl><Input placeholder="e.g. 10th" {...field} /></FormControl><FormMessage /></FormMessage /></FormItem>
+                  <FormItem><FormLabel>Class</FormLabel><FormControl><Input placeholder="e.g. 10th" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <div className="flex items-center gap-2 pt-6">
                   <FormLabel>Roll:</FormLabel>
