@@ -160,12 +160,11 @@ export default function AppSidebar() {
     ];
 
     if (isAdmin) {
-      allLinks.push({ href: '/team', label: 'Team' });
+      allLinks.push({ href: '/users', label: 'Users' });
     }
 
     if (isGlobalAdmin) {
       allLinks.push(
-        { href: '/users', label: 'System Users' },
         { href: '/settings', label: 'Settings' },
         { href: '/trash', label: 'Trash' }
       );
@@ -281,10 +280,10 @@ export default function AppSidebar() {
                   
                   {isAdmin && (
                     <SidebarMenuItem>
-                      <SidebarMenuButton asChild tooltip="Team" isActive={activeHref === '/team'}>
-                        <Link href="/team">
+                      <SidebarMenuButton asChild tooltip="Users" isActive={activeHref === '/users'}>
+                        <Link href="/users">
                           <Users className="h-4 w-4" />
-                          <span className="group-data-[state=collapsed]:hidden font-medium">Team</span>
+                          <span className="group-data-[state=collapsed]:hidden font-medium">Users</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -292,14 +291,6 @@ export default function AppSidebar() {
 
                   {isGlobalAdmin && (
                     <>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="System Users" isActive={activeHref === '/users'}>
-                          <Link href="/users">
-                            <ShieldCheck className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">System Users</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Settings" isActive={activeHref === '/settings'}>
                           <Link href="/settings">
@@ -331,7 +322,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.2.9 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.3.1 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
