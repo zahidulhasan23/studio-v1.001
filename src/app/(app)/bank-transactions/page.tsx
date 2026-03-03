@@ -39,6 +39,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -457,7 +458,14 @@ export default function BankTransactionsPage() {
       {/* Account Dialog */}
       <Dialog open={isAccountDialogOpen} onOpenChange={setIsAccountDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{accountDialogMode === 'add' ? 'Add Bank Account' : 'Edit Account'}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{accountDialogMode === 'add' ? 'Add Bank Account' : 'Edit Account'}</DialogTitle>
+            <DialogDescription>
+              {accountDialogMode === 'add'
+                ? 'Link a new bank account to your organization.'
+                : 'Edit the details of an existing bank account.'}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...accountForm}>
             <form onSubmit={accountForm.handleSubmit(onAccountSubmit)} className="space-y-4">
               <FormField control={accountForm.control} name="accountName" render={({ field }) => ( <FormItem><FormLabel>Display Name (e.g. Savings Account)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
@@ -499,7 +507,14 @@ export default function BankTransactionsPage() {
       {/* Transaction Dialog */}
       <Dialog open={isTxDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{txDialogMode === 'add' ? 'Add' : 'Edit'} Transaction</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{txDialogMode === 'add' ? 'Add' : 'Edit'} Transaction</DialogTitle>
+            <DialogDescription>
+              {txDialogMode === 'add'
+                ? 'Record a new bank transaction.'
+                : 'Edit an existing bank transaction.'}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...txForm}>
             <form onSubmit={txForm.handleSubmit(onTxSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">

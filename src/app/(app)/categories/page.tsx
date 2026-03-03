@@ -210,7 +210,14 @@ export default function CategoriesPage() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Category</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Category</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add'
+                ? 'Add a new transaction category.'
+                : 'Edit an existing transaction category.'}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />

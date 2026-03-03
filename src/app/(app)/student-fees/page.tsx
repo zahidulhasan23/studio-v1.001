@@ -685,7 +685,12 @@ export default function StudentFeesPage() {
 
       <Dialog open={isViewPaymentOpen} onOpenChange={setIsViewPaymentOpen}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Fee Details</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Fee Details</DialogTitle>
+            <DialogDescription>
+              Viewing the fee payment details for a specific student.
+            </DialogDescription>
+          </DialogHeader>
           {viewingPayment && (
             <div className="space-y-4 py-4 text-sm">
               <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Amount</span><span className="font-bold text-primary">{formatCurrency(viewingPayment.amount)}</span></div>
@@ -710,6 +715,9 @@ export default function StudentFeesPage() {
         <DialogContent className="max-w-lg">
             <DialogHeader>
                 <DialogTitle>{selectedStudent?.name}</DialogTitle>
+                 <DialogDescription>
+                  Detailed information about the selected student.
+                </DialogDescription>
             </DialogHeader>
             {selectedStudent && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
@@ -794,7 +802,14 @@ export default function StudentFeesPage() {
 
       <Dialog open={isStudentDialogOpen} onOpenChange={setIsStudentDialogOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Student</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Student</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add'
+                ? 'Add a new student to your records.'
+                : 'Edit the details of the existing student.'}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...studentForm}>
             <form onSubmit={studentForm.handleSubmit(onStudentSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -810,7 +825,7 @@ export default function StudentFeesPage() {
                   <FormItem><FormLabel>ID</FormLabel><FormControl><Input placeholder="e.g. S-101" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={studentForm.control} name="className" render={({ field }) => (
-                  <FormItem><FormLabel>Class</FormLabel><FormControl><Input placeholder="e.g. 10th" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Class</FormLabel><FormControl><Input placeholder="e.g. 10th" {...field} /></FormControl><FormMessage /></FormMessage /></FormItem>
                 )} />
                 <div className="flex items-center gap-2 pt-6">
                   <FormLabel>Roll:</FormLabel>
@@ -881,7 +896,12 @@ export default function StudentFeesPage() {
 
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent className="max-md">
-          <DialogHeader><DialogTitle>Import Students to {selectedYear}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Import Students to {selectedYear}</DialogTitle>
+            <DialogDescription>
+              Select students from previous years to import into the current year.
+            </DialogDescription>
+          </DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
             <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
                 <Checkbox id="select-all-import" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />

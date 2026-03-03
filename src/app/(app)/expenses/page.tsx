@@ -39,6 +39,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -94,7 +95,7 @@ const expenseFormSchema = z.object({
   date: z.string(),
   description: z.string().min(2, 'Description must be at least 2 characters.'),
   category: z.string().min(1, 'Please select a category.'),
-  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')), 
 });
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
@@ -301,7 +302,14 @@ export default function ExpensesPage() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Expense</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Expense</DialogTitle>
+            <DialogDescription>
+              {dialogMode === 'add'
+                ? 'Add a new expense to your records.'
+                : 'Edit the details of the existing expense.'}
+            </DialogDescription>
+          </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -309,7 +317,7 @@ export default function ExpensesPage() {
                   <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="date" render={({ field }) => (
-                  <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Date</Label><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
               <FormField control={form.control} name="description" render={({ field }) => (

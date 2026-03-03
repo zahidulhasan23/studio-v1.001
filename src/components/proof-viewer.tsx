@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
@@ -148,6 +148,9 @@ export function ProofViewerDialog({ isOpen, onOpenChange, url, title = "View Pro
       <DialogContent className="w-[90vw] max-w-[90vw] h-[90vh] p-0 flex flex-col z-[100]">
         <DialogHeader className="p-4 border-b flex flex-row items-center justify-between">
           <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
+          <DialogDescription className="sr-only">
+            A dialog for viewing proof documents. You can zoom in, zoom out, and open the document in a new tab.
+          </DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-hidden bg-muted touch-none">
           <ProofViewer ref={viewerRef} url={url} />
