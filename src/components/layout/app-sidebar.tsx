@@ -141,34 +141,35 @@ export default function AppSidebar() {
     const activePages = currentOrganization?.activePages;
 
     return navItems.filter(item => {
-      // Rule 1: If an item is marked as adminOnly, it should only be visible to admins.
-      // This rule takes precedence over activePages.
       if (item.adminOnly) {
         return isAdmin;
       }
 
-      // Rule 2: For non-admin items, check against the activePages list if it exists.
       if (activePages !== undefined) {
         return activePages.includes(item.href);
       }
 
-      // Rule 3: If activePages is not defined, show the item.
       return true;
     });
   }, [isUserLoading, userData, currentOrganization, isAdmin]);
 
   const activeHref = useMemo(() => {
-    const allLinks = [
+    const allLinks: { href: string; label: string }[] = [
       ...filteredNavItems,
       { href: '/profile', label: 'Profile' },
-      ...(isGlobalAdmin
-        ? [
-            { href: '/users', label: 'Users' },
-            { href: '/settings', label: 'Settings' },
-            { href: '/trash', label: 'Trash' },
-          ]
-        : []),
     ];
+
+    if (isAdmin) {
+      allLinks.push({ href: '/team', label: 'Team' });
+    }
+
+    if (isGlobalAdmin) {
+      allLinks.push(
+        { href: '/users', label: 'System Users' },
+        { href: '/settings', label: 'Settings' },
+        { href: '/trash', label: 'Trash' }
+      );
+    }
 
     const exactMatch = allLinks.find((link) => link.href === pathname);
     if (exactMatch) return exactMatch.href;
@@ -185,7 +186,7 @@ export default function AppSidebar() {
 
     if (pathname === '/') return '/dashboard';
     return null;
-  }, [pathname, filteredNavItems, isGlobalAdmin]);
+  }, [pathname, filteredNavItems, isGlobalAdmin, isAdmin]);
 
   return (
     <Sidebar collapsible="icon" className="border-r">
@@ -278,13 +279,24 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   
+                  {isAdmin && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild tooltip="Team" isActive={activeHref === '/team'}>
+                        <Link href="/team">
+                          <Users className="h-4 w-4" />
+                          <span className="group-data-[state=collapsed]:hidden font-medium">Team</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+
                   {isGlobalAdmin && (
                     <>
                       <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Users" isActive={activeHref === '/users'}>
+                        <SidebarMenuButton asChild tooltip="System Users" isActive={activeHref === '/users'}>
                           <Link href="/users">
-                            <Users className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">Users</span>
+                            <ShieldCheck className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">System Users</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
