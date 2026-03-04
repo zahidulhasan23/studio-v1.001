@@ -28,6 +28,7 @@ export interface Organization {
   };
   members?: Record<string, string>;
   order?: number;
+  cashBalance?: number; // Added cashBalance
 }
 
 export interface CustomPalette {
@@ -132,7 +133,8 @@ export interface LiabilityPayment {
   notes?: string;
   organizationId: string;
   liabilityId: string;
-  bankAccountId: string;
+  paymentMethod: 'Bank' | 'Cash'; // Added paymentMethod
+  bankAccountId?: string; // Made optional
   proofUrl?: string;
   userId: string;
 }

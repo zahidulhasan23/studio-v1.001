@@ -16,22 +16,24 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { useUser, useFirestore } from '@/firebase';
-import { collection, query, getDocs, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
+import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, getDocs, query } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
 import { recordAuditLog } from '@/lib/audit-utils';
+import { useCollection } from '@/firebase/firestore/use-collection';
 
 const liabilityFormSchema = z.object({
   lenderName: z.string().min(2, 'Lender name must be at least 2 characters.'),
   amount: z.string().refine((val) => !isNaN(Number(val)) && /^-?\d+$/.test(val), {
     message: 'Amount must be a whole number.',
   }),
-  dueDate: z.string(),
-  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  takenDate: z.string().min(1, { message: 'Taken date is required.' }),
+  dueDate: z.string().optional(),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')), 
   description: z.string().optional(),
 });
 
@@ -48,93 +50,86 @@ export default function LiabilitiesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const [liabilities, setLiabilities] = useState<LiabilityWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-
+  const [liabilitiesWithPayments, setLiabilitiesWithPayments] = useState<LiabilityWithDetails[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
-
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedLiability, setSelectedLiability] = useState<LiabilityWithDetails | null>(null);
 
+  const liabilitiesQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return collection(firestore, `organizations/${userData.organizationId}/liabilities`);
+  }, [firestore, userData?.organizationId]);
+
+  const { data: rawLiabilities, isLoading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
+
   useEffect(() => {
-    if (!firestore || !userData?.organizationIds?.length) {
-      setLoading(false);
-      return;
-    }
+    if (!firestore || !rawLiabilities) return;
 
-    const fetchLiabilities = async () => {
-      setLoading(true);
-      const allLiabilities: LiabilityWithDetails[] = [];
-      try {
-        for (const orgId of userData.organizationIds) {
-          const liabilitiesQuery = query(collection(firestore, `organizations/${orgId}/liabilities`), orderBy('dueDate', 'asc'));
-          const liabilitiesSnapshot = await getDocs(liabilitiesQuery);
-          
-          for (const liabilityDoc of liabilitiesSnapshot.docs) {
-            const liabilityData = { id: liabilityDoc.id, organizationId: orgId, ...liabilityDoc.data() } as Liability;
-            const paymentsQuery = query(collection(liabilityDoc.ref, 'payments'), orderBy('paymentDate', 'desc'));
-            const paymentsSnapshot = await getDocs(paymentsQuery);
-            
-            let totalPaid = 0;
-            let lastPaidDate: Timestamp | Date | undefined = undefined;
-            const payments = paymentsSnapshot.docs.map(doc => doc.data() as LiabilityPayment);
-
-            if (payments.length > 0) {
-              totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
-              lastPaidDate = payments[0].paymentDate;
-            }
-            
-            allLiabilities.push({
-              ...liabilityData,
-              paidAmount: totalPaid,
-              remainingAmount: liabilityData.amount - totalPaid,
-              lastPaidDate
-            });
-          }
-        }
-
-        allLiabilities.sort((a, b) => {
-            const dateA = (a.dueDate as any).toDate ? (a.dueDate as any).toDate() : new Date(a.dueDate);
-            const dateB = (b.dueDate as any).toDate ? (b.dueDate as any).toDate() : new Date(b.dueDate);
-            return dateA.getTime() - dateB.getTime();
+    const fetchPayments = async () => {
+      const detailed = await Promise.all(rawLiabilities.map(async (liability) => {
+        const paymentsQuery = collection(firestore, `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`);
+        const paymentsSnapshot = await getDocs(paymentsQuery);
+        
+        const payments = paymentsSnapshot.docs.map(doc => doc.data() as LiabilityPayment);
+        payments.sort((a, b) => {
+            const dateA = (a.paymentDate as any).toDate ? (a.paymentDate as any).toDate() : new Date(a.paymentDate as any);
+            const dateB = (b.paymentDate as any).toDate ? (b.paymentDate as any).toDate() : new Date(b.paymentDate as any);
+            return dateB.getTime() - dateA.getTime();
         });
 
-        setLiabilities(allLiabilities);
-      } catch (error) {
-        console.error('Error fetching liabilities:', error);
-        toast({ title: 'Error', description: 'Could not fetch liabilities.', variant: 'destructive' });
-      }
-      setLoading(false);
+        const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+        const lastPaidDate = payments[0]?.paymentDate;
+
+        return {
+          ...liability,
+          paidAmount: totalPaid,
+          remainingAmount: (liability.amount || 0) - totalPaid,
+          lastPaidDate
+        };
+      }));
+
+      detailed.sort((a, b) => {
+        const dateA = a.dueDate ? ((a.dueDate as any).toDate ? (a.dueDate as any).toDate() : new Date(a.dueDate as any)) : null;
+        const dateB = b.dueDate ? ((b.dueDate as any).toDate ? (b.dueDate as any).toDate() : new Date(b.dueDate as any)) : null;
+        if (!dateA && !dateB) return 0;
+        if (!dateA) return 1;
+        if (!dateB) return -1;
+        return dateA.getTime() - dateB.getTime();
+      });
+
+      setLiabilitiesWithPayments(detailed);
     };
 
-    fetchLiabilities();
-  }, [firestore, userData?.organizationIds, toast]);
+    fetchPayments();
+  }, [firestore, rawLiabilities]);
 
   const form = useForm<LiabilityFormValues>({
     resolver: zodResolver(liabilityFormSchema),
-    defaultValues: { lenderName: '', amount: '', dueDate: '', proofUrl: '', description: '' },
+    defaultValues: { lenderName: '', amount: '', takenDate: '', dueDate: '', proofUrl: '', description: '' },
   });
 
   const netLiabilities = useMemo(() => {
-    return liabilities.reduce((acc, liability) => acc + liability.remainingAmount, 0);
-  }, [liabilities]);
+    return liabilitiesWithPayments.reduce((acc, liability) => acc + liability.remainingAmount, 0);
+  }, [liabilitiesWithPayments]);
 
   const handleOpenAdd = () => {
     setDialogMode('add');
     setSelectedLiability(null);
-    form.reset({ lenderName: '', amount: '', dueDate: '', proofUrl: '', description: '' });
+    form.reset({ lenderName: '', amount: '', takenDate: '', dueDate: '', proofUrl: '', description: '' });
     setIsDialogOpen(true);
   };
 
   const handleOpenEdit = (liability: Liability) => {
     setDialogMode('edit');
     setSelectedLiability(liability as LiabilityWithDetails);
-    const dueDateStr = (liability.dueDate as any).toDate ? (liability.dueDate as any).toDate().toISOString().split('T')[0] : new Date(liability.dueDate).toISOString().split('T')[0];
+    const takenDateStr = (liability.takenDate as any).toDate ? (liability.takenDate as any).toDate().toISOString().split('T')[0] : new Date(liability.takenDate as string).toISOString().split('T')[0];
+    const dueDateStr = liability.dueDate ? ((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate().toISOString().split('T')[0] : new Date(liability.dueDate as string).toISOString().split('T')[0]) : '';
     form.reset({
       lenderName: liability.lenderName,
       amount: Math.floor(liability.amount).toString(),
+      takenDate: takenDateStr,
       dueDate: dueDateStr,
       proofUrl: liability.proofUrl || '',
       description: liability.description || '',
@@ -148,13 +143,21 @@ export default function LiabilitiesPage() {
     const orgId = dialogMode === 'edit' && selectedLiability ? selectedLiability.organizationId : userData.organizationId;
     if (!orgId) return;
 
-    const liabilityData = {
-      ...values,
+    const liabilityData: any = {
+      lenderName: values.lenderName,
       amount: Number(values.amount) || 0,
-      dueDate: Timestamp.fromDate(new Date(values.dueDate)),
+      takenDate: Timestamp.fromDate(new Date(values.takenDate)),
+      description: values.description || '',
+      proofUrl: values.proofUrl || '',
       organizationId: orgId,
       userId: user.uid,
     };
+
+    if (values.dueDate) {
+      liabilityData.dueDate = Timestamp.fromDate(new Date(values.dueDate));
+    } else {
+      liabilityData.dueDate = null;
+    }
 
     if (dialogMode === 'add') {
       addDoc(collection(firestore, `organizations/${orgId}/liabilities`), liabilityData).then((docRef) => {
@@ -227,13 +230,14 @@ export default function LiabilitiesPage() {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto w-full border-t">
-            {loading ? (
+            {liabilitiesLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[200px]">Lender</TableHead>
+                    <TableHead>Taken Date</TableHead>
                     <TableHead>Due Date</TableHead>
                     <TableHead>Last Paid Date</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
@@ -244,11 +248,12 @@ export default function LiabilitiesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {liabilities.map((liability) => (
+                  {liabilitiesWithPayments.map((liability) => (
                     <TableRow key={liability.id}>
                       <TableCell className="font-semibold">{liability.lenderName}</TableCell>
-                      <TableCell>{formatDate((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate() : new Date(liability.dueDate))}</TableCell>
-                      <TableCell>{liability.lastPaidDate ? formatDate((liability.lastPaidDate as any).toDate ? (liability.lastPaidDate as any).toDate() : new Date(liability.lastPaidDate)) : '-'}</TableCell>
+                      <TableCell>{formatDate((liability.takenDate as any).toDate ? (liability.takenDate as any).toDate() : new Date(liability.takenDate as any))}</TableCell>
+                      <TableCell>{liability.dueDate ? formatDate((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate() : new Date(liability.dueDate as any)) : 'N/A'}</TableCell>
+                      <TableCell>{liability.lastPaidDate ? formatDate((liability.lastPaidDate as any).toDate ? (liability.lastPaidDate as any).toDate() : new Date(liability.lastPaidDate as any)) : '-'}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.amount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.paidAmount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.remainingAmount)}</TableCell>
@@ -265,8 +270,8 @@ export default function LiabilitiesPage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {liabilities.length === 0 && (
-                    <TableRow><TableCell colSpan={8} className="text-center py-20 text-muted-foreground">No liabilities recorded yet.</TableCell></TableRow>
+                  {liabilitiesWithPayments.length === 0 && (
+                    <TableRow><TableCell colSpan={9} className="text-center py-20 text-muted-foreground">No liabilities recorded yet.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -291,6 +296,7 @@ export default function LiabilitiesPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="lenderName" render={({ field }) => (<FormItem><FormLabel>Lender Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <FormField control={form.control} name="takenDate" render={({ field }) => (<FormItem><FormLabel>Taken Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="dueDate" render={({ field }) => (<FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="description" render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="e.g., Loan for office supplies" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (<FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>)} />

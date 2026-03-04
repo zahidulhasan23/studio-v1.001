@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -37,15 +37,20 @@ import {
   Landmark,
   Scale,
   Calendar,
+  Calculator
 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
-import type { Income, Expense, Liability, BankAccount, Transaction } from '@/lib/types';
+import { collection, query, orderBy, getDocs } from 'firebase/firestore';
+import type { Income, Expense, Liability, BankAccount, Transaction, BankTransaction } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 export default function DashboardPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const [netLiability, setNetLiability] = useState<number | null>(null);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -67,10 +72,61 @@ export default function DashboardPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
   }, [firestore, userData?.organizationId]);
 
+  const bankTxQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`));
+  }, [firestore, userData?.organizationId]);
+
   const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
+  const { data: bankTxData, isLoading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
+
+  useEffect(() => {
+    if (!firestore || liabilityData === null) {
+      return;
+    }
+
+    if (liabilityData.length === 0) {
+      setNetLiability(0);
+      return;
+    }
+
+    let isMounted = true;
+    setNetLiability(null); // Set to loading state
+
+    const calculateNetLiabilities = async () => {
+      try {
+        const netLiabilityPromises = liabilityData.map(async (liability) => {
+          const paymentsPath = `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`;
+          const paymentsQuery = query(collection(firestore, paymentsPath));
+          const paymentsSnapshot = await getDocs(paymentsQuery);
+          const totalPaid = paymentsSnapshot.docs.reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
+          return liability.amount - totalPaid;
+        });
+
+        const netLiabilities = await Promise.all(netLiabilityPromises);
+        const totalNet = netLiabilities.reduce((acc, current) => acc + current, 0);
+
+        if (isMounted) {
+          setNetLiability(totalNet);
+        }
+      } catch (error) {
+        console.error("Error calculating net liabilities:", error);
+        if (isMounted) {
+          setNetLiability(0); // Fallback on error
+          toast({ variant: 'destructive', title: 'Calculation Error', description: 'Could not calculate net liabilities.' });
+        }
+      }
+    };
+
+    calculateNetLiabilities();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [liabilityData, firestore, toast]);
 
   const stats = useMemo(() => {
     const currentYear = new Date().getFullYear();
@@ -81,40 +137,46 @@ export default function DashboardPage() {
 
     // Current Year
     const yearIncome = (incomeData || []).filter(t => {
-      const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-      return d.getFullYear() === currentYear;
+        const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+        return d.getFullYear() === currentYear;
     }).reduce((acc, t) => acc + t.amount, 0);
 
     const yearExpenses = (expenseData || []).filter(t => {
-      const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-      return d.getFullYear() === currentYear;
+        const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+        return d.getFullYear() === currentYear;
     }).reduce((acc, t) => acc + t.amount, 0);
 
     // Liabilities
-    const netLiability = (liabilityData || []).reduce((acc, l) => acc + l.currentBalance, 0);
+    const totalLiabilities = netLiability ?? 0;
 
     // Bank & Cash
-    const bankBalance = (bankData || [])
-      .filter(b => !b.accountName.toLowerCase().includes('cash'))
-      .reduce((acc, b) => acc + b.currentBalance, 0);
+    const cashAcc = bankData?.find(b => 
+      b.accountName.toLowerCase().includes('cash') || 
+      b.bankName.toLowerCase().includes('physical')
+    );
+    const initialCash = cashAcc?.currentBalance || 0;
 
-    const cashInHand = (bankData || [])
-      .filter(b => b.accountName.toLowerCase().includes('cash'))
-      .reduce((acc, b) => acc + b.currentBalance, 0);
+    const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
+    const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
 
-    const totalBalance = bankBalance + cashInHand;
+    const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
+    const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
+
+    const cashInHand = (initialCash + lifetimeIncome + totalWithdrawals) - (lifetimeExpenses + totalDeposits) + totalLiabilities;
+    const totalLiquidity = cashInHand + netBankBalance;
 
     return {
       lifetimeIncome,
       lifetimeExpenses,
       yearIncome,
       yearExpenses,
-      netLiability,
-      bankBalance,
+      netLiability: totalLiabilities,
+      bankBalance: netBankBalance,
       cashInHand,
-      totalBalance
+      totalBalance: totalLiquidity,
+      initialCash
     };
-  }, [incomeData, expenseData, liabilityData, bankData]);
+  }, [incomeData, expenseData, liabilityData, bankData, bankTxData, netLiability]);
 
   const chartData = useMemo(() => {
     const currentYear = new Date().getFullYear();
@@ -159,7 +221,7 @@ export default function DashboardPage() {
     }).slice(0, 5);
   }, [incomeData, expenseData]);
 
-  const isLoading = incomeLoading || expenseLoading || liabilityLoading || bankLoading;
+  const isLoading = incomeLoading || expenseLoading || liabilityLoading || bankLoading || bankTxLoading || netLiability === null;
 
   if (isLoading) {
     return (
@@ -226,13 +288,17 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cash in Hand</CardTitle>
-              <Wallet className="h-4 w-4 text-muted-foreground" />
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs uppercase font-bold tracking-wider">Cash in Hand</CardDescription>
+              <CardTitle className="text-xl font-bold flex items-center justify-between">
+                {formatCurrency(stats.cashInHand)}
+                <Wallet className="h-4 w-4 opacity-50" />
+              </CardTitle>
+              <div className="flex items-center gap-1 text-[9px] text-muted-foreground mt-1">
+                <Calculator className="h-2 w-2" />
+                <span>(Base {formatCurrency(stats.initialCash)} + Inc + Withdraw) - (Exp + Deposit) + Liability</span>
+              </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.cashInHand)}</div>
-            </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">

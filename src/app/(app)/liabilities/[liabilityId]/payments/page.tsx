@@ -31,8 +31,8 @@ const paymentFormSchema = z.object({
     message: 'Amount must be a positive number.',
   }),
   paymentDate: z.string(),
-  bankAccountId: z.string().min(1, 'Please select a bank account.'),
-  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  bankAccountId: z.string().min(1, 'Please select a payment method.'),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')), 
   notes: z.string().optional(),
 });
 
@@ -111,82 +111,100 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     if (!firestore || !userData?.organizationId || !user || !liabilityRef) return;
 
     const paymentData = {
-      ...values,
-      amount: Number(values.amount),
-      paymentDate: Timestamp.fromDate(new Date(values.paymentDate)),
-      liabilityId: liabilityId,
-      organizationId: userData.organizationId,
-      userId: user.uid,
+        ...values,
+        amount: Number(values.amount),
+        paymentDate: Timestamp.fromDate(new Date(values.paymentDate)),
+        liabilityId: liabilityId,
+        organizationId: userData.organizationId,
+        userId: user.uid,
     };
-    
-    const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
-    if (!bankAccount) return;
 
     try {
-      const batch = writeBatch(firestore);
-      let newBankBalance = bankAccount.currentBalance;
-      
-      if (dialogMode === 'add') {
-        const newPaymentRef = doc(collection(liabilityRef, 'payments'));
-        batch.set(newPaymentRef, paymentData);
-        newBankBalance -= paymentData.amount;
-        
-        recordAuditLog(firestore, userData.organizationId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Create',
-          entityType: 'LiabilityPayment',
-          entityId: newPaymentRef.id,
-          details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
-        });
-        toast({ title: 'Payment added' });
-      } else if (selectedPayment) {
-        const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
-        const originalAmount = selectedPayment.amount;
-        batch.update(paymentRef, paymentData);
-        newBankBalance = newBankBalance + originalAmount - paymentData.amount;
+        const batch = writeBatch(firestore);
 
-        recordAuditLog(firestore, userData.organizationId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Update',
-          entityType: 'LiabilityPayment',
-          entityId: selectedPayment.id,
-          details: `Updated payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
-        });
-        toast({ title: 'Payment updated' });
-      }
-      
-      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: newBankBalance });
-      await batch.commit();
-      setIsDialogOpen(false);
+        if (dialogMode === 'add') {
+            const newPaymentRef = doc(collection(liabilityRef, 'payments'));
+            batch.set(newPaymentRef, paymentData);
 
+            if (values.bankAccountId !== 'cash') {
+                const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
+                if (bankAccount) {
+                    batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance - paymentData.amount });
+                }
+            }
+            await recordAuditLog(firestore, userData.organizationId, {
+                userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Create', entityType: 'LiabilityPayment', entityId: newPaymentRef.id, 
+                details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+            });
+            toast({ title: 'Payment added' });
+        } else if (selectedPayment) {
+            const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
+            const originalAmount = selectedPayment.amount;
+            const originalBankAccountId = selectedPayment.bankAccountId;
+            
+            batch.update(paymentRef, paymentData);
+
+            if (originalBankAccountId !== values.bankAccountId) {
+                if (originalBankAccountId !== 'cash') {
+                    const originalBankAccount = bankAccounts?.find(ba => ba.id === originalBankAccountId);
+                    if (originalBankAccount) {
+                        batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, originalBankAccount.id), { currentBalance: originalBankAccount.currentBalance + originalAmount });
+                    }
+                }
+                if (values.bankAccountId !== 'cash') {
+                    const newBankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
+                    if (newBankAccount) {
+                        batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, newBankAccount.id), { currentBalance: newBankAccount.currentBalance - paymentData.amount });
+                    }
+                }
+            } else if (values.bankAccountId !== 'cash') {
+                const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
+                if (bankAccount) {
+                    const balanceChange = originalAmount - paymentData.amount;
+                    batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance + balanceChange });
+                }
+            }
+
+            await recordAuditLog(firestore, userData.organizationId, {
+                userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Update', entityType: 'LiabilityPayment', entityId: selectedPayment.id,
+                details: `Updated payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+            });
+            toast({ title: 'Payment updated' });
+        }
+
+        await batch.commit();
+        setIsDialogOpen(false);
     } catch (error) {
-      console.error(error);
-      toast({ title: 'Error', description: 'An error occurred.', variant: 'destructive' });
+        console.error(error);
+        toast({ title: 'Error', description: 'An error occurred.', variant: 'destructive' });
     }
-  };
+};
+
 
   const confirmDelete = (id: string) => { setDeleteId(id); setIsDeleteDialogOpen(true); };
 
   const handleDelete = async () => {
-    if (!firestore || !deleteId || !liabilityRef || !user) return;
+    if (!firestore || !deleteId || !liabilityRef || !user || !userData) return;
     const paymentToDelete = payments?.find(p => p.id === deleteId);
     if (!paymentToDelete) return;
-    const bankAccount = bankAccounts?.find(ba => ba.id === paymentToDelete.bankAccountId);
-    if (!bankAccount) return;
-
+    
     try {
       const batch = writeBatch(firestore);
       const paymentRef = doc(liabilityRef, 'payments', deleteId);
       batch.delete(paymentRef);
-      const newBankBalance = bankAccount.currentBalance + paymentToDelete.amount;
-      batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: newBankBalance });
+      
+      if (paymentToDelete.bankAccountId !== 'cash') {
+        const bankAccount = bankAccounts?.find(ba => ba.id === paymentToDelete.bankAccountId);
+        if (bankAccount) {
+          batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance + paymentToDelete.amount });
+        }
+      }
+      
       await batch.commit();
 
-      recordAuditLog(firestore, userData.organizationId!, {
+      await recordAuditLog(firestore, userData.organizationId, {
         userId: user.uid,
-        userName: userData!.name || user.email || 'Admin',
+        userName: userData.name || user.email || 'Admin',
         action: 'Delete',
         entityType: 'LiabilityPayment',
         entityId: deleteId,
@@ -232,14 +250,14 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader><TableRow className="bg-muted/30"><TableHead>Payment Date</TableHead><TableHead>Bank Account</TableHead><TableHead>Notes</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-muted/30"><TableHead>Payment Date</TableHead><TableHead>Payment Method</TableHead><TableHead>Notes</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {payments?.map((payment) => {
                       const bank = bankAccounts?.find(b => b.id === payment.bankAccountId);
                       return (
                         <TableRow key={payment.id}>
                             <TableCell>{formatDate((payment.paymentDate as any).toDate ? (payment.paymentDate as any).toDate() : new Date(payment.paymentDate))}</TableCell>
-                            <TableCell className="font-semibold">{bank?.accountName || 'N/A'}</TableCell>
+                            <TableCell className="font-semibold">{payment.bankAccountId === 'cash' ? 'Cash' : (bank?.accountName || 'N/A')}</TableCell>
                             <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
                             <TableCell className="text-right font-bold">{formatCurrency(payment.amount)}</TableCell>
                             <TableCell>
@@ -283,10 +301,11 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                 <FormField control={form.control} name="paymentDate" render={({ field }) => (<FormItem><FormLabel>Payment Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="bankAccountId" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Bank Account</FormLabel>
+                        <FormLabel>Payment Method</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Select a bank account" /></SelectTrigger></FormControl>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Select a payment method" /></SelectTrigger></FormControl>
                             <SelectContent>
+                                <SelectItem value="cash">Pay from Cash</SelectItem>
                                 {bankAccountsLoading && <div className="p-4 text-center text-sm">Loading...</div>}
                                 {bankAccounts?.map(ba => <SelectItem key={ba.id} value={ba.id}>{ba.accountName} ({ba.bankName}) - {formatCurrency(ba.currentBalance)}</SelectItem>)}
                             </SelectContent>
