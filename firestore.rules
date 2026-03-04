@@ -27,54 +27,37 @@ service cloud.firestore {
       );
     }
 
-    function canContribute(orgId) {
-      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      let role = org.members != null ? org.members[request.auth.uid] : null;
-      return request.auth != null && (
-        isGlobalAdmin() || 
-        org.ownerUserId == request.auth.uid ||
-        role == 'Admin' || 
-        role == 'Contributor'
-      );
+    function isOrgManager(orgId) {
+      return isOrgAdmin(orgId);
     }
-
-    match /globalAdmins/{userId} {
-      allow read, write: if isGlobalAdmin();
-    }
-
+    
+    // Allow users to read their own profile, and global admins to read any profile.
     match /users/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
-      allow delete: if isGlobalAdmin();
+      allow write: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
     }
 
+    // Allow global admins to read/write the list of global admins.
+    match /globalAdmins/{userId} {
+        allow read, write: if isGlobalAdmin();
+    }
+    
+    // Rules for organizations
     match /organizations/{orgId} {
       allow read: if isMember(orgId);
-      allow create: if request.auth != null;
-      // MODIFIED: Allow any authenticated user to update, which is needed for initial user profile creation.
-      allow update: if request.auth != null;
-      allow delete: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid);
-
-      match /auditLogs/{logId} {
-        allow read: if isOrgAdmin(orgId);
-        allow create: if canContribute(orgId);
-        allow delete: if isGlobalAdmin();
-      }
-
-      match /{subcollection}/{docId} {
-        allow read: if isMember(orgId);
-        allow write: if canContribute(orgId);
-        
-        match /{deepCollection}/{deepDocId} {
-          allow read: if isMember(orgId);
-          allow write: if canContribute(orgId);
-        }
-      }
+      allow create: if request.auth != null; // Anyone can create an org
+      allow update: if isOrgAdmin(orgId);
+      allow delete: if isGlobalAdmin() || get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid;
+    }
+    
+    // Rules for data within an organization
+    match /organizations/{orgId}/{collection}/{docId} {
+      allow read, write: if isMember(orgId); // Basic member access
     }
 
-    match /trashItems/{itemId} {
-      allow read, write: if isGlobalAdmin();
+    // Rule for the debug collection
+    match /debug/{userId} {
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

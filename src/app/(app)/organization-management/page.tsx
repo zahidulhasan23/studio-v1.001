@@ -75,7 +75,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase, useIsGlobalAdmin } from '@/firebase';
 import { 
   collection, 
   addDoc, 
@@ -99,8 +99,6 @@ import {
     SelectTrigger,
     SelectValue,
   } from '@/components/ui/select';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
@@ -412,6 +410,7 @@ export default function OrganizationManagementPage() {
   const { user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -439,8 +438,6 @@ export default function OrganizationManagementPage() {
   
   const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
   const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
-  
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
   const form = useForm<OrgFormValues>({
     resolver: zodResolver(orgFormSchema),
@@ -506,6 +503,7 @@ export default function OrganizationManagementPage() {
         logo: 'Landmark',
         activePages: availablePageIds,
         members: { [user.uid]: 'Admin' },
+        ownerUserId: user.uid,
         order: maxOrder + 1,
       };
       addDoc(collection(firestore, 'organizations'), orgData)
@@ -562,7 +560,7 @@ export default function OrganizationManagementPage() {
     toast({ title: 'User role updated successfully' });
   };
 
-  if (loadingUsers || loadingOrgs) {
+  if (loadingUsers || loadingOrgs || isLoadingGlobalAdmin) {
     return <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>;
   }
 
@@ -587,7 +585,7 @@ export default function OrganizationManagementPage() {
               </TableHeader>
               <TableBody>
                 {users?.map(user => {
-                    const isUserGlobalAdmin = user.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+                    const isUserGlobalAdmin = user.email?.toLowerCase() === 'zahidulhasan23@gmail.com';
                     return (
                       <TableRow key={user.id}>
                         <TableCell>

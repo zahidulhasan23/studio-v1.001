@@ -19,6 +19,6 @@ export function FirestoreProvider({
   );
 }
 
-export function useFirestore() {
+export function useFirestoreContext() {
   return useContext(FirestoreContext);
 }

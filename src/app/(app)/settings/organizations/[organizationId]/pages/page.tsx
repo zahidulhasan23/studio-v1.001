@@ -343,6 +343,37 @@ export default function SettingsPage() {
     setDeleteDialogOpen(false);
   };
 
+  const handleSetFirstAsActive = () => {
+    if (!firestore || !auth.currentUser || !organizations || organizations.length === 0) {
+      toast({
+        title: 'Could not set active organization',
+        description: 'There are no organizations available to set.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const firstOrg = organizations[0];
+    const userDocRef = doc(firestore, 'users', auth.currentUser.uid);
+    const dataToSave = { organizationId: firstOrg.id };
+
+    updateDoc(userDocRef, dataToSave)
+      .then(() => {
+        toast({
+          title: 'Active organization set',
+          description: `You are now working in ${firstOrg.name}.`,
+        });
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: dataToSave,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  };
+
   return (
     <>
       <PageHeader
@@ -358,10 +389,15 @@ export default function SettingsPage() {
                 Add, edit, and manage your organizations.
               </CardDescription>
             </div>
-            <Button onClick={handleAddNew}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Organization
-            </Button>
+            <div className="flex items-center space-x-2">
+              <Button onClick={handleSetFirstAsActive} variant="outline">
+                Set First as Active
+              </Button>
+              <Button onClick={handleAddNew}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Organization
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
