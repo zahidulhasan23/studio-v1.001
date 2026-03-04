@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
@@ -114,6 +115,7 @@ export const ProofViewer = forwardRef<ProofViewerHandle, ProofViewerProps>(({ ur
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      style={{ touchAction: 'none' }}
     >
       <div
         style={{

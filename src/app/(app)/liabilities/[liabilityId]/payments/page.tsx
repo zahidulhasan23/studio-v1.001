@@ -250,7 +250,16 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader><TableRow className="bg-muted/30"><TableHead>Payment Date</TableHead><TableHead>Payment Method</TableHead><TableHead>Notes</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
+                <TableHeader>
+                    <TableRow className="bg-muted/30">
+                        <TableHead>Payment Date</TableHead>
+                        <TableHead>Payment Method</TableHead>
+                        <TableHead>Notes</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="text-center">Proof</TableHead>
+                        <TableHead className="w-[50px]"></TableHead>
+                    </TableRow>
+                </TableHeader>
                 <TableBody>
                   {payments?.map((payment) => {
                       const bank = bankAccounts?.find(b => b.id === payment.bankAccountId);
@@ -260,11 +269,17 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                             <TableCell className="font-semibold">{payment.bankAccountId === 'cash' ? 'Cash' : (bank?.accountName || 'N/A')}</TableCell>
                             <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
                             <TableCell className="text-right font-bold">{formatCurrency(payment.amount)}</TableCell>
+                            <TableCell className="text-center">
+                                {payment.proofUrl && 
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { setSelectedPayment(payment); setIsProofViewOpen(true);}}>
+                                        <Eye className="h-4 w-4" />
+                                    </Button>
+                                }
+                            </TableCell>
                             <TableCell>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                {payment.proofUrl && <DropdownMenuItem onClick={() => { setSelectedPayment(payment); setIsProofViewOpen(true);}}><Eye className="mr-2 h-4 w-4" /> View Proof</DropdownMenuItem>}
                                 <DropdownMenuItem onClick={() => handleOpenEdit(payment)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                                 <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(payment.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -274,7 +289,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                       );
                   })}
                   {payments?.length === 0 && (
-                    <TableRow><TableCell colSpan={5} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>

@@ -9,15 +9,16 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard, CheckCircle2 } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, getDocs, query } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, getDocs } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -57,6 +58,10 @@ export default function LiabilitiesPage() {
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [selectedLiability, setSelectedLiability] = useState<LiabilityWithDetails | null>(null);
+  
+  const [filter, setFilter] = useState('all'); // 'all', 'paid', 'unpaid'
+  const [sortBy, setSortBy] = useState('takenDate'); // 'takenDate', 'dueDate'
+  const [sortOrder, setSortOrder] = useState('asc'); // 'asc', 'desc'
 
   const liabilitiesQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -93,17 +98,6 @@ export default function LiabilitiesPage() {
         };
       }));
 
-      detailed.sort((a, b) => {
-        if (a.isPaid && !b.isPaid) return 1;
-        if (!a.isPaid && b.isPaid) return -1;
-        const dateA = a.dueDate ? ((a.dueDate as any).toDate ? (a.dueDate as any).toDate() : new Date(a.dueDate as any)) : null;
-        const dateB = b.dueDate ? ((b.dueDate as any).toDate ? (b.dueDate as any).toDate() : new Date(b.dueDate as any)) : null;
-        if (!dateA && !dateB) return 0;
-        if (!dateA) return 1;
-        if (!dateB) return -1;
-        return dateA.getTime() - dateB.getTime();
-      });
-
       setLiabilitiesWithPayments(detailed);
     };
 
@@ -114,6 +108,33 @@ export default function LiabilitiesPage() {
     resolver: zodResolver(liabilityFormSchema),
     defaultValues: { lenderName: '', amount: '', takenDate: '', dueDate: '', proofUrl: '', description: '' },
   });
+
+  const filteredAndSortedLiabilities = useMemo(() => {
+    let processed = [...liabilitiesWithPayments];
+
+    if (filter !== 'all') {
+      processed = processed.filter(l => (filter === 'paid' ? l.isPaid : !l.isPaid));
+    }
+
+    processed.sort((a, b) => {
+        if (filter === 'all') {
+            if (a.isPaid && !b.isPaid) return 1;
+            if (!a.isPaid && b.isPaid) return -1;
+        }
+
+        const getDate = (date: any) => date ? (date.toDate ? date.toDate() : new Date(date)) : null;
+        const dateA = sortBy === 'takenDate' ? getDate(a.takenDate) : getDate(a.dueDate);
+        const dateB = sortBy === 'takenDate' ? getDate(b.takenDate) : getDate(b.dueDate);
+
+        if (!dateA && !dateB) return 0;
+        if (!dateA) return 1;
+        if (!dateB) return -1;
+
+        return sortOrder === 'asc' ? dateA.getTime() - dateB.getTime() : dateB.getTime() - dateA.getTime();
+    });
+
+    return processed;
+  }, [liabilitiesWithPayments, filter, sortBy, sortOrder]);
 
   const netLiabilities = useMemo(() => {
     return liabilitiesWithPayments.reduce((acc, liability) => acc + liability.remainingAmount, 0);
@@ -231,8 +252,37 @@ export default function LiabilitiesPage() {
           <CardContent><div className="text-2xl font-bold">{formatCurrency(netLiabilities)}</div></CardContent>
         </Card>
       </div>
-
+      
       <Card>
+        <CardHeader>
+            <div className="flex flex-col md:flex-row gap-4 justify-between items-end">
+                <CardTitle>All Liabilities</CardTitle>
+                <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+                <Select value={filter} onValueChange={setFilter}>
+                    <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
+                    <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Select value={sortBy} onValueChange={(v:any) => setSortBy(v)}>
+                    <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                    <SelectContent>
+                    <SelectItem value="dueDate">Due Date</SelectItem>
+                    <SelectItem value="takenDate">Taken Date</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Select value={sortOrder} onValueChange={(v:any) => setSortOrder(v)}>
+                    <SelectTrigger className="h-9 w-full md:w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
+                    <SelectContent>
+                    <SelectItem value="asc">Ascending</SelectItem>
+                    <SelectItem value="desc">Descending</SelectItem>
+                    </SelectContent>
+                </Select>
+                </div>
+            </div>
+        </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto w-full border-t">
             {liabilitiesLoading ? (
@@ -248,12 +298,13 @@ export default function LiabilitiesPage() {
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right">Paid Amount</TableHead>
                     <TableHead className="text-right">Remaining Amount</TableHead>
+                    <TableHead className="text-center">Proof</TableHead>
                     <TableHead className="w-[100px] text-center">Payment</TableHead>
                     <TableHead className="w-[50px] text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {liabilitiesWithPayments.map((liability) => (
+                  {filteredAndSortedLiabilities.map((liability) => (
                     <TableRow key={liability.id} className={liability.isPaid ? 'bg-green-50/50' : ''}>
                       <TableCell className="font-semibold">
                         {liability.lenderName}
@@ -265,12 +316,18 @@ export default function LiabilitiesPage() {
                       <TableCell className="text-right font-bold">{formatCurrency(liability.amount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.paidAmount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.remainingAmount)}</TableCell>
+                      <TableCell className="text-center">
+                        {liability.proofUrl && 
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { setSelectedLiability(liability); setIsProofViewOpen(true);}}>
+                                <Eye className="h-4 w-4" />
+                            </Button>
+                        }
+                      </TableCell>
                       <TableCell className="text-center"><Button asChild variant="outline" size="sm" disabled={liability.isPaid}><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button></TableCell>
                       <TableCell className="text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {liability.proofUrl && <DropdownMenuItem onClick={() => { setSelectedLiability(liability); setIsProofViewOpen(true);}}><Eye className="mr-2 h-4 w-4" /> View Proof</DropdownMenuItem>}
                             <DropdownMenuItem onClick={() => handleOpenEdit(liability)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(liability)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
@@ -278,8 +335,8 @@ export default function LiabilitiesPage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {liabilitiesWithPayments.length === 0 && (
-                    <TableRow><TableCell colSpan={9} className="text-center py-20 text-muted-foreground">No liabilities recorded yet.</TableCell></TableRow>
+                  {filteredAndSortedLiabilities.length === 0 && (
+                    <TableRow><TableCell colSpan={10} className="text-center py-20 text-muted-foreground">No liabilities match your criteria.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
