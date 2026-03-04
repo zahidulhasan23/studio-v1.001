@@ -97,6 +97,7 @@ const accountFormSchema = z.object({
   initialBalance: z.string().refine((val) => !isNaN(Number(val)), {
     message: 'Must be a number.',
   }),
+  date: z.string().min(1, { message: 'Date is required.' }),
 });
 
 type AccountFormValues = z.infer<typeof accountFormSchema>;
@@ -134,7 +135,7 @@ export default function BankTransactionsPage() {
 
   const accountForm = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
-    defaultValues: { accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '' },
+    defaultValues: { accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] },
   });
 
   const txForm = useForm<TransactionFormValues>({
@@ -187,6 +188,7 @@ export default function BankTransactionsPage() {
       ...values,
       initialBalance: Number(values.initialBalance),
       currentBalance: Number(values.initialBalance),
+      date: Timestamp.fromDate(new Date(values.date)),
       organizationId: userData.organizationId,
     };
 
@@ -367,7 +369,7 @@ export default function BankTransactionsPage() {
   return (
     <>
       <PageHeader title="Bank Transactions" description="Manage deposits, withdrawals, and bank accounts.">
-        <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '' }); setIsAccountDialogOpen(true); }}>
+        <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}>
           <Landmark className="mr-2 h-4 w-4" /> Add Account
         </Button>
         <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: filteredAccounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
@@ -388,7 +390,7 @@ export default function BankTransactionsPage() {
                 <div className="text-right flex flex-col items-end">
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
                   <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
-                  <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString() }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
                 </div>
               </div>
             ))}
@@ -497,7 +499,10 @@ export default function BankTransactionsPage() {
                 <FormField control={accountForm.control} name="bankBranch" render={({ field }) => ( <FormItem><FormLabel>Bank Branch</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
               </div>
               <FormField control={accountForm.control} name="accountNumber" render={({ field }) => ( <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={accountForm.control} name="initialBalance" render={({ field }) => ( <FormItem><FormLabel>Initial/Adjusted Balance</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={accountForm.control} name="initialBalance" render={({ field }) => ( <FormItem><FormLabel>Initial/Adjusted Balance</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={accountForm.control} name="date" render={({ field }) => ( <FormItem><FormLabel>As of Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              </div>
               <DialogFooter><Button type="submit">Save Account</Button></DialogFooter>
             </form>
           </Form>
