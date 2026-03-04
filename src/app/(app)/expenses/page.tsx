@@ -121,6 +121,18 @@ export default function ExpensesPage() {
   const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
   const canDelete = userData?.role === 'Admin';
 
+  // Helper to robustly convert different date formats to a JS Date object
+  const getDate = (date: any): Date => {
+    if (!date) return new Date(NaN); // Return an invalid date
+    if (typeof date.toDate === 'function') {
+        return date.toDate();
+    }
+    if (typeof date === 'object' && date !== null && 'seconds' in date) {
+        return new Date(date.seconds * 1000);
+    }
+    return new Date(date);
+  };
+
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
     defaultValues: {
@@ -161,8 +173,8 @@ export default function ExpensesPage() {
     }
     result.sort((a, b) => {
       if (sortBy === 'date') {
-        const dateA = (a.date as any).toDate ? (a.date as any).toDate().getTime() : new Date(a.date).getTime();
-        const dateB = (b.date as any).toDate ? (b.date as any).toDate().getTime() : new Date(b.date).getTime();
+        const dateA = getDate(a.date).getTime();
+        const dateB = getDate(b.date).getTime();
         return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
       } else {
         const valA = a.category.toLowerCase();
@@ -174,6 +186,33 @@ export default function ExpensesPage() {
     });
     return result;
   }, [expenses, searchTerm, sortBy, sortOrder]);
+
+  const handleOpenAdd = () => {
+    setDialogMode('add');
+    setSelectedExpense(null);
+    form.reset({
+      amount: '',
+      date: new Date().toISOString().split('T')[0],
+      description: '',
+      category: '',
+      proofUrl: '',
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleOpenEdit = (expense: Expense) => {
+    setDialogMode('edit');
+    setSelectedExpense(expense);
+    const dateStr = getDate(expense.date).toISOString().split('T')[0];
+    form.reset({
+      amount: expense.amount.toString(),
+      date: dateStr,
+      description: expense.description,
+      category: expense.category,
+      proofUrl: expense.proofUrl || '',
+    });
+    setIsDialogOpen(true);
+  };
 
   const confirmDelete = (expense: Expense) => {
     setDeleteTarget(expense);
@@ -256,14 +295,35 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title="Expenses" description="Manage your organization's expenses.">
-        {canEdit && <Button onClick={() => { setDialogMode('add'); setSelectedExpense(null); form.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', category: '', proofUrl: '' }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense</Button>}
+        {canEdit && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense</Button>}
       </PageHeader>
 
       <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
             <CardTitle>Expense Log</CardTitle>
-            <div className="relative w-full md:w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+            <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
+              <div className="relative w-full md:w-[250px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="date">Date</SelectItem>
+                    <SelectItem value="category">Category</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
+                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="desc">Desc</SelectItem>
+                    <SelectItem value="asc">Asc</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="text-sm">
@@ -272,10 +332,10 @@ export default function ExpensesPage() {
               <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredAndSortedExpenses.map((t) => {
-                  const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+                  const dateObj = getDate(t.date);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{dateObj ? formatDate(dateObj) : 'Invalid Date'}</TableCell>
                       <TableCell className="text-muted-foreground">{t.category}</TableCell>
                       <TableCell className="font-medium">{t.description}</TableCell>
                       <TableCell className="text-right text-destructive font-semibold">{formatCurrency(t.amount)}</TableCell>
@@ -285,7 +345,7 @@ export default function ExpensesPage() {
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedExpense(t); const dStr = (t.date as any).toDate ? (t.date as any).toDate().toISOString().split('T')[0] : new Date(t.date).toISOString().split('T')[0]; form.reset({ amount: t.amount.toString(), date: dStr, description: t.description, category: t.category, proofUrl: t.proofUrl || '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                              {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
                               {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>

@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard, CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -42,6 +42,7 @@ type LiabilityFormValues = z.infer<typeof liabilityFormSchema>;
 interface LiabilityWithDetails extends Liability {
   paidAmount: number;
   remainingAmount: number;
+  isPaid: boolean;
   lastPaidDate?: Timestamp | Date;
 }
 
@@ -81,16 +82,20 @@ export default function LiabilitiesPage() {
 
         const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
         const lastPaidDate = payments[0]?.paymentDate;
+        const remainingAmount = (liability.amount || 0) - totalPaid;
 
         return {
           ...liability,
           paidAmount: totalPaid,
-          remainingAmount: (liability.amount || 0) - totalPaid,
+          remainingAmount: remainingAmount,
+          isPaid: remainingAmount <= 0,
           lastPaidDate
         };
       }));
 
       detailed.sort((a, b) => {
+        if (a.isPaid && !b.isPaid) return 1;
+        if (!a.isPaid && b.isPaid) return -1;
         const dateA = a.dueDate ? ((a.dueDate as any).toDate ? (a.dueDate as any).toDate() : new Date(a.dueDate as any)) : null;
         const dateB = b.dueDate ? ((b.dueDate as any).toDate ? (b.dueDate as any).toDate() : new Date(b.dueDate as any)) : null;
         if (!dateA && !dateB) return 0;
@@ -249,15 +254,18 @@ export default function LiabilitiesPage() {
                 </TableHeader>
                 <TableBody>
                   {liabilitiesWithPayments.map((liability) => (
-                    <TableRow key={liability.id}>
-                      <TableCell className="font-semibold">{liability.lenderName}</TableCell>
+                    <TableRow key={liability.id} className={liability.isPaid ? 'bg-green-50/50' : ''}>
+                      <TableCell className="font-semibold">
+                        {liability.lenderName}
+                        {liability.isPaid && <span className="ml-2 text-green-600 font-normal"> (Paid)</span>}
+                      </TableCell>
                       <TableCell>{formatDate((liability.takenDate as any).toDate ? (liability.takenDate as any).toDate() : new Date(liability.takenDate as any))}</TableCell>
                       <TableCell>{liability.dueDate ? formatDate((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate() : new Date(liability.dueDate as any)) : 'N/A'}</TableCell>
                       <TableCell>{liability.lastPaidDate ? formatDate((liability.lastPaidDate as any).toDate ? (liability.lastPaidDate as any).toDate() : new Date(liability.lastPaidDate as any)) : '-'}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.amount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.paidAmount)}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(liability.remainingAmount)}</TableCell>
-                      <TableCell className="text-center"><Button asChild variant="outline" size="sm"><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button></TableCell>
+                      <TableCell className="text-center"><Button asChild variant="outline" size="sm" disabled={liability.isPaid}><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button></TableCell>
                       <TableCell className="text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>

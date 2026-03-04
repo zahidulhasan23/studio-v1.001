@@ -45,6 +45,22 @@ import { collection, query, orderBy, getDocs } from 'firebase/firestore';
 import type { Income, Expense, Liability, BankAccount, Transaction, BankTransaction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
+// Helper to convert Firestore timestamp to a Date object, robustly
+const toDate = (timestamp: any): Date | null => {
+  if (!timestamp) return null;
+  // Firestore Timestamp object
+  if (timestamp.toDate) return timestamp.toDate();
+  // Plain object from Firestore (after serialization)
+  if (typeof timestamp.seconds === 'number' && typeof timestamp.nanoseconds === 'number') {
+    return new Date(timestamp.seconds * 1000);
+  }
+  // ISO string
+  if (typeof timestamp === 'string') return new Date(timestamp);
+  // Milliseconds
+  if (typeof timestamp === 'number') return new Date(timestamp);
+  return null;
+};
+
 export default function DashboardPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
@@ -85,16 +101,12 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!firestore || liabilityData === null) {
-      return;
-    }
-
-    if (liabilityData.length === 0) {
-      setNetLiability(0);
+      if (liabilityData?.length === 0) setNetLiability(0);
       return;
     }
 
     let isMounted = true;
-    setNetLiability(null); // Set to loading state
+    setNetLiability(null); // Loading state
 
     const calculateNetLiabilities = async () => {
       try {
@@ -107,53 +119,41 @@ export default function DashboardPage() {
         });
 
         const netLiabilities = await Promise.all(netLiabilityPromises);
-        const totalNet = netLiabilities.reduce((acc, current) => acc + current, 0);
-
         if (isMounted) {
-          setNetLiability(totalNet);
+          setNetLiability(netLiabilities.reduce((acc, current) => acc + current, 0));
         }
       } catch (error) {
         console.error("Error calculating net liabilities:", error);
-        if (isMounted) {
-          setNetLiability(0); // Fallback on error
-          toast({ variant: 'destructive', title: 'Calculation Error', description: 'Could not calculate net liabilities.' });
-        }
+        if (isMounted) setNetLiability(0);
       }
     };
 
     calculateNetLiabilities();
 
-    return () => {
-      isMounted = false;
-    };
-  }, [liabilityData, firestore, toast]);
+    return () => { isMounted = false; };
+  }, [liabilityData, firestore]);
 
   const stats = useMemo(() => {
     const currentYear = new Date().getFullYear();
 
-    // Lifetime
+    const getYearTotal = (data: any[] | null) => 
+      (data || []).reduce((acc, t) => {
+        const d = toDate(t.date);
+        if (d && d.getFullYear() === currentYear) {
+          return acc + t.amount;
+        }
+        return acc;
+      }, 0);
+
     const lifetimeIncome = (incomeData || []).reduce((acc, t) => acc + t.amount, 0);
     const lifetimeExpenses = (expenseData || []).reduce((acc, t) => acc + t.amount, 0);
 
-    // Current Year
-    const yearIncome = (incomeData || []).filter(t => {
-        const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-        return d.getFullYear() === currentYear;
-    }).reduce((acc, t) => acc + t.amount, 0);
+    const yearIncome = getYearTotal(incomeData);
+    const yearExpenses = getYearTotal(expenseData);
 
-    const yearExpenses = (expenseData || []).filter(t => {
-        const d = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-        return d.getFullYear() === currentYear;
-    }).reduce((acc, t) => acc + t.amount, 0);
-
-    // Liabilities
     const totalLiabilities = netLiability ?? 0;
 
-    // Bank & Cash
-    const cashAcc = bankData?.find(b => 
-      b.accountName.toLowerCase().includes('cash') || 
-      b.bankName.toLowerCase().includes('physical')
-    );
+    const cashAcc = bankData?.find(b => b.accountName.toLowerCase().includes('cash') || b.bankName.toLowerCase().includes('physical'));
     const initialCash = cashAcc?.currentBalance || 0;
 
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
@@ -176,37 +176,37 @@ export default function DashboardPage() {
       totalBalance: totalLiquidity,
       initialCash
     };
-  }, [incomeData, expenseData, liabilityData, bankData, bankTxData, netLiability]);
+  }, [incomeData, expenseData, netLiability, bankData, bankTxData]);
+
 
   const chartData = useMemo(() => {
     const currentYear = new Date().getFullYear();
     const monthlyData: { [key: string]: { name: string; income: number; expense: number } } = {};
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
-    // Pre-fill months for current year
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(currentYear, i, 1);
-      const monthLabel = d.toLocaleString('default', { month: 'short' });
-      monthlyData[monthLabel] = { name: monthLabel, income: 0, expense: 0 };
-    }
-
-    (incomeData || []).forEach((t) => {
-      const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-      if (date.getFullYear() === currentYear) {
-        const month = date.toLocaleString('default', { month: 'short' });
-        if (monthlyData[month]) monthlyData[month].income += t.amount;
-      }
+    monthLabels.forEach(label => {
+      monthlyData[label] = { name: label, income: 0, expense: 0 };
     });
 
-    (expenseData || []).forEach((t) => {
-      const date = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-      if (date.getFullYear() === currentYear) {
-        const month = date.toLocaleString('default', { month: 'short' });
-        if (monthlyData[month]) monthlyData[month].expense += t.amount;
-      }
-    });
+    const processDataForChart = (data: any[] | null, type: 'income' | 'expense') => {
+        (data || []).forEach((t) => {
+            const date = toDate(t.date);
+            if (date && date.getFullYear() === currentYear) {
+                const monthIndex = date.getMonth();
+                const monthLabel = monthLabels[monthIndex];
+                if (monthlyData[monthLabel]) {
+                    monthlyData[monthLabel][type] += t.amount;
+                }
+            }
+        });
+    };
+
+    processDataForChart(incomeData, 'income');
+    processDataForChart(expenseData, 'expense');
 
     return Object.values(monthlyData);
-  }, [incomeData, expenseData]);
+}, [incomeData, expenseData]);
+
 
   const recentTransactions = useMemo(() => {
     const combined: Transaction[] = [
@@ -215,13 +215,13 @@ export default function DashboardPage() {
     ];
 
     return combined.sort((a, b) => {
-      const dateA = (a.date as any).toDate ? (a.date as any).toDate().getTime() : new Date(a.date).getTime();
-      const dateB = (b.date as any).toDate ? (b.date as any).toDate().getTime() : new Date(b.date).getTime();
+      const dateA = toDate(a.date)?.getTime() || 0;
+      const dateB = toDate(b.date)?.getTime() || 0;
       return dateB - dateA;
     }).slice(0, 5);
   }, [incomeData, expenseData]);
 
-  const isLoading = incomeLoading || expenseLoading || liabilityLoading || bankLoading || bankTxLoading || netLiability === null;
+  const isLoading = incomeLoading || expenseLoading || liabilityLoading || bankLoading || bankTxQuery === null || netLiability === null;
 
   if (isLoading) {
     return (
@@ -233,7 +233,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" description="Overview of your organization's financials." />
+      <PageHeader title="Dashboard" description="Overview of your organization's financials."/>
       
       <div className="space-y-6">
         {/* Top Stats - Responsive Grid */}
@@ -366,11 +366,11 @@ export default function DashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recentTransactions.map((tx) => {
-                    const dateObj = (tx.date as any).toDate ? (tx.date as any).toDate() : new Date(tx.date);
+                  {recentTransactions.map((tx, index) => {
+                    const dateObj = toDate(tx.date);
                     return (
-                      <TableRow key={`${tx.type}-${tx.id}`}>
-                        <TableCell className="text-[12px] whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                      <TableRow key={`${tx.id}-${index}`}>
+                        <TableCell className="text-[12px] whitespace-nowrap">{dateObj ? formatDate(dateObj) : 'Invalid Date'}</TableCell>
                         <TableCell>
                           <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
                             tx.type === 'Income' ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'
