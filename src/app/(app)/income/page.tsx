@@ -95,7 +95,7 @@ const incomeFormSchema = z.object({
   date: z.string(),
   description: z.string().min(2, 'Description must be at least 2 characters.'),
   category: z.string().min(1, 'Please select a category.'),
-  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal(''))
 });
 
 type IncomeFormValues = z.infer<typeof incomeFormSchema>;
@@ -410,7 +410,7 @@ export default function IncomePage() {
                   <FormLabel>Category</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl>
-                    <SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{categories?.filter(c => (c.status || 'Active') === 'Active').map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </FormItem>
               )} />

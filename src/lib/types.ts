@@ -183,4 +183,5 @@ export interface Category {
   type: 'Income' | 'Expense';
   icon: string;
   organizationId: string;
+  status?: 'Active' | 'Inactive';
 }
