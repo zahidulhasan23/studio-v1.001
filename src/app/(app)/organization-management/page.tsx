@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -120,37 +119,25 @@ const headingFormSchema = z.object({
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
 
-const availablePageIds = [
-    '/dashboard',
-    '/income',
-    '/expenses',
-    '/donations',
-    '/student-fees',
-    '/reports',
-    '/reports/summary',
-    '/categories',
-    '/upload-file',
-    '/bank-transactions',
-    '/liabilities',
-    '/balance-sheet',
-    '/audit-log',
-  ];
+const defaultPages = [
+    { id: '/dashboard', label: 'Dashboard', icon: Home },
+    { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
+    { id: '/reports', label: 'Reports', icon: FileText },
+    { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
+    { id: '/categories', label: 'Categories', icon: Shapes },
+    { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
+    { id: '/audit-log', label: 'Audit Log', icon: Shield },
+];
 
 const availablePages = [
-  { id: '/dashboard', label: 'Dashboard', icon: Home },
-  { id: '/income', label: 'Income', icon: TrendingUp },
-  { id: '/expenses', label: 'Expenses', icon: TrendingDown },
-  { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
-  { id: '/student-fees', label: 'Student Fees', icon: Landmark },
-  { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
-  { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
-  { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
-  { id: '/reports', label: 'Reports', icon: FileText },
-  { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
-  { id: '/categories', label: 'Categories', icon: Shapes },
-  { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
-  { id: '/audit-log', label: 'Audit Log', icon: Shield },
+    { id: '/income', label: 'Income', icon: TrendingUp },
+    { id: '/expenses', label: 'Expenses', icon: TrendingDown },
+    { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
+    { id: '/student-fees', label: 'Student Fees', icon: Landmark },
+    { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
+    { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
 ];
+
 
 function ManageHeadingDialog({
   isOpen,
@@ -379,7 +366,7 @@ function ManagePagesDialog({
   useEffect(() => {
     if (organization) {
       form.reset({
-        pages: organization.activePages || availablePages.map(p => p.id)
+        pages: organization.activePages || []
       });
     }
   }, [organization, form]);
@@ -387,8 +374,11 @@ function ManagePagesDialog({
   const onSubmit = (data: { pages: string[] }) => {
     if (!firestore || !organization) return;
     const orgDocRef = doc(firestore, 'organizations', organization.id);
+
+    const defaultPageIds = defaultPages.map(p => p.id);
+    const pagesToSave = [...new Set([...defaultPageIds, ...data.pages])];
     
-    updateDoc(orgDocRef, { activePages: data.pages })
+    updateDoc(orgDocRef, { activePages: pagesToSave })
         .then(() => {
             toast({ title: 'Pages Updated', description: `Active pages for ${organization?.name} have been saved.` });
             onOpenChange(false);
@@ -519,7 +509,7 @@ export default function OrganizationManagementPage() {
       const orgData = { 
         name: values.name, 
         logo: 'Landmark',
-        activePages: availablePageIds,
+        activePages: defaultPages.map(p => p.id),
         members: { [user.uid]: 'Admin' },
         ownerUserId: user.uid,
         order: maxOrder + 1,

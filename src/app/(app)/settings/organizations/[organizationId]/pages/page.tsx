@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -25,12 +24,6 @@ import {
 import {
   MoreHorizontal,
   PlusCircle,
-  Home,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  FileText,
-  Shapes,
   Trash2,
   ArrowUp,
   ArrowDown,
@@ -77,32 +70,6 @@ const orgFormSchema = z.object({
 
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 
-const availablePageIds = [
-    '/dashboard',
-    '/income',
-    '/expenses',
-    '/donations',
-    '/reports',
-    '/categories',
-  ];
-
-const availablePages = [
-  { id: '/dashboard', label: 'Dashboard', icon: Home },
-  { id: '/income', label: 'Income', icon: TrendingUp },
-  { id: '/expenses', label: 'Expenses', icon: TrendingDown },
-  { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
-  { id: '/reports', label: 'Reports', icon: FileText },
-  { id: '/categories', label: 'Categories', icon: Shapes },
-];
-
-const pagesFormSchema = z.object({
-  pages: z.array(z.string()).refine((value) => value.length > 0, {
-    message: 'You have to select at least one page.',
-  }),
-});
-
-type PagesFormValues = z.infer<typeof pagesFormSchema>;
-
 const headingLineSchema = z.object({
   text: z.string().min(1, 'Line text cannot be empty.'),
   fontSize: z.coerce.number().min(6, 'Font size must be at least 6.'),
@@ -117,121 +84,6 @@ const headingFormSchema = z.object({
 });
 
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
-
-function ManagePagesDialog({
-  isOpen,
-  onOpenChange,
-  organization,
-}: {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-  organization: Organization | null;
-}) {
-  const firestore = useFirestore();
-  const { toast } = useToast();
-
-  const form = useForm<PagesFormValues>({
-    resolver: zodResolver(pagesFormSchema),
-    defaultValues: {
-      pages: [],
-    },
-  });
-
-  useEffect(() => {
-    if (organization) {
-      form.reset({
-        pages: organization.activePages || availablePages.map(p => p.id)
-      });
-    }
-  }, [organization, form]);
-
-  const onSubmit = (data: PagesFormValues) => {
-    if (!firestore || !organization) return;
-    const orgDocRef = doc(firestore, 'organizations', organization.id);
-    
-    const dataToSave = { activePages: data.pages };
-
-    updateDoc(orgDocRef, dataToSave)
-        .then(() => {
-            toast({
-                title: 'Pages Updated',
-                description: `Active pages for ${organization?.name} have been saved.`,
-            });
-            onOpenChange(false);
-        })
-        .catch((serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: orgDocRef.path,
-                operation: 'update',
-                requestResourceData: dataToSave,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        });
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Manage Pages for {organization?.name}</DialogTitle>
-          <DialogDescription>
-            Select which pages are accessible for this organization.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <FormField
-              control={form.control}
-              name="pages"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="space-y-2 max-h-80 overflow-y-auto">
-                    {availablePages.map((item) => (
-                      <FormItem
-                        key={item.id}
-                        className="flex flex-row items-center justify-between rounded-lg border p-4"
-                      >
-                        <div className="flex items-center space-x-3">
-                          <item.icon className="h-5 w-5 text-muted-foreground" />
-                          <FormLabel className="font-normal !mt-0">
-                            {item.label}
-                          </FormLabel>
-                        </div>
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value?.includes(item.id)}
-                            onCheckedChange={(checked) => {
-                              return checked
-                                ? field.onChange([...(field.value || []), item.id])
-                                : field.onChange(
-                                    (field.value || []).filter(
-                                      (value) => value !== item.id
-                                    )
-                                  )
-                            }}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    ))}
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-               <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function ManageHeadingDialog({
   isOpen,
@@ -432,8 +284,6 @@ export default function SettingsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
-  const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
-  const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
   const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
   const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
@@ -493,11 +343,6 @@ export default function SettingsPage() {
     setDeleteDialogOpen(true);
   };
 
-  const handleManagePages = (org: Organization) => {
-    setPagesDialogOrg(org);
-    setPagesDialogOpen(true);
-  };
-
   const handleManageHeading = (org: Organization) => {
     setHeadingDialogOrg(org);
     setHeadingDialogOpen(true);
@@ -507,10 +352,31 @@ export default function SettingsPage() {
     if (!firestore || !auth.currentUser) return;
 
     if (dialogMode === 'add') {
+        const defaultPages = [
+            '/dashboard',
+            '/balance-sheet',
+            '/reports',
+            '/reports/summary',
+            '/categories',
+            '/upload-file',
+            '/audit-log',
+        ];
+        const availablePages = [
+            '/income',
+            '/expenses',
+            '/donations',
+            '/student-fees',
+            '/bank-transactions',
+            '/liabilities',
+            '/trash',
+            '/backup',
+            '/users',
+        ];
+      const allInitialPages = [...defaultPages, ...availablePages];
       const dataToSave = { 
         name: values.name, 
         logo: 'Landmark',
-        activePages: availablePageIds,
+        activePages: allInitialPages,
         ownerUserId: auth.currentUser.uid, // Set the ownerUserId on creation
         members: [], // Initialize with an empty members array
      };
@@ -639,9 +505,6 @@ export default function SettingsPage() {
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
                         <Button variant="outline" onClick={() => handleManageHeading(org)}>Manage Heading</Button>
-                        <Button variant="outline" onClick={() => handleManagePages(org)}>
-                          Manage Pages
-                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -726,12 +589,6 @@ export default function SettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <ManagePagesDialog 
-        isOpen={pagesDialogOpen}
-        onOpenChange={setPagesDialogOpen}
-        organization={pagesDialogOrg}
-      />
 
       <ManageHeadingDialog
         isOpen={headingDialogOpen}

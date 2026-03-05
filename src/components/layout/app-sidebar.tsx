@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -60,21 +59,21 @@ import { FirestorePermissionError } from '@/firebase/errors';
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const navItems = [
-  { href: '/dashboard', icon: Home, label: 'Dashboard' },
-  { href: '/income', icon: TrendingUp, label: 'Income' },
-  { href: '/expenses', icon: TrendingDown, label: 'Expenses' },
-  { href: '/donations', icon: DollarSign, label: 'Monthly Donations' },
-  { href: '/student-fees', icon: GraduationCap, label: 'Student Fees' },
-  { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions' },
-  { href: '/liabilities', icon: ScrollText, label: 'Liabilities' },
-  { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet' },
-  { href: '/reports', icon: FileText, label: 'Reports' },
-  { href: '/reports/summary', icon: PieChart, label: 'Summary Report' },
-  { href: '/categories', icon: Shapes, label: 'Categories' },
-  { href: '/upload-file', icon: UploadCloud, label: 'Upload File' },
-  { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', adminOnly: true },
-  { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true },
-];
+    { href: '/dashboard', icon: Home, label: 'Dashboard', isDefault: true },
+    { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
+    { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
+    { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
+    { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
+    { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
+    { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
+    { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
+    { href: '/expenses', icon: TrendingDown, label: 'Expenses', isDefault: false },
+    { href: '/donations', icon: DollarSign, label: 'Monthly Donations', isDefault: false },
+    { href: '/student-fees', icon: GraduationCap, label: 'Student Fees', isDefault: false },
+    { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', isDefault: false },
+    { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
+    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true, isDefault: false },
+  ];
 
 export default function AppSidebar() {
   const pathname = usePathname();
@@ -156,17 +155,21 @@ export default function AppSidebar() {
 
     return navItems.filter(item => {
       // Rule 1: If an item is marked as adminOnly, it should only be visible to admins.
-      // This rule takes precedence over activePages.
-      if (item.adminOnly) {
-        return isAdmin;
+      if (item.adminOnly && !isAdmin) {
+        return false;
       }
 
-      // Rule 2: For non-admin items, check against the activePages list if it exists.
+      // Rule 2: If item is a default item, it should be visible (subject to admin rule)
+      if (item.isDefault) {
+        return true;
+      }
+
+      // Rule 3: For non-default (optional) items, check against the activePages list if it exists.
       if (activePages !== undefined) {
         return activePages.includes(item.href);
       }
 
-      // Rule 3: If activePages is not defined, show the item.
+      // Rule 4: If activePages is not defined, show the item (for backwards compatibility).
       return true;
     });
   }, [isUserLoading, userData, currentOrganization, isAdmin]);
@@ -342,7 +345,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.5.5 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.5.6 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
