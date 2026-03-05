@@ -18,12 +18,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
-import type { Liability, LiabilityPayment, BankAccount } from '@/lib/types';
+import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { recordAuditLog } from '@/lib/audit-utils';
 
 const paymentFormSchema = z.object({
@@ -31,7 +30,6 @@ const paymentFormSchema = z.object({
     message: 'Amount must be a positive number.',
   }),
   paymentDate: z.string(),
-  bankAccountId: z.string().min(1, 'Please select a payment method.'),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')), 
   notes: z.string().optional(),
 });
@@ -66,16 +64,9 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
   const { data: payments, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
 
-  const bankAccountsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData?.organizationId]);
-
-  const { data: bankAccounts, isLoading: bankAccountsLoading } = useCollection<BankAccount>(bankAccountsQuery);
-
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
-    defaultValues: { amount: '', paymentDate: '', bankAccountId: '', proofUrl: '', notes: '' },
+    defaultValues: { amount: '', paymentDate: '', proofUrl: '', notes: '' },
   });
 
   const totalPaid = useMemo(() => {
@@ -86,7 +77,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   const handleOpenAdd = () => {
     setDialogMode('add');
     setSelectedPayment(null);
-    form.reset({ amount: '', paymentDate: new Date().toISOString().split('T')[0], bankAccountId: '', proofUrl: '', notes: '' });
+    form.reset({ amount: '', paymentDate: new Date().toISOString().split('T')[0], proofUrl: '', notes: '' });
     setIsDialogOpen(true);
   };
 
@@ -100,7 +91,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     form.reset({
       amount: payment.amount.toString(),
       paymentDate: paymentDateStr,
-      bankAccountId: payment.bankAccountId,
       proofUrl: payment.proofUrl || '',
       notes: payment.notes || '',
     });
@@ -126,12 +116,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             const newPaymentRef = doc(collection(liabilityRef, 'payments'));
             batch.set(newPaymentRef, paymentData);
 
-            if (values.bankAccountId !== 'cash') {
-                const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
-                if (bankAccount) {
-                    batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance - paymentData.amount });
-                }
-            }
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Create', entityType: 'LiabilityPayment', entityId: newPaymentRef.id, 
                 details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
@@ -139,31 +123,8 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             toast({ title: 'Payment added' });
         } else if (selectedPayment) {
             const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
-            const originalAmount = selectedPayment.amount;
-            const originalBankAccountId = selectedPayment.bankAccountId;
             
             batch.update(paymentRef, paymentData);
-
-            if (originalBankAccountId !== values.bankAccountId) {
-                if (originalBankAccountId !== 'cash') {
-                    const originalBankAccount = bankAccounts?.find(ba => ba.id === originalBankAccountId);
-                    if (originalBankAccount) {
-                        batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, originalBankAccount.id), { currentBalance: originalBankAccount.currentBalance + originalAmount });
-                    }
-                }
-                if (values.bankAccountId !== 'cash') {
-                    const newBankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
-                    if (newBankAccount) {
-                        batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, newBankAccount.id), { currentBalance: newBankAccount.currentBalance - paymentData.amount });
-                    }
-                }
-            } else if (values.bankAccountId !== 'cash') {
-                const bankAccount = bankAccounts?.find(ba => ba.id === values.bankAccountId);
-                if (bankAccount) {
-                    const balanceChange = originalAmount - paymentData.amount;
-                    batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance + balanceChange });
-                }
-            }
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Update', entityType: 'LiabilityPayment', entityId: selectedPayment.id,
@@ -192,13 +153,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
       const batch = writeBatch(firestore);
       const paymentRef = doc(liabilityRef, 'payments', deleteId);
       batch.delete(paymentRef);
-      
-      if (paymentToDelete.bankAccountId !== 'cash') {
-        const bankAccount = bankAccounts?.find(ba => ba.id === paymentToDelete.bankAccountId);
-        if (bankAccount) {
-          batch.update(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, bankAccount.id), { currentBalance: bankAccount.currentBalance + paymentToDelete.amount });
-        }
-      }
       
       await batch.commit();
 
@@ -253,7 +207,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                 <TableHeader>
                     <TableRow className="bg-muted/30">
                         <TableHead>Payment Date</TableHead>
-                        <TableHead>Payment Method</TableHead>
                         <TableHead>Notes</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
                         <TableHead className="text-center">Proof</TableHead>
@@ -262,11 +215,9 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                 </TableHeader>
                 <TableBody>
                   {payments?.map((payment) => {
-                      const bank = bankAccounts?.find(b => b.id === payment.bankAccountId);
                       return (
                         <TableRow key={payment.id}>
                             <TableCell>{formatDate((payment.paymentDate as any).toDate ? (payment.paymentDate as any).toDate() : new Date(payment.paymentDate))}</TableCell>
-                            <TableCell className="font-semibold">{payment.bankAccountId === 'cash' ? 'Cash' : (bank?.accountName || 'N/A')}</TableCell>
                             <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
                             <TableCell className="text-right font-bold">{formatCurrency(payment.amount)}</TableCell>
                             <TableCell className="text-center">
@@ -289,7 +240,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                       );
                   })}
                   {payments?.length === 0 && (
-                    <TableRow><TableCell colSpan={6} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -314,20 +265,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount Paid</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="paymentDate" render={({ field }) => (<FormItem><FormLabel>Payment Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="bankAccountId" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Payment Method</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Select a payment method" /></SelectTrigger></FormControl>
-                            <SelectContent>
-                                <SelectItem value="cash">Pay from Cash</SelectItem>
-                                {bankAccountsLoading && <div className="p-4 text-center text-sm">Loading...</div>}
-                                {bankAccounts?.map(ba => <SelectItem key={ba.id} value={ba.id}>{ba.accountName} ({ba.bankName}) - {formatCurrency(ba.currentBalance)}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                )} />
                 <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="e.g., Monthly installment" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="proofUrl" render={({ field }) => (<FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>)} />
               <DialogFooter><Button type="submit">{dialogMode === 'add' ? 'Add' : 'Save'} Payment</Button></DialogFooter>

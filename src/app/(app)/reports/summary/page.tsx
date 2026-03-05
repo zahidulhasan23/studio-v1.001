@@ -143,6 +143,10 @@ export default function SummaryReportPage() {
 
       const endCashBalance = openingCash + totalIncomeRange - totalExpenseRange;
       
+      const newAccountsInitialBalanceInRange = nonCashAccounts
+        .filter((acc: any) => getD(acc.date) > start && getD(acc.date) <= end)
+        .reduce((sum: number, acc: any) => sum + (acc.initialBalance || 0), 0);
+
       const bankTxsInRange = bankTransactions.filter(tx => getD(tx.date) >= start && getD(tx.date) <= end);
 
       const depositsInRange = bankTxsInRange.filter(tx => tx.type === 'Deposit').reduce((sum, tx) => sum + tx.amount, 0);
@@ -150,7 +154,7 @@ export default function SummaryReportPage() {
       const withdrawalsInRange = bankTxsInRange.filter(tx => tx.type === 'Withdraw').reduce((sum, tx) => sum + tx.amount, 0);
       const chargesInRange = bankTxsInRange.filter(tx => tx.type === 'Charges').reduce((sum, tx) => sum + tx.amount, 0);
 
-      const endBankBalance = openingBankBalance + (depositsInRange + profitsInRange) - (withdrawalsInRange + chargesInRange);
+      const endBankBalance = openingBankBalance + newAccountsInitialBalanceInRange + (depositsInRange + profitsInRange) - (withdrawalsInRange + chargesInRange);
       
       const liabilityPaymentsInRangePromises = liabilities.map(async (l: any) => {
         const paySnapshot = await getDocs(query(collection(firestore, `organizations/${orgId}/liabilities/${l.id}/payments`), where("paymentDate", ">=", startTimestamp), where("paymentDate", "<=", Timestamp.fromDate(end))));
