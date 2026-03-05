@@ -41,14 +41,18 @@ export default function SummaryReportPage() {
     setStats(null);
 
     const orgId = userData.organizationId;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    
+    const startParts = startDate.split('-').map(Number);
+    const start = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+
+    const endParts = endDate.split('-').map(Number);
+    const end = new Date(endParts[0], endParts[1] - 1, endParts[2]);
     end.setHours(23, 59, 59, 999);
 
-    const startTimestamp = Timestamp.fromDate(start);
+    const endTimestamp = Timestamp.fromDate(end);
 
     const fetchData = async (path: string) => {
-        const q = query(collection(firestore, `organizations/${orgId}/${path}`), where("date", "<=", Timestamp.fromDate(end)));
+        const q = query(collection(firestore, `organizations/${orgId}/${path}`), where("date", "<=", endTimestamp));
         const snapshot = await getDocs(q);
         let data = snapshot.docs.map(d => ({...d.data(), id: d.id}) as any);
         
@@ -60,20 +64,38 @@ export default function SummaryReportPage() {
     }
 
     const fetchBankTransactions = async () => {
-        const q = query(collection(firestore, `organizations/${orgId}/bankTransactions`), where("date", "<=", Timestamp.fromDate(end)));
+        const q = query(collection(firestore, `organizations/${orgId}/bankTransactions`), where("date", "<=", endTimestamp));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(d => ({...d.data(), id: d.id}) as BankTransaction);
     }
 
+    const fetchAllLiabilities = async () => {
+        const q = query(collection(firestore, `organizations/${orgId}/liabilities`));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(d => ({...d.data(), id: d.id}) as Liability);
+    };
+
+    const fetchAllLiabilityPayments = async (liabilities: Liability[]) => {
+      const allPayments = await Promise.all(
+          liabilities.map(async (l) => {
+              const paymentsSnapshot = await getDocs(collection(firestore, `organizations/${orgId}/liabilities/${l.id}/payments`));
+              return paymentsSnapshot.docs.map(doc => doc.data() as LiabilityPayment);
+          })
+      );
+      return allPayments.flat();
+    };
+
     try {
-      const [incomeData, studentFeeData, expenseData, bankAccounts, liabilities, bankTransactions] = await Promise.all([
-        fetchData('income'),
-        fetchData('student-fees'),
-        fetchData('expenses'),
-        fetchData('bankAccounts'),
-        fetchData('liabilities'),
-        fetchBankTransactions(),
-      ]);
+        const [incomeData, studentFeeData, expenseData, bankAccounts, allLiabilitiesData, bankTransactions] = await Promise.all([
+            fetchData('income'),
+            fetchData('student-fees'),
+            fetchData('expenses'),
+            fetchData('bankAccounts'),
+            fetchAllLiabilities(),
+            fetchBankTransactions(),
+        ]);
+
+        const allLiabilityPayments = await fetchAllLiabilityPayments(allLiabilitiesData);
 
       let allIncome = [...incomeData, ...studentFeeData];
 
@@ -125,12 +147,16 @@ export default function SummaryReportPage() {
 
       const openingBankBalance = openingBankInitial + bankAdjustmentsBefore;
 
-      const liabilityPromises = liabilities.map(async (l: any) => {
-          const paySnapshot = await getDocs(query(collection(firestore, `organizations/${orgId}/liabilities/${l.id}/payments`), where("paymentDate", "<", startTimestamp)));
-          const paymentsBefore = paySnapshot.docs.map(d => d.data() as LiabilityPayment).reduce((sum, p) => sum + p.amount, 0);
-          return (l.amount || 0) - paymentsBefore;
-      });
-      const openingLiability = (await Promise.all(liabilityPromises)).reduce((sum, current) => sum + current, 0);
+      // Calculate Net Liability at Start Date
+      const liabilitiesAmountBeforeStart = allLiabilitiesData
+        .filter(l => l.takenDate && getD(l.takenDate) < start)
+        .reduce((sum, l) => sum + l.amount, 0);
+
+      const paymentsAmountBeforeStart = allLiabilityPayments
+        .filter(p => p.paymentDate && getD(p.paymentDate) < start)
+        .reduce((sum, p) => sum + p.amount, 0);
+
+      const openingLiability = liabilitiesAmountBeforeStart - paymentsAmountBeforeStart;
 
       const incomeInRange = allIncome.filter(i => getD(i.date) >= start && getD(i.date) <= end);
       const expenseInRange = expenseData.filter(e => getD(e.date) >= start && getD(e.date) <= end);
@@ -156,12 +182,16 @@ export default function SummaryReportPage() {
 
       const endBankBalance = openingBankBalance + newAccountsInitialBalanceInRange + (depositsInRange + profitsInRange) - (withdrawalsInRange + chargesInRange);
       
-      const liabilityPaymentsInRangePromises = liabilities.map(async (l: any) => {
-        const paySnapshot = await getDocs(query(collection(firestore, `organizations/${orgId}/liabilities/${l.id}/payments`), where("paymentDate", ">=", startTimestamp), where("paymentDate", "<=", Timestamp.fromDate(end))));
-        return paySnapshot.docs.map(d => d.data() as LiabilityPayment).reduce((sum, p) => sum + p.amount, 0);
-      });
-      const liabilityPaymentsInRange = (await Promise.all(liabilityPaymentsInRangePromises)).reduce((sum, current) => sum + current, 0);
-      const endLiabilityBalance = openingLiability - liabilityPaymentsInRange;
+      // Calculate Net Liability at End Date
+      const liabilitiesAmountUptoEnd = allLiabilitiesData
+        .filter(l => l.takenDate && getD(l.takenDate) <= end)
+        .reduce((sum, l) => sum + l.amount, 0);
+        
+      const paymentsAmountUptoEnd = allLiabilityPayments
+        .filter(p => p.paymentDate && getD(p.paymentDate) <= end)
+        .reduce((sum, p) => sum + p.amount, 0);
+        
+      const endLiabilityBalance = liabilitiesAmountUptoEnd - paymentsAmountUptoEnd;
 
       setStats({
         incomeByCategory,
