@@ -106,7 +106,7 @@ export default function LiabilitiesPage() {
 
   const form = useForm<LiabilityFormValues>({
     resolver: zodResolver(liabilityFormSchema),
-    defaultValues: { lenderName: '', amount: '', takenDate: '', dueDate: '', proofUrl: '', description: '' },
+    defaultValues: { lenderName: '', amount: '', takenDate: new Date().toISOString().split('T')[0], dueDate: '', proofUrl: '', description: '' },
   });
 
   const filteredAndSortedLiabilities = useMemo(() => {
@@ -143,7 +143,7 @@ export default function LiabilitiesPage() {
   const handleOpenAdd = () => {
     setDialogMode('add');
     setSelectedLiability(null);
-    form.reset({ lenderName: '', amount: '', takenDate: '', dueDate: '', proofUrl: '', description: '' });
+    form.reset({ lenderName: '', amount: '', takenDate: new Date().toISOString().split('T')[0], dueDate: '', proofUrl: '', description: '' });
     setIsDialogOpen(true);
   };
 
@@ -360,9 +360,11 @@ export default function LiabilitiesPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="lenderName" render={({ field }) => (<FormItem><FormLabel>Lender Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>)} />
-              <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
-              <FormField control={form.control} name="takenDate" render={({ field }) => (<FormItem><FormLabel>Taken Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
-              <FormField control={form.control} name="dueDate" render={({ field }) => (<FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="amount" render={({ field }) => (<FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="takenDate" render={({ field }) => (<FormItem><FormLabel>Taken Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+              </div>
+              <FormField control={form.control} name="dueDate" render={({ field }) => (<FormItem><FormLabel>Due Date (Optional)</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="description" render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="e.g., Loan for office supplies" {...field} /></FormControl><FormMessage /></FormItem>)} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (<FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>)} />
               <DialogFooter><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null} {dialogMode === 'add' ? 'Add' : 'Save'} Liability</Button></DialogFooter>

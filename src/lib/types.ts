@@ -118,6 +118,7 @@ export interface Liability {
   lenderName: string;
   amount: number;
   currentBalance: number;
+  takenDate: Timestamp | Date | string;
   dueDate: Timestamp | Date | string;
   description?: string;
   organizationId: string;

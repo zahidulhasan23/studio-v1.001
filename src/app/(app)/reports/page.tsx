@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Download, FileText, Loader2, Table as TableIcon } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, Liability, Organization } from '@/lib/types';
+import { collection, query, orderBy, getDocs } from 'firebase/firestore';
+import type { Income, Expense, BankTransaction, Liability, LiabilityPayment, Organization } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -19,13 +19,13 @@ import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 
 type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
 
-const reportOptions: { id: ReportType; label: string }[] = [
-  { id: 'income', label: 'General Income' },
-  { id: 'expenses', label: 'Expenses' },
-  { id: 'donations', label: 'Monthly Donations' },
-  { id: 'fees', label: 'Student Fees' },
-  { id: 'bank', label: 'Bank Transactions' },
-  { id: 'liabilities', label: 'Liabilities' },
+const allReportOptions: { id: ReportType; label: string; page: string }[] = [
+  { id: 'income', label: 'General Income', page: 'income' },
+  { id: 'expenses', label: 'Expenses', page: 'expenses' },
+  { id: 'donations', label: 'Monthly Donations', page: 'donations' },
+  { id: 'fees', label: 'Student Fees', page: 'student-fees' },
+  { id: 'bank', label: 'Bank Transactions', page: 'bank-transactions' },
+  { id: 'liabilities', label: 'Liabilities & Payments', page: 'liabilities' },
 ];
 
 export default function ReportsPage() {
@@ -34,7 +34,8 @@ export default function ReportsPage() {
 
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedTypes, setSelectedTypes] = useState<ReportType[]>(['income', 'expenses']);
+  const [selectedTypes, setSelectedTypes] = useState<ReportType[]>([]);
+  const [liabilityPaymentsData, setLiabilityPaymentsData] = useState<LiabilityPayment[]>([]);
 
   // Fetch all potential data sources
   const incomeQuery = useMemoFirebase(() => {
@@ -54,7 +55,7 @@ export default function ReportsPage() {
 
   const liabilityQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`), orderBy('dueDate', 'desc'));
+    return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`), orderBy('takenDate', 'desc'));
   }, [firestore, userData?.organizationId]);
 
   const orgRef = useMemoFirebase(() => {
@@ -66,9 +67,41 @@ export default function ReportsPage() {
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: bankData, isLoading: bankLoading } = useCollection<BankTransaction>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
-  const { data: allOrgs } = useCollection<Organization>(orgRef);
+  const { data: allOrgs, isLoading: orgsLoading } = useCollection<Organization>(orgRef);
 
   const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
+
+  const reportOptions = useMemo(() => {
+    if (orgsLoading) {
+      return [];
+    }
+    if (currentOrg && currentOrg.activePages !== undefined) {
+      const activePagesLower = currentOrg.activePages.map(p => p.toLowerCase());
+      return allReportOptions.filter(
+        option =>
+          activePagesLower.includes(option.page.toLowerCase()) ||
+          activePagesLower.includes(`/${option.page.toLowerCase()}`)
+      );
+    }
+    return allReportOptions;
+  }, [currentOrg, orgsLoading]);
+
+  useEffect(() => {
+    if (!firestore || !liabilityData) return;
+
+    const fetchLiabilityPayments = async () => {
+      const allPayments: LiabilityPayment[] = [];
+      for (const liability of liabilityData) {
+        const paymentsQuery = query(collection(firestore, `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`));
+        const paymentsSnapshot = await getDocs(paymentsQuery);
+        const payments = paymentsSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as LiabilityPayment));
+        allPayments.push(...payments);
+      }
+      setLiabilityPaymentsData(allPayments);
+    };
+
+    fetchLiabilityPayments();
+  }, [firestore, liabilityData]);
 
   const filteredData = useMemo(() => {
     const start = startDate ? new Date(startDate) : new Date(0);
@@ -98,7 +131,11 @@ export default function ReportsPage() {
       (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx' }));
     }
     if (selectedTypes.includes('liabilities')) {
-      (liabilityData || []).filter(l => isWithin(l.dueDate)).forEach(l => results.push({ ...l, date: l.dueDate, reportType: 'Liability' }));
+        (liabilityData || []).filter(l => isWithin(l.takenDate)).forEach(l => results.push({ ...l, date: l.takenDate, reportType: `Liability (${l.lenderName})` }));
+        (liabilityPaymentsData || []).filter(p => isWithin(p.paymentDate)).forEach(p => {
+            const liability = liabilityData?.find(l => l.id === p.liabilityId);
+            results.push({ ...p, date: p.paymentDate, reportType: `Payment (${liability?.lenderName})` });
+        });
     }
 
     return results.sort((a, b) => {
@@ -106,7 +143,7 @@ export default function ReportsPage() {
       const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date);
       return dateB - dateA;
     });
-  }, [incomeData, expenseData, bankData, liabilityData, startDate, endDate, selectedTypes]);
+  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes]);
 
   const reportSummary = useMemo(() => {
     const summary: Record<string, number> = {};
@@ -197,7 +234,7 @@ export default function ReportsPage() {
     doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
   };
 
-  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading;
+  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading;
 
   return (
     <>
@@ -221,18 +258,28 @@ export default function ReportsPage() {
             <div className="space-y-3">
               <Label>Include Transaction Types</Label>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                {reportOptions.map(opt => (
-                  <div key={opt.id} className="flex items-center space-x-2 border p-3 rounded-md bg-accent/5">
-                    <Checkbox
-                      id={opt.id}
-                      checked={selectedTypes.includes(opt.id)}
-                      onCheckedChange={(checked) => {
-                        setSelectedTypes(prev => checked ? [...prev, opt.id] : prev.filter(t => t !== opt.id));
-                      }}
-                    />
-                    <label htmlFor={opt.id} className="text-xs font-medium cursor-pointer">{opt.label}</label>
+                {orgsLoading ? (
+                  <div className="flex items-center justify-center col-span-full">
+                    <Loader2 className="h-6 w-6 animate-spin" />
                   </div>
-                ))}
+                ) : reportOptions.length > 0 ? (
+                  reportOptions.map(opt => (
+                    <div key={opt.id} className="flex items-center space-x-2 border p-3 rounded-md bg-accent/5">
+                      <Checkbox
+                        id={opt.id}
+                        checked={selectedTypes.includes(opt.id)}
+                        onCheckedChange={(checked) => {
+                          setSelectedTypes(prev => checked ? [...prev, opt.id] : prev.filter(t => t !== opt.id));
+                        }}
+                      />
+                      <label htmlFor={opt.id} className="text-xs font-medium cursor-pointer">{opt.label}</label>
+                    </div>
+                  ))
+                ) : (
+                  <p className="col-span-full text-sm text-muted-foreground">
+                    No transaction types are active for this organization.
+                  </p>
+                )}
               </div>
             </div>
 
