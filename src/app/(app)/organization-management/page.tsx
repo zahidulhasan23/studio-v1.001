@@ -110,6 +110,7 @@ const headingLineSchema = z.object({
   isBold: z.boolean(),
   spacing: z.coerce.number().min(0).max(50),
   isArabic: z.boolean(),
+  lineHeight: z.coerce.number().min(0).optional(),
 });
 
 const headingFormSchema = z.object({
@@ -177,11 +178,15 @@ function ManageHeadingDialog({
 
   useEffect(() => {
     if (organization?.reportHeadingLines && organization.reportHeadingLines.length > 0) {
-      form.reset({ lines: organization.reportHeadingLines });
+      const linesWithDefaults = organization.reportHeadingLines.map(line => ({
+        ...line,
+        lineHeight: line.lineHeight ?? 1.15,
+      }));
+      form.reset({ lines: linesWithDefaults });
     } else {
       form.reset({
         lines: [
-          { text: organization?.name || "", fontSize: 18, isBold: true, spacing: 5, isArabic: false },
+          { text: organization?.name || "", fontSize: 18, isBold: true, spacing: 5, isArabic: false, lineHeight: 1.15 },
         ],
       });
     }
@@ -268,6 +273,19 @@ function ManageHeadingDialog({
                           </div>
 
                           <div className="flex items-center gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Line Height</Label>
+                            <FormField
+                              control={form.control}
+                              name={`lines.${index}.lineHeight`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Input type="number" step="0.1" className="h-7 w-24 text-xs" {...field} />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Bold</Label>
                             <FormField
                               control={form.control}
@@ -324,7 +342,7 @@ function ManageHeadingDialog({
                 type="button"
                 variant="outline"
                 className="w-full border-dashed"
-                onClick={() => append({ text: "", fontSize: 12, isBold: false, spacing: 2, isArabic: false })}
+                onClick={() => append({ text: "", fontSize: 12, isBold: false, spacing: 2, isArabic: false, lineHeight: 1.15 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Line
               </Button>

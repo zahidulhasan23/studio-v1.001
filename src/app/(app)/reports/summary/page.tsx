@@ -228,7 +228,6 @@ export default function SummaryReportPage() {
 
     const doc = new jsPDF();
     registerFonts(doc);
-    doc.setTextColor(0, 0, 0);
     
     let nextY = 15;
     if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
@@ -248,24 +247,48 @@ export default function SummaryReportPage() {
     doc.setFontSize(headingFontSize).text('1. Activity During Period', 14, nextY + 30);
     
     const incomeRows: any[] = Object.entries(stats.incomeByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
-    incomeRows.push([{ content: 'Total Income', styles: { fontStyle: 'bold' } }, { content: formatCurrency(stats.totalIncomeRange), styles: { fontStyle: 'bold' } }]);
+    incomeRows.push(['Total Income', formatCurrency(stats.totalIncomeRange)]);
     
     autoTable(doc, { 
       startY: nextY + 35, 
       head: [['Income Category', 'Amount']], 
       body: incomeRows,
       theme: 'striped',
+      styles: {
+        font: 'Times',
+        textColor: '#000000',
+      },
+      headStyles: {
+        fillColor: '#D3D3D3',
+      },
+      didParseCell: function (data) {
+        if (data.row.index === incomeRows.length - 1) {
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
     });
 
     const expY = (doc as any).lastAutoTable.finalY + 10;
     const expenseRows: any[] = Object.entries(stats.expenseByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
-    expenseRows.push([{ content: 'Total Expenses', styles: { fontStyle: 'bold' } }, { content: formatCurrency(stats.totalExpenseRange), styles: { fontStyle: 'bold' } }]);
+    expenseRows.push(['Total Expenses', formatCurrency(stats.totalExpenseRange)]);
 
     autoTable(doc, { 
       startY: expY, 
       head: [['Expense Category', 'Amount']], 
       body: expenseRows,
       theme: 'striped',
+      styles: {
+        font: 'Times',
+        textColor: '#000000',
+      },
+      headStyles: {
+        fillColor: '#D3D3D3',
+      },
+      didParseCell: function (data) {
+        if (data.row.index === expenseRows.length - 1) {
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
     });
 
     const activityY = (doc as any).lastAutoTable.finalY + 15;
@@ -278,7 +301,11 @@ export default function SummaryReportPage() {
     ];
     autoTable(doc, { 
       startY: activityY + 5, 
-      body: startTable, 
+      body: startTable,
+      styles: {
+        font: 'Times',
+        textColor: '#000000',
+      },
     });
 
     const endY = (doc as any).lastAutoTable.finalY + 15;
@@ -291,7 +318,11 @@ export default function SummaryReportPage() {
     ];
     autoTable(doc, { 
       startY: endY + 5, 
-      body: endTable, 
+      body: endTable,
+      styles: {
+        font: 'Times',
+        textColor: '#000000',
+      },
     });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);

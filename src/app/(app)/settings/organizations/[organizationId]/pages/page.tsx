@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
@@ -31,6 +31,9 @@ import {
   DollarSign,
   FileText,
   Shapes,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -63,7 +66,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useIsGlobalAdmin } from '@/firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, or } from 'firebase/firestore';
-import type { Organization } from '@/lib/types';
+import type { Organization, HeadingLine } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -99,6 +102,21 @@ const pagesFormSchema = z.object({
 });
 
 type PagesFormValues = z.infer<typeof pagesFormSchema>;
+
+const headingLineSchema = z.object({
+  text: z.string().min(1, 'Line text cannot be empty.'),
+  fontSize: z.coerce.number().min(6, 'Font size must be at least 6.'),
+  isBold: z.boolean(),
+  spacing: z.coerce.number().min(0, 'Spacing must be a positive number.'),
+  isArabic: z.boolean(),
+  lineHeight: z.coerce.number().min(0, 'Line height must be a positive number.').optional(),
+});
+
+const headingFormSchema = z.object({
+  lines: z.array(headingLineSchema),
+});
+
+type HeadingFormValues = z.infer<typeof headingFormSchema>;
 
 function ManagePagesDialog({
   isOpen,
@@ -215,6 +233,200 @@ function ManagePagesDialog({
   )
 }
 
+function ManageHeadingDialog({
+  isOpen,
+  onOpenChange,
+  organization,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  organization: Organization | null;
+}) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const form = useForm<HeadingFormValues>({
+    resolver: zodResolver(headingFormSchema),
+    defaultValues: {
+      lines: [],
+    },
+  });
+
+  const { fields, append, remove, move } = useFieldArray({
+    control: form.control,
+    name: "lines",
+  });
+
+  useEffect(() => {
+    if (organization) {
+      form.reset({
+        lines: organization.reportHeadingLines || [],
+      });
+    }
+  }, [organization, form]);
+
+  const onSubmit = (data: HeadingFormValues) => {
+    if (!firestore || !organization) return;
+    const orgDocRef = doc(firestore, 'organizations', organization.id);
+
+    const dataToSave = { reportHeadingLines: data.lines };
+
+    updateDoc(orgDocRef, dataToSave)
+      .then(() => {
+        toast({
+          title: 'Heading Updated',
+          description: `Report heading for ${organization?.name} has been saved.`,
+        });
+        onOpenChange(false);
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: orgDocRef.path,
+          operation: 'update',
+          requestResourceData: dataToSave,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Manage Report Heading for {organization?.name}</DialogTitle>
+          <DialogDescription>
+            Customize the heading that appears on your PDF reports.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+              {fields.map((field, index) => (
+                <div key={field.id} className="p-4 border rounded-lg space-y-4">
+                   <FormField
+                    control={form.control}
+                    name={`lines.${index}.text`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Line {index + 1} Text</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter heading text" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <FormField
+                      control={form.control}
+                      name={`lines.${index}.fontSize`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Font Size</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`lines.${index}.spacing`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Spacing (mm)</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`lines.${index}.lineHeight`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Line Height</FormLabel>
+                          <FormControl>
+                            <Input type="number" step="0.1" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="flex items-end space-x-4 pb-1">
+                        <FormField
+                        control={form.control}
+                        name={`lines.${index}.isBold`}
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center space-x-2">
+                            <FormControl>
+                                <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                />
+                            </FormControl>
+                            <FormLabel className="!mt-0 font-normal">Bold</FormLabel>
+                            </FormItem>
+                        )}
+                        />
+                        <FormField
+                        control={form.control}
+                        name={`lines.${index}.isArabic`}
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center space-x-2">
+                            <FormControl>
+                                <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                />
+                            </FormControl>
+                            <FormLabel className="!mt-0 font-normal">Arabic</FormLabel>
+                            </FormItem>
+                        )}
+                        />
+                    </div>
+                  </div>
+                  <div className="flex justify-end items-center gap-2 pt-2 border-t">
+                    <Button size="icon" variant="ghost" onClick={() => move(index, index - 1)} disabled={index === 0}>
+                        <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => move(index, index + 1)} disabled={index === fields.length - 1}>
+                        <ArrowDown className="h-4 w-4" />
+                    </Button>
+                    <Button size="icon" variant="destructive-ghost" onClick={() => remove(index)}>
+                        <Trash2 className="h-4 w-4"/>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Button 
+              type="button"
+              variant="outline"
+              onClick={() => append({ text: '', fontSize: 12, isBold: false, spacing: 5, isArabic: false, lineHeight: 1 })}
+            >
+              <PlusCircle className="mr-2 h-4 w-4" /> Add Line
+            </Button>
+
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Saving...' : 'Save Heading'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function SettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -222,6 +434,8 @@ export default function SettingsPage() {
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
+  const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
+  const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
   const firestore = useFirestore();
   const auth = useAuth();
@@ -282,6 +496,11 @@ export default function SettingsPage() {
   const handleManagePages = (org: Organization) => {
     setPagesDialogOrg(org);
     setPagesDialogOpen(true);
+  };
+
+  const handleManageHeading = (org: Organization) => {
+    setHeadingDialogOrg(org);
+    setHeadingDialogOpen(true);
   };
   
   const onSubmit = (values: OrgFormValues) => {
@@ -419,7 +638,7 @@ export default function SettingsPage() {
                     <TableCell className="font-semibold">{org.name}</TableCell>
                     <TableCell className="text-right">
                       <div className="inline-flex items-center space-x-2">
-                        <Button variant="outline" disabled>Manage Heading</Button>
+                        <Button variant="outline" onClick={() => handleManageHeading(org)}>Manage Heading</Button>
                         <Button variant="outline" onClick={() => handleManagePages(org)}>
                           Manage Pages
                         </Button>
@@ -512,6 +731,12 @@ export default function SettingsPage() {
         isOpen={pagesDialogOpen}
         onOpenChange={setPagesDialogOpen}
         organization={pagesDialogOrg}
+      />
+
+      <ManageHeadingDialog
+        isOpen={headingDialogOpen}
+        onOpenChange={setHeadingDialogOpen}
+        organization={headingDialogOrg}
       />
     </>
   );

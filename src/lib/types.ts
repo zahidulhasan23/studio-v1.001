@@ -13,6 +13,7 @@ export interface HeadingLine {
   isBold: boolean;
   spacing: number; // bottom margin in mm
   isArabic: boolean;
+  lineHeight?: number;
 }
 
 export interface Organization {
