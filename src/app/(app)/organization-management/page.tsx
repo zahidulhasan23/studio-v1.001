@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -419,6 +420,13 @@ export default function OrganizationManagementPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoadingGlobalAdmin && !isGlobalAdmin) {
+      router.push('/');
+    }
+  }, [isLoadingGlobalAdmin, isGlobalAdmin, router]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -568,7 +576,7 @@ export default function OrganizationManagementPage() {
     toast({ title: 'User role updated successfully' });
   };
 
-  if (loadingUsers || loadingOrgs || isLoadingGlobalAdmin) {
+  if (isLoadingGlobalAdmin || loadingUsers || loadingOrgs || !isGlobalAdmin) {
     return <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>;
   }
 
