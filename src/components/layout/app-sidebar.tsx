@@ -60,18 +60,18 @@ const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const navItems = [
     { href: '/dashboard', icon: Home, label: 'Dashboard', isDefault: true },
-    { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
-    { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
-    { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
-    { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
-    { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
-    { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
     { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
     { href: '/expenses', icon: TrendingDown, label: 'Expenses', isDefault: false },
     { href: '/donations', icon: DollarSign, label: 'Monthly Donations', isDefault: false },
     { href: '/student-fees', icon: GraduationCap, label: 'Student Fees', isDefault: false },
     { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', isDefault: false },
     { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
+    { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
+    { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
+    { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
+    { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
+    { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
+    { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
     { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true, isDefault: false },
   ];
 
@@ -345,7 +345,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.5.6 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.5.7 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
