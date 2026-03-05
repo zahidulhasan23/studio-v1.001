@@ -81,8 +81,10 @@ import {
   doc,
   Timestamp,
   increment,
+  collectionGroup,
+  where,
 } from 'firebase/firestore';
-import type { BankAccount, BankTransaction } from '@/lib/types';
+import type { BankAccount, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
@@ -108,7 +110,7 @@ const transactionFormSchema = z.object({
   }),
   date: z.string(),
   description: z.string().min(2, 'Description required.'),
-  type: z.enum(['Deposit', 'Withdraw', 'Charges', 'Profit']),
+  type: z.enum(['Deposit', 'Withdraw', 'Charges', 'Profit', 'Liability Payment']),
   bankAccountId: z.string().min(1, 'Select an account.'),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
 });
@@ -172,15 +174,50 @@ export default function BankTransactionsPage() {
 
   const { data: transactions, isLoading: txLoading } = useCollection<BankTransaction>(txQuery);
 
+  const liabilityPaymentsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(
+      collectionGroup(firestore, 'payments'),
+      where('organizationId', '==', userData.organizationId),
+      orderBy('paymentDate', 'desc')
+    );
+  }, [firestore, userData?.organizationId]);
+
+  const { data: liabilityPayments, isLoading: liabilityPaymentsLoading } = useCollection<LiabilityPayment>(liabilityPaymentsQuery);
+
+  const combinedTransactions = useMemo(() => {
+    if (!transactions || !liabilityPayments) return [];
+    
+    const formattedLiabilityPayments = liabilityPayments.map(p => ({
+      ...p,
+      id: p.id, // Ensure a unique id
+      date: p.paymentDate,
+      type: 'Liability Payment' as const, // Explicitly type as one of the allowed enum values
+      description: `Payment for liability: ${p.liabilityId}`,
+      bankAccountId: p.bankAccountId,
+    }));
+
+    const allTransactions = [...transactions, ...formattedLiabilityPayments];
+    
+    allTransactions.sort((a, b) => {
+        const dateA = (a.date as any)?.toDate ? (a.date as any).toDate() : new Date(a.date as any);
+        const dateB = (b.date as any)?.toDate ? (b.date as any).toDate() : new Date(b.date as any);
+        return dateB.getTime() - dateA.getTime();
+    });
+
+    return allTransactions;
+
+  }, [transactions, liabilityPayments]);
+
   const filteredTransactions = useMemo(() => {
-    if (!transactions) return [];
-    if (!searchTerm) return transactions;
+    if (!combinedTransactions) return [];
+    if (!searchTerm) return combinedTransactions;
     const lower = searchTerm.toLowerCase();
-    return transactions.filter(t => 
+    return combinedTransactions.filter(t => 
       t.description.toLowerCase().includes(lower) || 
       t.type.toLowerCase().includes(lower)
     );
-  }, [transactions, searchTerm]);
+  }, [combinedTransactions, searchTerm]);
 
   const onAccountSubmit = (values: AccountFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
@@ -306,6 +343,12 @@ export default function BankTransactionsPage() {
 
     if (deleteTarget.type === 'tx') {
       const { id, amount, accId, txType, description } = deleteTarget;
+       if (txType === 'Liability Payment') {
+        // Deleting liability payments is not allowed from here
+        toast({ title: 'Delete Denied', description: 'Liability payments cannot be deleted from this page.', variant: 'destructive' });
+        setIsDeleteDialogOpen(false);
+        return;
+      }
       deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, id)).then(() => {
         const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, accId!);
         const val = amount!;
@@ -349,6 +392,10 @@ export default function BankTransactionsPage() {
   };
   
   const handleOpenEditTx = (tx: BankTransaction) => {
+     if (tx.type === 'Liability Payment') {
+      toast({ title: 'Edit Denied', description: 'Liability payments cannot be edited from this page.', variant: 'destructive' });
+      return;
+    }
     setTxDialogMode('edit');
     setSelectedTx(tx);
     const dateStr = (tx.date as any).toDate
@@ -406,12 +453,12 @@ export default function BankTransactionsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {txLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
+            {(txLoading || liabilityPaymentsLoading) ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
               <Table>
                 <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Account</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Proof</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {filteredTransactions.map(t => {
-                    const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+                    const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date as any);
                     const acc = accounts?.find(a => a.id === t.bankAccountId);
                     return (
                       <TableRow key={t.id} className="text-sm">
@@ -420,6 +467,7 @@ export default function BankTransactionsPage() {
                           <div className="flex items-center gap-1.5">
                             {t.type === 'Deposit' && <ArrowDownLeft className="h-3 w-3 text-primary" />}
                             {t.type === 'Withdraw' && <ArrowUpRight className="h-3 w-3 text-destructive" />}
+                             {t.type === 'Liability Payment' && <ArrowUpRight className="h-3 w-3 text-destructive" />}
                             {t.type === 'Charges' && <Banknote className="h-3 w-3 text-orange-500" />}
                             {t.type === 'Profit' && <PiggyBank className="h-3 w-3 text-green-600" />}
                             <span className="font-bold">{t.type}</span>
@@ -427,15 +475,15 @@ export default function BankTransactionsPage() {
                         </TableCell>
                         <TableCell className="max-w-[100px] truncate">{acc?.accountName || 'Unknown'}</TableCell>
                         <TableCell className="max-w-[150px] truncate italic text-muted-foreground">{t.description}</TableCell>
-                        <TableCell className={`text-right font-bold ${['Withdraw', 'Charges'].includes(t.type) ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(t.amount)}</TableCell>
+                        <TableCell className={`text-right font-bold ${['Withdraw', 'Charges', 'Liability Payment'].includes(t.type) ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(t.amount)}</TableCell>
                         <TableCell>
-                          {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
+                          {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t as BankTransaction); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
                         </TableCell>
                         <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleOpenEditTx(t as BankTransaction)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                               <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>

@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { useAuth, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 
-// This email is hardcoded as the permanent global administrator.
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+// This UID is hardcoded as the permanent global administrator.
+const GLOBAL_ADMIN_UID = '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
 
 /**
  * Determines if the current user is a global administrator.
  * This hook is the single source of truth for global admin status in the app.
- * It checks both the hardcoded email and the `globalAdmins` collection in Firestore.
+ * It checks both the hardcoded UID and the `globalAdmins` collection in Firestore.
  */
 export function useIsGlobalAdmin() {
   const auth = useAuth();
@@ -28,15 +28,15 @@ export function useIsGlobalAdmin() {
         return;
       }
 
-      // First, check the hardcoded email for a quick response.
-      const isEmailAdmin = auth.currentUser.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-      if (isEmailAdmin) {
+      // First, check the hardcoded UID for a quick response.
+      const isUidAdmin = auth.currentUser.uid === GLOBAL_ADMIN_UID;
+      if (isUidAdmin) {
         setIsGlobalAdmin(true);
         setIsLoadingGlobalAdmin(false);
         return;
       }
 
-      // If not the email admin, check the globalAdmins collection.
+      // If not the UID admin, check the globalAdmins collection.
       try {
         const adminDocRef = doc(firestore, 'globalAdmins', auth.currentUser.uid);
         const adminDoc = await getDoc(adminDocRef);
