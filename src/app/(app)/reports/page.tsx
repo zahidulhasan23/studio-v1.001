@@ -18,6 +18,7 @@ import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 
 type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
+interface Category { id: string; name: string; type: 'Income' | 'Expense'; }
 
 const allReportOptions: { id: ReportType; label: string; page: string }[] = [
   { id: 'income', label: 'General Income', page: 'income' },
@@ -35,6 +36,8 @@ export default function ReportsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedTypes, setSelectedTypes] = useState<ReportType[]>([]);
+  const [selectedIncomeCategories, setSelectedIncomeCategories] = useState<string[]>([]);
+  const [selectedExpenseCategories, setSelectedExpenseCategories] = useState<string[]>([]);
   const [liabilityPaymentsData, setLiabilityPaymentsData] = useState<LiabilityPayment[]>([]);
 
   // Fetch all potential data sources
@@ -58,6 +61,11 @@ export default function ReportsPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`), orderBy('takenDate', 'desc'));
   }, [firestore, userData?.organizationId]);
 
+  const categoryQuery = useMemoFirebase(() => {
+      if (!firestore || !userData?.organizationId) return null;
+      return query(collection(firestore, `organizations/${userData.organizationId}/categories`), orderBy('name', 'asc'));
+  }, [firestore, userData?.organizationId]);
+
   const orgRef = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return collection(firestore, 'organizations');
@@ -67,7 +75,11 @@ export default function ReportsPage() {
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: bankData, isLoading: bankLoading } = useCollection<BankTransaction>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: allCategories, isLoading: categoriesLoading } = useCollection<Category>(categoryQuery);
   const { data: allOrgs, isLoading: orgsLoading } = useCollection<Organization>(orgRef);
+
+  const incomeCategories = useMemo(() => (allCategories || []).filter(c => c.type === 'Income'), [allCategories]);
+  const expenseCategories = useMemo(() => (allCategories || []).filter(c => c.type === 'Expense'), [allCategories]);
 
   const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
 
@@ -113,22 +125,33 @@ export default function ReportsPage() {
       return d >= start && d <= end;
     };
 
+    const incomeMatchesCategory = (item: Income) => {
+        if (selectedIncomeCategories.length === 0) return true;
+        return item.category ? selectedIncomeCategories.includes(item.category) : false;
+    }
+
+    const expenseMatchesCategory = (item: Expense) => {
+        if (selectedExpenseCategories.length === 0) return true;
+        return item.category ? selectedExpenseCategories.includes(item.category) : false;
+    }
+
     const results: any[] = [];
+    const donationCategories = ['Donation', 'Monthly Donation'];
 
     if (selectedTypes.includes('income')) {
-      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Donation' && i.category !== 'Student Fees').forEach(i => results.push({ ...i, reportType: 'General Income' }));
+      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Student Fees' && !donationCategories.includes(i.category || '') && incomeMatchesCategory(i)).forEach(i => results.push({ ...i, reportType: 'General Income' }));
     }
     if (selectedTypes.includes('donations')) {
-      (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Donation').forEach(i => results.push({ ...i, reportType: 'Donation' }));
+      (incomeData || []).filter(i => isWithin(i.date) && donationCategories.includes(i.category || '')).forEach(i => results.push({ ...i, reportType: 'Monthly Donation', category: 'Monthly Donation' }));
     }
     if (selectedTypes.includes('fees')) {
       (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Student Fee' }));
     }
     if (selectedTypes.includes('expenses')) {
-      (expenseData || []).filter(e => isWithin(e.date)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
+      (expenseData || []).filter(e => isWithin(e.date) && expenseMatchesCategory(e)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
     }
     if (selectedTypes.includes('bank')) {
-      (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx' }));
+        (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx', category: b.type }));
     }
     if (selectedTypes.includes('liabilities')) {
         (liabilityData || []).filter(l => isWithin(l.takenDate)).forEach(l => results.push({ ...l, date: l.takenDate, reportType: `Liability (${l.lenderName})` }));
@@ -143,7 +166,7 @@ export default function ReportsPage() {
       const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date);
       return dateB - dateA;
     });
-  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes]);
+  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes, selectedIncomeCategories, selectedExpenseCategories]);
 
   const reportSummary = useMemo(() => {
     const summary: Record<string, number> = {};
@@ -234,7 +257,7 @@ export default function ReportsPage() {
     doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
   };
 
-  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading;
+  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading;
 
   return (
     <>
@@ -283,6 +306,58 @@ export default function ReportsPage() {
               </div>
             </div>
 
+            {selectedTypes.includes('income') && (
+                <div className="space-y-3 pt-4 border-t">
+                    <Label>Income Categories (optional)</Label>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        {categoriesLoading ? (
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                        ) : (
+                            incomeCategories.map(cat => (
+                                <div key={cat.id} className="flex items-center space-x-2 border p-3 rounded-md bg-accent/5">
+                                    <Checkbox
+                                        id={`income-cat-${cat.id}`}
+                                        checked={selectedIncomeCategories.includes(cat.name)}
+                                        onCheckedChange={(checked) => {
+                                            setSelectedIncomeCategories(prev =>
+                                                checked ? [...prev, cat.name] : prev.filter(c => c !== cat.name)
+                                            );
+                                        }}
+                                    />
+                                    <label htmlFor={`income-cat-${cat.id}`} className="text-xs font-medium cursor-pointer">{cat.name}</label>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {selectedTypes.includes('expenses') && (
+                <div className="space-y-3 pt-4 border-t">
+                    <Label>Expense Categories (optional)</Label>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        {categoriesLoading ? (
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                        ) : (
+                            expenseCategories.map(cat => (
+                                <div key={cat.id} className="flex items-center space-x-2 border p-3 rounded-md bg-accent/5">
+                                    <Checkbox
+                                        id={`expense-cat-${cat.id}`}
+                                        checked={selectedExpenseCategories.includes(cat.name)}
+                                        onCheckedChange={(checked) => {
+                                            setSelectedExpenseCategories(prev =>
+                                                checked ? [...prev, cat.name] : prev.filter(c => c !== cat.name)
+                                            );
+                                        }}
+                                    />
+                                    <label htmlFor={`expense-cat-${cat.id}`} className="text-xs font-medium cursor-pointer">{cat.name}</label>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            )}
+
             <div className="flex flex-wrap gap-2 pt-4 border-t">
               <Button onClick={exportCSV} disabled={filteredData.length === 0} variant="outline" size="sm">
                 <TableIcon className="mr-2 h-4 w-4" /> CSV
@@ -323,6 +398,7 @@ export default function ReportsPage() {
                       <th className="p-2 border-b">Date</th>
                       <th className="p-2 border-b">Type</th>
                       <th className="p-2 border-b">Description</th>
+                      <th className="p-2 border-b">Category</th>
                       <th className="p-2 border-b text-right">Amount</th>
                     </tr>
                   </thead>
@@ -332,11 +408,12 @@ export default function ReportsPage() {
                         <td className="p-2 border-b whitespace-nowrap">{formatDate(item.date?.toDate ? item.date.toDate() : new Date(item.date))}</td>
                         <td className="p-2 border-b font-medium">{item.reportType}</td>
                         <td className="p-2 border-b italic text-muted-foreground truncate max-w-[200px]">{item.description || '-'}</td>
+                        <td className="p-2 border-b">{item.category || '-'}</td>
                         <td className="p-2 border-b text-right font-bold">{formatCurrency(item.amount || item.currentBalance || 0)}</td>
                       </tr>
                     ))}
                     {filteredData.length === 0 && (
-                      <tr><td colSpan={4} className="p-10 text-center text-muted-foreground italic">No data matches your selection.</td></tr>
+                      <tr><td colSpan={5} className="p-10 text-center text-muted-foreground italic">No data matches your selection.</td></tr>
                     )}
                   </tbody>
                 </table>
