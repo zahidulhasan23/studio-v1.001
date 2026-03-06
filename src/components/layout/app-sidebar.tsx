@@ -55,6 +55,7 @@ import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { UploadFileDialog } from '@/components/UploadFileDialog';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
@@ -85,6 +86,8 @@ export default function AppSidebar() {
   const isCollapsed = state === 'collapsed';
 
   const [mounted, setMounted] = useState(false);
+  const [isUploadOpen, setUploadOpen] = useState(false);
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -206,6 +209,7 @@ export default function AppSidebar() {
   }, [pathname, filteredNavItems, isGlobalAdmin]);
 
   return (
+    <>
     <Sidebar collapsible="icon" className="border-r">
       <Button
         variant="ghost"
@@ -259,7 +263,18 @@ export default function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {mounted && !isUserLoading ? (
-                filteredNavItems.map((item) => (
+                filteredNavItems.map((item) => {
+                  if (item.href === '/upload-file') {
+                    return (
+                      <SidebarMenuItem key={item.label}>
+                        <SidebarMenuButton onClick={() => setUploadOpen(true)} tooltip={item.label}>
+                          <item.icon className="h-4 w-4" />
+                          <span className="group-data-[state=collapsed]:hidden font-medium">{item.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }
+                  return (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton asChild isActive={item.href === activeHref} tooltip={item.label}>
                       <Link href={item.href}>
@@ -268,7 +283,7 @@ export default function AppSidebar() {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                ))
+                )})
               ) : (
                 [1, 2, 3, 4, 5].map((i) => (
                   <SidebarMenuItem key={i}>
@@ -345,9 +360,11 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.6.1 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.6.2 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
+    <UploadFileDialog open={isUploadOpen} onOpenChange={setUploadOpen} />
+    </>
   );
 }

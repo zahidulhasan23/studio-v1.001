@@ -1,6 +1,5 @@
 'use client';
 
-import { PageHeader } from '@/components/page-header';
 import React, { useEffect, useState, useRef } from 'react';
 import Uppy, { UppyFile } from '@uppy/core';
 import Dashboard from '@uppy/dashboard';
@@ -27,7 +26,7 @@ interface UploadedFile {
   uploadedAt: Timestamp;
 }
 
-export default function UploadFilePage() {
+export default function UploadFilePopup() {
   const { userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -63,7 +62,7 @@ export default function UploadFilePage() {
     })
       .use(Dashboard, {
         inline: true,
-        target: '#uppyDashboard',
+        target: '#uppyDashboardPopup',
         proudlyDisplayPoweredByUppy: false,
         metaFields: [
           { id: 'name', name: 'File name', placeholder: 'Enter the file name' },
@@ -153,10 +152,8 @@ export default function UploadFilePage() {
   };
 
   return (
-    <div className="space-y-8">
-      <PageHeader title="Upload File" description="Upload files to your ImageKit media library." />
-      
-      <div id="uppyDashboard"></div>
+    <div className="space-y-8 p-4">
+      <div id="uppyDashboardPopup"></div>
 
       <Card>
         <CardHeader>
