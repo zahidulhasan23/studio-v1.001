@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Download, FileText, Loader2, Sparkles } from 'lucide-react';
@@ -36,6 +35,11 @@ export default function SummaryReportPage() {
 
   const handleGenerateReport = async () => {
     if (!firestore || !userData?.organizationId || !startDate || !endDate) return;
+
+    if (new Date(endDate) < new Date(startDate)) {
+        setStats(null); 
+        return;
+    }
 
     setIsLoading(true);
     setStats(null);
@@ -392,16 +396,37 @@ export default function SummaryReportPage() {
       document.body.removeChild(link);
   };
 
+  const isEndDateBeforeStartDate = useMemo(() => {
+    if (startDate && endDate) {
+      return new Date(endDate) < new Date(startDate);
+    }
+    return false;
+  }, [startDate, endDate]);
+
   return (
     <>
       <PageHeader title="Summary Report" description="Comparative financial standing and category analysis." />
       
       <div className="space-y-6">
         <Card>
-          <CardHeader><CardTitle>Selection Criteria</CardTitle></CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Selection Criteria</CardTitle>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button disabled={!stats || isLoading || isEndDateBeforeStartDate} variant="outline">
+                      <Download className="mr-2 h-4 w-4" />
+                      Download
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportXLSX}>Excel (XLSX)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportCSV}>CSV</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+            </CardHeader>
           <CardContent>
-            <div className="flex justify-between items-end">
-              <div className="flex items-end gap-2">
+            <div className="flex flex-wrap items-end gap-2">
                 <div className="space-y-2">
                   <Label>Start Date</Label>
                   <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-40" />
@@ -413,22 +438,6 @@ export default function SummaryReportPage() {
                  <Button onClick={handleGenerateReport} disabled={isLoading || !startDate || !endDate}>
                     {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />} Generate
                 </Button>
-              </div>
-              <div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button disabled={!stats || isLoading} className="w-auto">
-                      <Download className="mr-2 h-4 w-4" />
-                      Download
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
-                    <DropdownMenuItem onClick={exportXLSX}>Excel (XLSX)</DropdownMenuItem>
-                    <DropdownMenuItem onClick={exportCSV}>CSV</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
             </div>
           </CardContent>
         </Card>
@@ -442,7 +451,15 @@ export default function SummaryReportPage() {
             </Card>
         )}
 
-        {stats && !isLoading && (
+        {isEndDateBeforeStartDate && !isLoading && (
+            <Card className="border-dashed border-destructive">
+                <CardContent className="flex flex-col items-center justify-center py-20 text-destructive-foreground bg-destructive/80">
+                    <p>End date cannot be before the start date.</p>
+                </CardContent>
+            </Card>
+        )}
+
+        {stats && !isLoading && !isEndDateBeforeStartDate && (
           <div className="grid gap-6 md:grid-cols-2">
             <Card className="bg-muted/30">
               <CardHeader><CardTitle className="text-sm uppercase tracking-widest text-muted-foreground">Status at Start ({formatDate(new Date(startDate))})</CardTitle></CardHeader>
@@ -470,7 +487,7 @@ export default function SummaryReportPage() {
                 <div className="space-y-2">
                   {Object.entries(stats.incomeByCategory).length > 0 ? 
                     Object.entries(stats.incomeByCategory).map(([cat, amt]) => (
-                        <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span>{formatCurrency(amt as number)}</span></div>
+                        <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span>{formatCurrency( amt as number)}</span></div>
                     )) : <p className='text-sm text-muted-foreground'>No income recorded in this period.</p>}
                   <div className="flex justify-between pt-2 font-bold text-primary"><span>Total Income:</span><span>{formatCurrency(stats.totalIncomeRange)}</span></div>
                 </div>
@@ -492,7 +509,7 @@ export default function SummaryReportPage() {
           </div>
         )}
 
-        {!stats && !isLoading && (
+        {!stats && !isLoading && !isEndDateBeforeStartDate && (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center py-20 text-muted-foreground">
               <Sparkles className="h-10 w-10 mb-4 opacity-20" />

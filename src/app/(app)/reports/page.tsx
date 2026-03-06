@@ -120,6 +120,10 @@ export default function ReportsPage() {
     const end = endDate ? new Date(endDate) : new Date();
     end.setHours(23, 59, 59, 999);
 
+    if (endDate && (new Date(endDate) < new Date(startDate))) {
+      return [];
+    }
+
     const isWithin = (date: any) => {
       const d = date?.toDate ? date.toDate() : new Date(date);
       return d >= start && d <= end;
@@ -258,6 +262,13 @@ export default function ReportsPage() {
   };
 
   const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading;
+  
+  const isEndDateBeforeStartDate = useMemo(() => {
+    if (startDate && endDate) {
+      return new Date(endDate) < new Date(startDate);
+    }
+    return false;
+  }, [startDate, endDate]);
 
   return (
     <>
@@ -359,13 +370,13 @@ export default function ReportsPage() {
             )}
 
             <div className="flex flex-wrap gap-2 pt-4 border-t">
-              <Button onClick={exportCSV} disabled={filteredData.length === 0} variant="outline" size="sm">
+                <Button onClick={exportCSV} disabled={filteredData.length === 0 || isEndDateBeforeStartDate} variant="outline" size="sm">
                 <TableIcon className="mr-2 h-4 w-4" /> CSV
               </Button>
-              <Button onClick={exportXLSX} disabled={filteredData.length === 0} variant="outline" size="sm">
+              <Button onClick={exportXLSX} disabled={filteredData.length === 0 || isEndDateBeforeStartDate} variant="outline" size="sm">
                 <Download className="mr-2 h-4 w-4" /> Excel
               </Button>
-              <Button onClick={exportPDF} disabled={filteredData.length === 0} size="sm">
+              <Button onClick={exportPDF} disabled={filteredData.length === 0 || isEndDateBeforeStartDate} size="sm">
                 <FileText className="mr-2 h-4 w-4" /> PDF Report
               </Button>
             </div>
@@ -391,6 +402,11 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             {isLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
+                isEndDateBeforeStartDate ? (
+                    <div className="p-10 text-center text-destructive-foreground bg-destructive/80 rounded-md">
+                      End date cannot be before the start date.
+                    </div>
+                ) : (
               <div className="max-h-[500px] overflow-auto border rounded-md">
                 <table className="w-full text-sm">
                   <thead className="bg-muted sticky top-0">
@@ -418,6 +434,7 @@ export default function ReportsPage() {
                   </tbody>
                 </table>
               </div>
+                )
             )}
           </CardContent>
         </Card>
