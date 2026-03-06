@@ -64,5 +64,10 @@ service cloud.firestore {
     match /debug/{userId} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Rule for the trashItems collection
+    match /trashItems/{document=**} {
+      allow read, write: if request.auth != null;
+    }
   }
 }
