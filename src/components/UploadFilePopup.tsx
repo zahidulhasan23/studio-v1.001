@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy } from 'lucide-react';
+import { Copy, Eye } from 'lucide-react';
+import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
 
@@ -32,6 +33,7 @@ export default function UploadFilePopup() {
   const { toast } = useToast();
   const [copyFailedFor, setCopyFailedFor] = useState<string | null>(null);
   const uppyRef = useRef<Uppy | null>(null);
+  const [viewingFile, setViewingFile] = useState<UploadedFile | null>(null);
 
   const uploadHistoryQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -150,51 +152,69 @@ export default function UploadFilePopup() {
       document.body.removeChild(textArea);
     }
   };
+  
+  const handleView = (file: UploadedFile) => {
+    setViewingFile(file);
+  };
 
   return (
-    <div className="space-y-8 p-4">
-      <div id="uppyDashboardPopup"></div>
+    <>
+      <div className="space-y-8 p-4">
+        <div id="uppyDashboardPopup"></div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Upload History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {historyLoading ? (
-            <p>Loading history...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>File Name</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {uploadHistory?.map((file) => (
-                  <TableRow key={file.id}>
-                    <TableCell>{file.uploadedFileName || file.fileName}</TableCell>
-                    <TableCell className="text-right">
-                      {copyFailedFor === file.id ? (
-                        <Input
-                          type="text"
-                          value={file.fileUrl}
-                          readOnly
-                          className="w-full bg-secondary text-secondary-foreground p-2 rounded"
-                        />
-                      ) : (
-                        <Button variant="outline" size="sm" onClick={() => handleCopy(file.fileUrl, file.id)}>
-                          <Copy className="mr-2 h-4 w-4" /> Copy Link
-                        </Button>
-                      )}
-                    </TableCell>
+        <Card>
+          <CardHeader>
+            <CardTitle>Upload History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {historyLoading ? (
+              <p>Loading history...</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>File Name</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                </TableHeader>
+                <TableBody>
+                  {uploadHistory?.map((file) => (
+                    <TableRow key={file.id}>
+                      <TableCell>{file.uploadedFileName || file.fileName}</TableCell>
+                      <TableCell className="text-right space-x-2">
+                        <Button variant="outline" size="sm" onClick={() => handleView(file)}>
+                          <Eye className="mr-2 h-4 w-4" /> View
+                        </Button>
+                        {copyFailedFor === file.id ? (
+                          <Input
+                            type="text"
+                            value={file.fileUrl}
+                            readOnly
+                            className="w-full bg-secondary text-secondary-foreground p-2 rounded"
+                          />
+                        ) : (
+                          <Button variant="outline" size="sm" onClick={() => handleCopy(file.fileUrl, file.id)}>
+                            <Copy className="mr-2 h-4 w-4" /> Copy Link
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {viewingFile && (
+        <ProofViewerDialog
+          isOpen={!!viewingFile}
+          onOpenChange={() => setViewingFile(null)}
+          url={viewingFile.fileUrl}
+          title={viewingFile.uploadedFileName || viewingFile.fileName}
+        />
+      )}
+    </>
   );
 }
