@@ -292,6 +292,7 @@ export default function LiabilitiesPage() {
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[200px]">Lender</TableHead>
+                    <TableHead>Description</TableHead>
                     <TableHead>Taken Date</TableHead>
                     <TableHead>Due Date</TableHead>
                     <TableHead>Last Paid Date</TableHead>
@@ -310,6 +311,7 @@ export default function LiabilitiesPage() {
                         {liability.lenderName}
                         {liability.isPaid && <span className="ml-2 text-green-600 font-normal"> (Paid)</span>}
                       </TableCell>
+                      <TableCell>{liability.description || 'N/A'}</TableCell>
                       <TableCell>{formatDate((liability.takenDate as any).toDate ? (liability.takenDate as any).toDate() : new Date(liability.takenDate as any))}</TableCell>
                       <TableCell>{liability.dueDate ? formatDate((liability.dueDate as any).toDate ? (liability.dueDate as any).toDate() : new Date(liability.dueDate as any)) : 'N/A'}</TableCell>
                       <TableCell>{liability.lastPaidDate ? formatDate((liability.lastPaidDate as any).toDate ? (liability.lastPaidDate as any).toDate() : new Date(liability.lastPaidDate as any)) : '-'}</TableCell>
@@ -336,7 +338,7 @@ export default function LiabilitiesPage() {
                     </TableRow>
                   ))}
                   {filteredAndSortedLiabilities.length === 0 && (
-                    <TableRow><TableCell colSpan={10} className="text-center py-20 text-muted-foreground">No liabilities match your criteria.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={11} className="text-center py-20 text-muted-foreground">No liabilities match your criteria.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
