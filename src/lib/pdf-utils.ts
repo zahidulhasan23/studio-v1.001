@@ -2,6 +2,8 @@ import jsPDF from 'jspdf';
 import { HeadingLine } from '@/lib/types';
 import { amiriRegularBase64 } from './fonts/amiri-regular-base64';
 import { amiriBoldBase64 } from './fonts/amiri-bold-base64';
+import { julyRegularBase64 } from './fonts/july-regular-base64';
+import { julyBoldBase64 } from './fonts/july-bold-base64';
 
 // The problematic import for the custom Times New Roman font has been completely removed.
 // import { timesNewRomanBase64 } from './fonts/times-new-roman-base64';
@@ -17,6 +19,18 @@ export const registerFonts = (doc: jsPDF) => {
   if (amiriBoldBase64) {
     doc.addFileToVFS('Amiri-Bold.ttf', amiriBoldBase64);
     doc.addFont('Amiri-Bold.ttf', 'Amiri', 'bold');
+  }
+
+  // Register July Regular
+  if (julyRegularBase64) {
+    doc.addFileToVFS('July-Regular.ttf', julyRegularBase64);
+    doc.addFont('July-Regular.ttf', 'July', 'normal');
+  }
+
+  // Register July Bold
+  if (julyBoldBase64) {
+    doc.addFileToVFS('July-Bold.ttf', julyBoldBase64);
+    doc.addFont('July-Bold.ttf', 'July', 'bold');
   }
 };
 

@@ -224,6 +224,116 @@ export default function SummaryReportPage() {
     }
   };
 
+    const exportBanglaPDF = () => {
+        if (!stats) return;
+
+        const headingFontSize = currentOrg?.pdfFontSizes?.headingFontSize || 12;
+        const bodyFontSize = currentOrg?.pdfFontSizes?.bodyFontSize || 10;
+
+        const doc = new jsPDF();
+        registerFonts(doc);
+
+        let nextY = 15;
+        if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
+            nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15, true);
+        } else {
+            doc.setFont('July', 'bold');
+            doc.setFontSize(18);
+            doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
+            nextY = 25;
+        }
+
+        doc.setFont('July', 'normal');
+        doc.setFontSize(14).text(' التنفيذي', 105, nextY + 10, { align: 'center' });
+        doc.setFontSize(bodyFontSize).text(` সময়কাল: ${startDate} থেকে ${endDate}`, 105, nextY + 16, { align: 'center' });
+        doc.setFont('July', 'bold').setFontSize(bodyFontSize).text(`প্রস্তুত হয়েছে: ${new Date().toLocaleDateString()}`, 105, nextY + 22, { align: 'center' });
+
+        doc.setFontSize(headingFontSize).text('১. সময়কাল কার্যক্রম', 14, nextY + 30);
+
+        const incomeRows: any[] = Object.entries(stats.incomeByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number, true)]);
+        incomeRows.push(['মোট আয়', formatCurrency(stats.totalIncomeRange, true)]);
+
+        autoTable(doc, {
+            startY: nextY + 35,
+            head: [['আয় খাত', 'টাকার পরিমাণ']],
+            body: incomeRows,
+            theme: 'striped',
+            styles: {
+                font: 'July',
+                textColor: '#000000',
+            },
+            headStyles: {
+                fillColor: '#D3D3D3',
+                font: 'July',
+            },
+            didParseCell: function (data) {
+                if (data.row.index === incomeRows.length - 1) {
+                    data.cell.styles.fontStyle = 'bold';
+                }
+            }
+        });
+
+        const expY = (doc as any).lastAutoTable.finalY + 10;
+        const expenseRows: any[] = Object.entries(stats.expenseByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number, true)]);
+        expenseRows.push(['মোট ব্যয়', formatCurrency(stats.totalExpenseRange, true)]);
+
+        autoTable(doc, {
+            startY: expY,
+            head: [['ব্যয় খাত', 'টাকার পরিমাণ']],
+            body: expenseRows,
+            theme: 'striped',
+            styles: {
+                font: 'July',
+                textColor: '#000000',
+            },
+            headStyles: {
+                fillColor: '#D3D3D3',
+                font: 'July',
+            },
+            didParseCell: function (data) {
+                if (data.row.index === expenseRows.length - 1) {
+                    data.cell.styles.fontStyle = 'bold';
+                }
+            }
+        });
+
+        const activityY = (doc as any).lastAutoTable.finalY + 15;
+        doc.setFontSize(headingFontSize).text('২. শুরুর তারিখের আর্থিক অবস্থা', 14, activityY);
+        const startTable = [
+            ['হাতে নগদ', formatCurrency(stats.before.cash, true)],
+            ['নেট ব্যাংক ব্যালেন্স', formatCurrency(stats.before.bank, true)],
+            ['মোট তারল্য (নগদ + ব্যাংক)', formatCurrency(stats.before.total, true)],
+            ['নেট দায়', formatCurrency(stats.before.liability, true)],
+        ];
+        autoTable(doc, {
+            startY: activityY + 5,
+            body: startTable,
+            styles: {
+                font: 'July',
+                textColor: '#000000',
+            },
+        });
+
+        const endY = (doc as any).lastAutoTable.finalY + 15;
+        doc.setFontSize(headingFontSize).text('৩. শেষ তারিখের আর্থিক অবস্থা', 14, endY);
+        const endTable = [
+            ['হাতে নগদ', formatCurrency(stats.after.cash, true)],
+            ['নেট ব্যাংক ব্যালেন্স', formatCurrency(stats.after.bank, true)],
+            ['মোট তারল্য (নগদ + ব্যাংক)', formatCurrency(stats.after.total, true)],
+            ['নেট দায়', formatCurrency(stats.after.liability, true)],
+        ];
+        autoTable(doc, {
+            startY: endY + 5,
+            body: endTable,
+            styles: {
+                font: 'July',
+                textColor: '#000000',
+            },
+        });
+
+        doc.save(`সারসংক্ষেপ_রিপোর্ট_${startDate}_থেকে_${endDate}.pdf`);
+    };
+
   const exportPDF = () => {
     if (!stats) return;
 
@@ -420,6 +530,7 @@ export default function SummaryReportPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportBanglaPDF}>Bangla PDF</DropdownMenuItem>
                     <DropdownMenuItem onClick={exportXLSX}>Excel (XLSX)</DropdownMenuItem>
                     <DropdownMenuItem onClick={exportCSV}>CSV</DropdownMenuItem>
                   </DropdownMenuContent>
