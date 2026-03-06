@@ -1,8 +1,8 @@
 'use client';
 
 import { PageHeader } from '@/components/page-header';
-import React, { useEffect, useState } from 'react';
-import Uppy from '@uppy/core';
+import React, { useEffect, useState, useRef } from 'react';
+import Uppy, { UppyFile } from '@uppy/core';
 import Dashboard from '@uppy/dashboard';
 import ImageKitUppyPlugin from 'imagekit-uppy-plugin';
 import '@uppy/core/css/style.min.css';
@@ -16,10 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Copy } from 'lucide-react';
 
+const NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
+
 interface UploadedFile {
   id: string;
-  fileName?: string; // Optional: original file name
-  uploadedFileName?: string; // The renamed file name from ImageKit
+  fileName?: string;
+  uploadedFileName?: string;
   fileUrl: string;
   thumbnailUrl: string;
   uploadedAt: Timestamp;
@@ -30,6 +32,7 @@ export default function UploadFilePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [copyFailedFor, setCopyFailedFor] = useState<string | null>(null);
+  const uppyRef = useRef<Uppy | null>(null);
 
   const uploadHistoryQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
@@ -43,11 +46,20 @@ export default function UploadFilePage() {
   const { data: uploadHistory, isLoading: historyLoading } = useCollection<UploadedFile>(uploadHistoryQuery);
 
   useEffect(() => {
+    if (uppyRef.current) return;
+
+    if (!NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY) {
+        console.error("ImageKit public key is not configured. Please check your .env file.");
+        return;
+    }
+
     const uppy = new Uppy({
-        autoProceed: false,
-        restrictions: {
-            allowedFileTypes: ['image/*', 'application/pdf', 'application/x-pdf', 'application/acrobat', 'applications/vnd.pdf', 'text/pdf', 'text/x-pdf'],
-        },
+      debug: true,
+      autoProceed: false,
+      restrictions: {
+        maxFileSize: 50000000, // 50 MB
+        allowedFileTypes: ['image/*', 'application/pdf'],
+      },
     })
       .use(Dashboard, {
         inline: true,
@@ -65,44 +77,40 @@ export default function UploadFilePage() {
       .use(ImageKitUppyPlugin, {
         id: 'ImageKit',
         authenticationEndpoint: '/api/imagekit-auth',
-        publicKey: 'public_fCwdh24Q+3XsC//9vKRZqGnuYJY=',
-        metaFields: [
-          'useUniqueFileName',
-          'tags',
-          'folder',
-          'isPrivateFile',
-          'customCoordinates',
-          'responseFields',
-        ],
+        publicKey: NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY,
+        metaFields: ['name', 'folder'],
       });
 
-    uppy.on('complete', (result) => {
-      if (firestore && userData?.organizationId && result.successful && result.successful.length > 0) {
-        const historyCollection = collection(firestore, `organizations/${userData.organizationId}/upload_history`);
-        result.successful.forEach(file => {
-          const fileData = {
-            fileName: file.name,
-            uploadedFileName: file.response?.body?.name,
-            fileUrl: file.uploadURL,
-            uploadedAt: Timestamp.now(),
-            thumbnailUrl: file.response?.body?.thumbnailUrl
-          };
-          addDoc(historyCollection, fileData);
-        });
-      }
-    });
+      uppy.on('complete', (result) => {
+        if (firestore && userData?.organizationId && result.successful.length > 0) {
+          const historyCollection = collection(firestore, `organizations/${userData.organizationId}/upload_history`);
+          result.successful.forEach((file: UppyFile<any, any>) => {
+            const fileData = {
+              fileName: file.name,
+              uploadedFileName: file.response?.body?.name ?? file.name,
+              fileUrl: file.uploadURL ?? '',
+              thumbnailUrl: file.response?.body?.thumbnailUrl ?? '',
+              uploadedAt: Timestamp.now(),
+            };
+            addDoc(historyCollection, fileData);
+          });
+        }
+      });
+  
+      uppy.on('upload-error', (file, error, response) => {
+          console.error('Upload error:', { file, error, response });
+          toast({
+              title: 'Upload Failed',
+              description: `File ${file?.name} could not be uploaded. ${error.message}` ,
+              variant: 'destructive',
+          });
+      });
 
-    uppy.on('upload-error', (file, error, response) => {
-        console.error('Upload error:', { file, error, response });
-        toast({
-            title: 'Upload Failed',
-            description: `File ${file?.name} could not be uploaded. ${error.message}`,
-            variant: 'destructive',
-        });
-    });
+    uppyRef.current = uppy;
 
     return () => {
       uppy.destroy();
+      uppyRef.current = null;
     };
   }, [firestore, userData, toast]);
 
