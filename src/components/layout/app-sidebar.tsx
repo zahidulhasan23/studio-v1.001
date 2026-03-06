@@ -68,6 +68,7 @@ const navItems = [
     { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', isDefault: false },
     { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
     { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
+    { href: '/ledger', icon: ScrollText, label: 'Ledger', isDefault: true },
     { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
     { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
     { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
@@ -360,7 +361,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.6.9 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.7.0 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
