@@ -238,7 +238,7 @@ export default function DashboardPage() {
       <div className="space-y-6">
         {/* Top Stats - Responsive Grid */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lifetime Income</CardTitle>
               <TrendingUp className="h-4 w-4 text-primary" />
@@ -247,7 +247,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.lifetimeIncome)}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lifetime Expenses</CardTitle>
               <TrendingDown className="h-4 w-4 text-destructive" />
@@ -256,7 +256,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-bold text-destructive" suppressHydrationWarning>{formatCurrency(stats.lifetimeExpenses)}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{new Date().getFullYear()} Income</CardTitle>
               <Calendar className="h-4 w-4 text-primary" />
@@ -265,7 +265,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.yearIncome)}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{new Date().getFullYear()} Expenses</CardTitle>
               <Calendar className="h-4 w-4 text-destructive" />
@@ -278,7 +278,7 @@ export default function DashboardPage() {
 
         {/* Liquidity Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="bg-orange-50/50">
+          <Card className="bg-orange-50/50 transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-orange-600">Net Liability</CardTitle>
               <Scale className="h-4 w-4 text-orange-600" />
@@ -287,7 +287,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-bold text-orange-700" suppressHydrationWarning>{formatCurrency(stats.netLiability)}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs uppercase font-bold tracking-wider">Cash in Hand</CardDescription>
               <CardTitle className="text-xl font-bold flex items-center justify-between">
@@ -300,7 +300,7 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
           </Card>
-          <Card>
+          <Card className="transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bank Balance</CardTitle>
               <Landmark className="h-4 w-4 text-muted-foreground" />
@@ -309,7 +309,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-bold" suppressHydrationWarning>{formatCurrency(stats.bankBalance)}</div>
             </CardContent>
           </Card>
-          <Card className="bg-primary/5">
+          <Card className="bg-primary/5 transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-primary">Total Liquidity</CardTitle>
               <DollarSign className="h-4 w-4 text-primary" />
@@ -323,7 +323,7 @@ export default function DashboardPage() {
 
         {/* Charts and Tables */}
         <div className="grid gap-4 lg:grid-cols-7">
-          <Card className="lg:col-span-4 overflow-hidden">
+          <Card className="lg:col-span-4 overflow-hidden transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader>
               <CardTitle>Income vs Expenses Trend</CardTitle>
               <CardDescription>Monthly overview for {new Date().getFullYear()}</CardDescription>
@@ -351,7 +351,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-3">
+          <Card className="lg:col-span-3 transition duration-300 hover:shadow-lg cursor-default">
             <CardHeader>
               <CardTitle>Recent Transactions</CardTitle>
               <CardDescription>Latest financial activities.</CardDescription>
