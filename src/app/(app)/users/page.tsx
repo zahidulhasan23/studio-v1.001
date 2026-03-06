@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -16,7 +15,7 @@ import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { createUser } from '@/app/actions/add-user';
+import { createUser, updateUserPassword } from '@/app/actions/add-user';
 import {
   Dialog,
   DialogContent,
@@ -64,7 +63,7 @@ const memberFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   email: z.string().email('Invalid email address.'),
   role: z.enum(['Admin', 'Contributor', 'Viewer']),
-  password: z.string().min(6, 'Password must be at least 6 characters.').optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters.').optional().or(z.literal('')),
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
@@ -90,19 +89,20 @@ export default function UsersPage() {
     if (!firestore || !userData?.organizationId) return null;
     return collection(firestore, 'users');
   }, [firestore, userData]);
-  const { data: users, isLoading: usersLoading, forceRefetch } = useCollection<UserProfile>(usersQuery);
+  const { data: users, isLoading: usersLoading } = useCollection<UserProfile>(usersQuery);
 
   const loading = userLoading || (!!user && !userData) || usersLoading;
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
   const canManageUsers = userData?.role === 'Admin';
 
   const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
+
   const handleDelete = async () => {
     if (!firestore || !deleteTargetId) return;
     try {
         await deleteDoc(doc(firestore, 'users', deleteTargetId));
         toast({ title: 'User removed' });
-        forceRefetch();
+        window.location.reload();
     } catch (error: any) {
         toast({ title: 'Error removing user', description: error.message, variant: 'destructive' });
     }
@@ -136,20 +136,29 @@ export default function UsersPage() {
             await updateDoc(orgDocRef, { [`members.${result.uid}`]: values.role });
         }
         toast({ title: 'User Created', description: 'They can now log in with the password you set.' });
-        forceRefetch();
-        setIsDialogOpen(false);
+        window.location.reload();
       } else {
         toast({ title: 'Creation Failed', description: result.error, variant: 'destructive' });
       }
     } else if (selectedUser && firestore) {
-      try {
-        await updateDoc(doc(firestore, 'users', selectedUser.id), { role: values.role });
-        toast({ title: 'Profile updated' });
-        forceRefetch();
-        setIsDialogOpen(false);
-      } catch (error: any) {
-          toast({ title: 'Error updating profile', description: error.message, variant: 'destructive' });
-      }
+        try {
+            const { password, ...dataToUpdate } = values;
+            
+            if (password) {
+                const passUpdateResult = await updateUserPassword(selectedUser.id, password);
+                if (!passUpdateResult.success) {
+                    toast({ title: 'Password Update Failed', description: passUpdateResult.error, variant: 'destructive' });
+                    setIsSubmitting(false);
+                    return;
+                }
+            }
+            
+            await updateDoc(doc(firestore, 'users', selectedUser.id), dataToUpdate);
+            toast({ title: 'Profile updated' });
+            window.location.reload();
+        } catch (error: any) {
+            toast({ title: 'Error updating profile', description: error.message, variant: 'destructive' });
+        }
     }
     setIsSubmitting(false);
   };
@@ -211,14 +220,14 @@ export default function UsersPage() {
                             <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedUser(u); form.reset({ name: u.name, email: u.email, role: u.role }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit Role</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedUser(u); form.reset({ name: u.name, email: u.email, role: u.role, password: '' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit User</DropdownMenuItem>
                                 <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(u.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                             </DropdownMenuContent>
                             </DropdownMenu>
                         )}
                         </TableCell>
                     </TableRow>
-                    ))}
+                ))}
                 </TableBody>
                 </Table>
             )}
@@ -228,22 +237,81 @@ export default function UsersPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{dialogMode === 'add' ? 'Add New Member' : 'Edit User Role'}</DialogTitle>
+            <DialogTitle>{dialogMode === 'add' ? 'Add New Member' : 'Edit User'}</DialogTitle>
             <DialogDescription>
               {dialogMode === 'add'
                 ? 'Create a new user and assign them a role.'
-                : 'Modify the role of an existing user.'}
+                : 'Modify the details of an existing user.'}
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-             <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} disabled={dialogMode==='edit'} /></FormControl><FormMessage /></FormItem> )} />
-             <FormField control={form.control} name="email" render={({ field }) => ( <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} disabled={dialogMode==='edit'} /></FormControl><FormMessage /></FormItem> )} />
-            {dialogMode === 'add' && (
-                <FormField control={form.control} name="password" render={({ field }) => ( <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
-            )}
-              <FormField control={form.control} name="role" render={({ field }) => ( <FormItem><FormLabel>Role</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Admin">Admin</SelectItem><SelectItem value="Contributor">Contributor</SelectItem><SelectItem value="Viewer">Viewer</SelectItem></SelectContent></Select></FormItem> )} />
-              <DialogFooter><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save Changes'}</Button></DialogFooter>
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input type="email" {...field} disabled={dialogMode === 'edit'} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" {...field} placeholder={dialogMode === 'edit' ? 'Leave blank to keep current password' : ''} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Role</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Admin">Admin</SelectItem>
+                        <SelectItem value="Contributor">Contributor</SelectItem>
+                        <SelectItem value="Viewer">Viewer</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="animate-spin" /> : 'Save Changes'}
+                </Button>
+              </DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -251,8 +319,14 @@ export default function UsersPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Remove User?</AlertDialogTitle><AlertDialogDescription>This will permanently remove the user from your organization and revoke their access.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove User?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently remove the user from your organization and revoke their access.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>

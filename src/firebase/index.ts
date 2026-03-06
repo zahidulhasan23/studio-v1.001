@@ -11,4 +11,3 @@ export * from './auth/use-user';
 export * from './auth/use-is-global-admin';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
-export * from './firestore/use-document';

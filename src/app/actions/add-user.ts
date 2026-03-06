@@ -1,29 +1,56 @@
-
 'use server';
 
 import { getAuth } from 'firebase-admin/auth';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 
-const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY as string);
+let adminApp: App;
 
 if (!getApps().length) {
-  initializeApp({ credential: cert(serviceAccount) });
+  // The GCLOUD_PROJECT environment variable is a reliable indicator of a Google Cloud environment,
+  // including Firebase App Hosting.
+  if (process.env.GCLOUD_PROJECT) {
+    // In a Google Cloud environment, the SDK automatically discovers credentials.
+    adminApp = initializeApp();
+  } else {
+    // For local development, use the service account key from the environment variable.
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+      throw new Error('Firebase Admin SDK Service Account Key is not set. Please set the FIREBASE_SERVICE_ACCOUNT_KEY environment variable for local development.');
+    }
+    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+    adminApp = initializeApp({
+      credential: cert(serviceAccount),
+    });
+  }
+} else {
+  adminApp = getApps()[0];
 }
+
+const adminAuth = getAuth(adminApp);
 
 export async function createUser(email: string, name: string, password: string) {
   try {
-    const userRecord = await getAuth().createUser({
+    const userRecord = await adminAuth.createUser({
       email,
       password,
       displayName: name,
-      emailVerified: true, // You might want to set this to false and have a verification flow
+      emailVerified: true,
     });
     return { success: true, uid: userRecord.uid };
   } catch (error: any) {
-    // Provide a more specific error message if the user already exists
     if (error.code === 'auth/email-already-exists') {
         return { success: false, error: 'A user with this email address already exists.' };
     }
+    console.error('Error creating user:', error);
     return { success: false, error: error.message };
   }
+}
+
+export async function updateUserPassword(uid: string, password: string) {
+    try {
+        await adminAuth.updateUser(uid, { password });
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error updating password:', error);
+        return { success: false, error: error.message };
+    }
 }
