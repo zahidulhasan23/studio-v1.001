@@ -77,7 +77,6 @@ import {
   orderBy,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   Timestamp,
   increment,
@@ -86,7 +85,7 @@ import type { BankAccount, BankTransaction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
-import { recordAuditLog } from '@/lib/audit-utils';
+import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
 
 const accountFormSchema = z.object({
   accountName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -159,7 +158,7 @@ export default function BankTransactionsPage() {
 
   const filteredAccounts = useMemo(() => {
     if (!accounts) return [];
-    return accounts.filter(acc => !acc.accountName.toLowerCase().includes('cash'));
+    return accounts.filter(acc => !acc.isTrashed && !acc.accountName.toLowerCase().includes('cash'));
   }, [accounts]);
 
   const txQuery = useMemoFirebase(() => {
@@ -174,9 +173,10 @@ export default function BankTransactionsPage() {
 
   const filteredTransactions = useMemo(() => {
     if (!transactions) return [];
-    if (!searchTerm) return transactions;
+    const activeTransactions = transactions.filter(t => !t.isTrashed);
+    if (!searchTerm) return activeTransactions;
     const lower = searchTerm.toLowerCase();
-    return transactions.filter(t => 
+    return activeTransactions.filter(t => 
       t.description.toLowerCase().includes(lower) || 
       t.type.toLowerCase().includes(lower)
     );
@@ -301,51 +301,65 @@ export default function BankTransactionsPage() {
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
+    const orgId = userData.organizationId;
 
     if (deleteTarget.type === 'tx') {
       const { id, amount, accId, txType, description } = deleteTarget;
-      deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankTransactions`, id)).then(() => {
-        const bankAccRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, accId!);
-        const val = amount!;
+      try {
+        await moveToTrash(firestore, `organizations/${orgId}/bankTransactions`, id);
 
-        if (txType === 'Deposit') {
-          updateDoc(bankAccRef, { currentBalance: increment(-val) });
-        } else if (txType === 'Withdraw') {
-          updateDoc(bankAccRef, { currentBalance: increment(val) });
-        } else if (txType === 'Charges') {
-          updateDoc(bankAccRef, { currentBalance: increment(val) });
-        } else if (txType === 'Profit') {
-          updateDoc(bankAccRef, { currentBalance: increment(-val) });
+        const bankAccRef = doc(firestore, `organizations/${orgId}/bankAccounts`, accId!);
+        const val = amount!;
+        let incrementValue = 0;
+
+        if (txType === 'Deposit' || txType === 'Profit') {
+            incrementValue = -val;
+        } else if (txType === 'Withdraw' || txType === 'Charges') {
+            incrementValue = val;
         }
 
-        recordAuditLog(firestore, userData.organizationId, {
+        if (incrementValue !== 0) {
+           await updateDoc(bankAccRef, { currentBalance: increment(incrementValue) });
+        }
+
+        await recordAuditLog(firestore, orgId, {
           userId: user.uid,
           userName: userData.name || user.email || 'Admin',
           action: 'Delete',
           entityType: 'BankTransaction',
           entityId: id,
-          details: `Deleted bank transaction: ${description}`
+          details: `Moved bank transaction to trash: ${description}`
         });
 
-        toast({ title: 'Transaction removed' });
-      });
+        toast({ title: 'Transaction moved to trash' });
+      } catch (error) {
+        console.error("Error moving transaction to trash:", error);
+        toast({ title: "Error", description: "Could not move transaction to trash.", variant: "destructive" });
+      } finally {
+        setIsDeleteDialogOpen(false);
+      }
     } else {
-      deleteDoc(doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, deleteTarget.id))
-        .then(() => {
-          recordAuditLog(firestore, userData.organizationId, {
-            userId: user.uid,
-            userName: userData.name || user.email || 'Admin',
-            action: 'Delete',
-            entityType: 'BankAccount',
-            entityId: deleteTarget.id,
-            details: `Removed bank account.`
-          });
-          toast({ title: 'Account removed' });
+      const { id } = deleteTarget;
+      try {
+        await moveToTrash(firestore, `organizations/${orgId}/bankAccounts`, id);
+        await recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'BankAccount',
+          entityId: id,
+          details: `Moved bank account to trash.`
         });
+        toast({ title: 'Account moved to trash' });
+      } catch (error) {
+        console.error("Error moving account to trash:", error);
+        toast({ title: "Error", description: "Could not move account to trash.", variant: "destructive" });
+      } finally {
+        setIsDeleteDialogOpen(false);
+      }
     }
-    setIsDeleteDialogOpen(false);
   };
   
   const handleOpenEditTx = (tx: BankTransaction) => {
@@ -555,8 +569,16 @@ export default function BankTransactionsPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>This action will reverse any bank balance changes made by this transaction.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will move the {deleteTarget?.type === 'tx' ? 'transaction' : 'account'} to the trash. For transactions, bank balances will be adjusted accordingly. This can be restored within 30 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>

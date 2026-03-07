@@ -78,7 +78,6 @@ import {
   query,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   Timestamp,
   orderBy,
@@ -87,6 +86,7 @@ import type { Student, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
+import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
 
 const studentFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -144,7 +144,7 @@ export default function StudentFeesPage() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState<number | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Income | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ type: 'student' | 'payment', id: string, amount?: number } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'student' | 'payment', id: string, amount?: number, name?: string } | null>(null);
   
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Active');
@@ -194,7 +194,7 @@ export default function StudentFeesPage() {
   const { activeStudents, uniqueClasses } = useMemo(() => {
     if (!allStudents) return { activeStudents: [], uniqueClasses: [] };
     
-    const studentsInYear = allStudents.filter(d => d.type === 'Student' && d.activeYears?.includes(selectedYear));
+    const studentsInYear = allStudents.filter(d => !d.isTrashed && d.type === 'Student' && d.activeYears?.includes(selectedYear));
     const classes = ['All', ...new Set(studentsInYear.map(s => s.className).filter(Boolean) as string[])];
 
     let filtered = studentsInYear;
@@ -215,7 +215,7 @@ export default function StudentFeesPage() {
     );
     const latestStudentRecords = new Map<string, Student>();
     allStudents
-      .filter(s => s.type === 'Student')
+      .filter(s => s.type === 'Student' && !s.isTrashed)
       .forEach(student => {
         const key = `${student.name}|${student.fatherName || ''}`;
         const existing = latestStudentRecords.get(key);
@@ -265,7 +265,7 @@ export default function StudentFeesPage() {
       })
       .map((student) => {
           const row: any = { student, months: Array(12).fill(null), total: 0 };
-          const studentDonations = allIncome?.filter((d) => d.donorId === student.id) || [];
+          const studentDonations = allIncome?.filter((d) => !d.isTrashed && d.donorId === student.id) || [];
   
           studentDonations.forEach((donation) => {
             const match = donation.description?.match(/\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/);
@@ -328,18 +328,28 @@ export default function StudentFeesPage() {
   };
 
   const onStudentSubmit = (values: StudentFormValues) => {
-    if (!firestore || !userData?.organizationId) return;
+    if (!firestore || !userData?.organizationId || !user) return;
+    const orgId = userData.organizationId;
 
     if (dialogMode === 'add') {
       const studentData = {
         ...values,
         monthlyAmount: Number(values.monthlyAmount) || 0,
-        organizationId: userData.organizationId,
+        organizationId: orgId,
         type: 'Student' as const,
         activeYears: [selectedYear],
+        userId: user.uid,
       };
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), studentData)
-        .then(() => {
+      addDoc(collection(firestore, `organizations/${orgId}/donors`), studentData)
+        .then((docRef) => {
+          recordAuditLog(firestore, orgId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'Student',
+            entityId: docRef.id,
+            details: `Added student: ${values.name} (Fee: ${formatCurrency(studentData.monthlyAmount)})`
+          });
           toast({ title: 'Student added' });
           setIsStudentDialogOpen(false);
         });
@@ -348,39 +358,70 @@ export default function StudentFeesPage() {
         ...values,
         monthlyAmount: Number(values.monthlyAmount) || 0,
       };
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedStudent.id);
+      const docRef = doc(firestore, `organizations/${orgId}/donors`, selectedStudent.id);
       updateDoc(docRef, studentData)
         .then(() => {
+           recordAuditLog(firestore, orgId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'Student',
+            entityId: selectedStudent.id,
+            details: `Updated student info: ${values.name}`
+          });
           toast({ title: 'Student updated' });
           setIsStudentDialogOpen(false);
         });
     }
   };
 
-  const confirmDelete = (type: 'student' | 'payment', id: string, amount?: number) => {
-    setDeleteTarget({ type, id, amount });
+  const confirmDelete = (type: 'student' | 'payment', id: string, amount?: number, name?: string) => {
+    setDeleteTarget({ type, id, amount, name });
     setIsDeleteDialogOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!firestore || !userData?.organizationId || !deleteTarget) return;
+  const handleDelete = async () => {
+    if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
 
-    if (deleteTarget.type === 'student') {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, deleteTarget.id);
-      deleteDoc(docRef).then(() => toast({ title: 'Student deleted' }));
-    } else {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
-      deleteDoc(docRef)
-        .then(() => {
-          toast({ title: 'Payment removed' });
-          setIsViewPaymentOpen(false);
+    const { type, id, amount, name } = deleteTarget;
+    const orgId = userData.organizationId;
+
+    try {
+      if (type === 'student') {
+        await moveToTrash(firestore, `organizations/${orgId}/donors`, id);
+        await recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'Student',
+          entityId: id,
+          details: `Moved student to trash: ${name}`
         });
+        toast({ title: 'Student moved to trash' });
+      } else {
+        await moveToTrash(firestore, `organizations/${orgId}/income`, id);
+        await recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'Income',
+          entityId: id,
+          details: `Moved fee payment to trash: ${formatCurrency(amount || 0)} for ${name}`
+        });
+        toast({ title: 'Fee payment moved to trash' });
+        setIsViewPaymentOpen(false);
+      }
+    } catch (error) {
+      console.error("Error moving to trash:", error);
+      toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
+    } finally {
+      setIsDeleteDialogOpen(false);
     }
-    setIsDeleteDialogOpen(false);
   };
 
   const handleImport = () => {
-    if (!firestore || !userData?.organizationId || !allStudents || selectedImportIds.length === 0) return;
+    if (!firestore || !userData?.organizationId || !allStudents || selectedImportIds.length === 0 || !user) return;
+    const orgId = userData.organizationId;
 
     const studentsToImport = allStudents.filter(student => selectedImportIds.includes(student.id));
 
@@ -403,14 +444,23 @@ export default function StudentFeesPage() {
         studentId: '',
         activeYears: [selectedYear],
         type: 'Student' as const,
-        organizationId: userData.organizationId,
+        organizationId: orgId,
         status: 'Active',
+        userId: user.uid,
       };
 
-      return addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), newStudentData);
+      return addDoc(collection(firestore, `organizations/${orgId}/donors`), newStudentData);
     });
 
-    Promise.all(promises).then(() => {
+    Promise.all(promises).then((docs) => {
+      recordAuditLog(firestore, orgId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Create',
+        entityType: 'Student',
+        entityId: 'Multiple',
+        details: `Imported ${docs.length} students to ${selectedYear}`
+      });
       toast({ title: 'Students imported' });
       setIsImportDialogOpen(false);
       setSelectedImportIds([]);
@@ -454,6 +504,7 @@ export default function StudentFeesPage() {
 
   const onPaymentSubmit = (values: PaymentFormValues) => {
     if (!firestore || !userData?.organizationId || !user || !selectedStudent || selectedMonthIndex === null) return;
+    const orgId = userData.organizationId;
 
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
     const amountNum = (Number(values.amount) || 0) + (Number(values.others) || 0);
@@ -473,7 +524,7 @@ export default function StudentFeesPage() {
       date: Timestamp.fromDate(new Date(values.date)),
       description: description,
       category: 'Student Fees',
-      organizationId: userData.organizationId,
+      organizationId: orgId,
       userId: user.uid,
       donorId: selectedStudent.id,
       bankAccountId: cashAccount?.id || '',
@@ -481,14 +532,30 @@ export default function StudentFeesPage() {
     };
 
     if (paymentDialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/income`), incomeData)
-        .then(() => {
+      addDoc(collection(firestore, `organizations/${orgId}/income`), incomeData)
+        .then((docRef) => {
+          recordAuditLog(firestore, orgId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Create',
+            entityType: 'Income',
+            entityId: docRef.id,
+            details: `Recorded fee from ${selectedStudent.name}: ${formatCurrency(amountNum)}`
+          });
           toast({ title: 'Fee recorded' });
           setIsPaymentDialogOpen(false);
         });
     } else if (viewingPayment) {
-      updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id), incomeData)
+      updateDoc(doc(firestore, `organizations/${orgId}/income`, viewingPayment.id), incomeData)
         .then(() => {
+          recordAuditLog(firestore, orgId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Update',
+            entityType: 'Income',
+            entityId: viewingPayment.id,
+            details: `Updated fee for ${selectedStudent.name}: ${formatCurrency(amountNum)}`
+          });
           toast({ title: 'Fee updated' });
           setIsPaymentDialogOpen(false);
         });
@@ -663,7 +730,7 @@ export default function StudentFeesPage() {
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => handleOpenEditStudent(row.student)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id, undefined, row.student.name)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -704,7 +771,7 @@ export default function StudentFeesPage() {
               )}
               <div className="grid grid-cols-2 gap-2 pt-4">
                 <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
-                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
+                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, selectedStudent?.name)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
               </div>
             </div>
           )}
@@ -930,11 +997,13 @@ export default function StudentFeesPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'student' ? 'student and all their history' : 'fee record'}. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>
+              This action will move the {deleteTarget?.type === 'student' ? 'student' : 'fee record'} to the trash. It can be restored within 30 days.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
