@@ -101,7 +101,7 @@ export default function TrashPage() {
     setIsRestting(true);
     try {
       const toRestore = trashItems?.filter(i => selectedIds.includes(i.id)) || [];
-      await Promise.all(toRestore.map(i => restoreFromTrash(firestore, i.id, i.originalPath, i.data)));
+      await Promise.all(toRestore.map(i => restoreFromTrash(firestore, i.id, i.originalPath, { ...i.data })));
       toast({ title: 'Items Restored', description: `${selectedIds.length} items have been moved back.` });
       setSelectedIds([]);
     } catch (err) {
@@ -128,7 +128,7 @@ export default function TrashPage() {
 
   const getItemDisplayName = (item: TrashItem) => {
     const d = item.data;
-    return d.description || d.name || d.lenderName || d.donorName || d.accountName || d.studentId || item.id;
+    return d.name || d.lenderName || d.donorName || d.accountName || d.studentId || d.description || item.id;
   };
 
   return (

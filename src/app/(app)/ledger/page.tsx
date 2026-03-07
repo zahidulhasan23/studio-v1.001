@@ -15,10 +15,35 @@ import {
 import { Loader2, Eye } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment } from '@/lib/types';
+import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+// Robust date parsing function
+const toDate = (timestamp: any): Date | null => {
+  if (!timestamp) return null;
+  // Firestore Timestamp object
+  if (timestamp.toDate) return timestamp.toDate();
+  // Plain object from Firestore (after serialization, e.g., in testing)
+  if (typeof timestamp.seconds === 'number' && typeof timestamp.nanoseconds === 'number') {
+    return new Date(timestamp.seconds * 1000);
+  }
+  // ISO string
+  if (typeof timestamp === 'string') {
+    const date = new Date(timestamp);
+    // Check if the date is valid
+    if (!isNaN(date.getTime())) {
+      return date;
+    }
+  }
+  // Milliseconds number
+  if (typeof timestamp === 'number') {
+    return new Date(timestamp);
+  }
+  // If all else fails
+  return null;
+};
 
 const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc' | 'desc' = 'desc') => {
   const { userData } = useUser();
@@ -54,44 +79,93 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
     return query(collection(firestore, `organizations/${userData.organizationId}/liabilityPayments`));
   }, [firestore, userData?.organizationId]);
 
+  const donorsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/donors`));
+  }, [firestore, userData?.organizationId]);
+
   const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: bankTxData, isLoading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilitiesData, isLoading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
   const { data: liabilityPaymentsData, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(liabilityPaymentsQuery);
+  const { data: donorsData, isLoading: donorsLoading } = useCollection<Student>(donorsQuery);
 
   const ledgerData = useMemo(() => {
-    const isLoading = incomeLoading || expenseLoading || bankTxLoading || bankLoading || liabilitiesLoading || paymentsLoading;
-    if (isLoading || !bankData || !incomeData || !expenseData || !bankTxData || !liabilitiesData || !liabilityPaymentsData) {
+    const isLoading = incomeLoading || expenseLoading || bankTxLoading || bankLoading || liabilitiesLoading || paymentsLoading || donorsLoading;
+    if (isLoading || !bankData || !incomeData || !expenseData || !bankTxData || !liabilitiesData || !liabilityPaymentsData || !donorsData) {
       return { transactions: [], isLoading: true };
     }
 
-    const cashAcc = bankData.find(b => b.accountName.toLowerCase().includes('cash') || b.bankName.toLowerCase().includes('physical'));
-    const liabilitiesById = new Map(liabilitiesData.map(l => [l.id, l]));
+    const filteredIncome = incomeData.filter(t => !t.isTrashed);
+    const filteredExpenses = expenseData.filter(t => !t.isTrashed);
+    const filteredBankTxs = bankTxData.filter(t => !t.isTrashed);
+    const filteredLiabilities = liabilitiesData.filter(t => !t.isTrashed);
+    const filteredLiabilityPayments = liabilityPaymentsData.filter(t => !t.isTrashed);
+    const filteredDonors = donorsData.filter(d => !d.isTrashed);
+    const donorMap = new Map(filteredDonors.map(d => [d.id, d]));
 
-    const allTransactions = [
-        ...incomeData.map(t => {
-            const isMonthlyDonation = t.category === 'monthly Donation' || t.category === 'Monthly Donation' || t.donorId;
-            return {
-                ...t,
-                transactionType: 'Income' as const,
-                date: (t.date as any).toDate(),
-                category: isMonthlyDonation ? 'Monthly Donation' : t.category,
-                link: isMonthlyDonation ? '/donations' : `/income?txId=${t.id}`
-            }
-        }),
-      ...expenseData.map(t => ({ ...t, transactionType: 'Expense' as const, date: (t.date as any).toDate(), link: `/expenses?txId=${t.id}` })),
-      ...bankTxData.map(t => {
-        const bankAccount = bankData.find(acc => acc.id === t.bankAccountId);
-        return { ...t, transactionType: t.type as 'Deposit' | 'Withdraw', date: (t.date as any).toDate(), category: bankAccount ? bankAccount.accountName : 'Bank Transfer', link: `/bank-transactions?txId=${t.id}` };
+    const cashAcc = bankData.find(b => b.accountName.toLowerCase().includes('cash') || b.bankName.toLowerCase().includes('physical'));
+    const liabilitiesById = new Map(filteredLiabilities.map(l => [l.id, l]));
+
+    const allTransactionsRaw = [
+      ...filteredIncome.map(t => {
+        const date = toDate(t.date);
+        if (!date) return null; // Skip if date is invalid
+
+        const donor = t.donorId ? donorMap.get(t.donorId) : null;
+        if (t.donorId && !donor) return null;
+
+        let category = t.category || 'Other';
+        let link = `/income?txId=${t.id}`;
+
+        if (donor) {
+          if (donor.type === 'Student') {
+            category = 'Student Fees';
+            link = '/student-fees';
+          } else {
+            category = 'Monthly Donation';
+            link = '/donations';
+          }
+        }
+
+        return {
+          ...t,
+          transactionType: 'Income' as const,
+          date,
+          category,
+          link,
+        };
       }),
-      ...liabilitiesData.map(l => ({ ...l, transactionType: 'Liability' as const, date: (l.takenDate as any).toDate(), description: l.description || l.lenderName, category: l.lenderName, link: `/liabilities?txId=${l.id}` })),
-      ...liabilityPaymentsData.map(p => {
+      ...filteredExpenses.map(t => {
+        const date = toDate(t.date);
+        if (!date) return null;
+        return { ...t, transactionType: 'Expense' as const, date, link: `/expenses?txId=${t.id}` };
+      }),
+      ...filteredBankTxs.map(t => {
+        const date = toDate(t.date);
+        if (!date) return null;
+        const bankAccount = bankData.find(acc => acc.id === t.bankAccountId);
+        return { ...t, transactionType: t.type as 'Deposit' | 'Withdraw', date, category: bankAccount ? bankAccount.accountName : 'Bank Transfer', link: `/bank-transactions?txId=${t.id}` };
+      }),
+      ...filteredLiabilities.map(l => {
+        const date = toDate(l.takenDate);
+        if (!date) return null;
+        return { ...l, transactionType: 'Liability' as const, date, description: l.description || l.lenderName, category: l.lenderName, link: `/liabilities?txId=${l.id}` };
+      }),
+      ...filteredLiabilityPayments.map(p => {
+        const date = toDate(p.paymentDate);
+        if (!date) return null;
         const parentLiability = liabilitiesById.get(p.liabilityId);
-        return { ...p, transactionType: 'Liability Payment' as const, date: (p.paymentDate as any).toDate(), description: p.notes || `Payment for ${parentLiability?.lenderName || 'liability'}`, category: parentLiability?.lenderName || 'Liability', link: `/liabilities/${p.liabilityId}/payments?txId=${p.id}` }
-      })
-    ].sort((a, b) => a.date.getTime() - b.date.getTime());
+        if (!parentLiability) return null;
+        return { ...p, transactionType: 'Liability Payment' as const, date, description: p.notes || `Payment for ${parentLiability.lenderName}`, category: parentLiability.lenderName, link: `/liabilities/${p.liabilityId}/payments?txId=${p.id}` };
+      }),
+    ];
+
+    const allTransactions = allTransactionsRaw
+      .filter((tx): tx is NonNullable<typeof tx> => tx !== null) // Type guard to remove nulls
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
 
     const trueOpeningCash = cashAcc?.currentBalance || 0;
     const endNetBankBalance = bankData.filter(b => b.id !== cashAcc?.id).reduce((acc, b) => acc + b.currentBalance, 0);
@@ -167,7 +241,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 
     return { transactions: finalTransactions, isLoading: false };
 
-  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, startDate, endDate, sortOrder]);
+  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, donorsData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, donorsLoading, startDate, endDate, sortOrder]);
 
   return ledgerData;
 };

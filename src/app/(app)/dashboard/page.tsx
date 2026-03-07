@@ -99,9 +99,11 @@ export default function DashboardPage() {
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: bankTxData, isLoading: bankTxLoading } = useCollection<BankTransaction>(bankTxQuery);
 
+  const filteredLiabilities = useMemo(() => (liabilityData || []).filter(l => !l.isTrashed), [liabilityData]);
+
   useEffect(() => {
-    if (!firestore || liabilityData === null) {
-      if (liabilityData?.length === 0) setNetLiability(0);
+    if (!firestore || filteredLiabilities === null) {
+      if (filteredLiabilities?.length === 0) setNetLiability(0);
       return;
     }
 
@@ -110,11 +112,13 @@ export default function DashboardPage() {
 
     const calculateNetLiabilities = async () => {
       try {
-        const netLiabilityPromises = liabilityData.map(async (liability) => {
+        const netLiabilityPromises = filteredLiabilities.map(async (liability) => {
           const paymentsPath = `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`;
           const paymentsQuery = query(collection(firestore, paymentsPath));
           const paymentsSnapshot = await getDocs(paymentsQuery);
-          const totalPaid = paymentsSnapshot.docs.reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
+          const totalPaid = paymentsSnapshot.docs
+            .filter(pDoc => !pDoc.data().isTrashed)
+            .reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
           return liability.amount - totalPaid;
         });
 
@@ -131,13 +135,17 @@ export default function DashboardPage() {
     calculateNetLiabilities();
 
     return () => { isMounted = false; };
-  }, [liabilityData, firestore]);
+  }, [filteredLiabilities, firestore]);
 
   const stats = useMemo(() => {
     const currentYear = new Date().getFullYear();
 
-    const getYearTotal = (data: any[] | null) => 
-      (data || []).reduce((acc, t) => {
+    const validIncome = (incomeData || []).filter(i => !i.isTrashed);
+    const validExpenses = (expenseData || []).filter(e => !e.isTrashed);
+    const validBankTxs = (bankTxData || []).filter(t => !t.isTrashed);
+
+    const getYearTotal = (data: any[]) => 
+      data.reduce((acc, t) => {
         const d = toDate(t.date);
         if (d && d.getFullYear() === currentYear) {
           return acc + t.amount;
@@ -145,11 +153,11 @@ export default function DashboardPage() {
         return acc;
       }, 0);
 
-    const lifetimeIncome = (incomeData || []).reduce((acc, t) => acc + t.amount, 0);
-    const lifetimeExpenses = (expenseData || []).reduce((acc, t) => acc + t.amount, 0);
+    const lifetimeIncome = validIncome.reduce((acc, t) => acc + t.amount, 0);
+    const lifetimeExpenses = validExpenses.reduce((acc, t) => acc + t.amount, 0);
 
-    const yearIncome = getYearTotal(incomeData);
-    const yearExpenses = getYearTotal(expenseData);
+    const yearIncome = getYearTotal(validIncome);
+    const yearExpenses = getYearTotal(validExpenses);
 
     const totalLiabilities = netLiability ?? 0;
 
@@ -159,8 +167,8 @@ export default function DashboardPage() {
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
     const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
 
-    const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
-    const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
+    const totalWithdrawals = validBankTxs.filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
+    const totalDeposits = validBankTxs.filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
 
     const cashInHand = (initialCash + lifetimeIncome + totalWithdrawals) - (lifetimeExpenses + totalDeposits) + totalLiabilities;
     const totalLiquidity = cashInHand + netBankBalance;
@@ -189,7 +197,7 @@ export default function DashboardPage() {
     });
 
     const processDataForChart = (data: any[] | null, type: 'income' | 'expense') => {
-        (data || []).forEach((t) => {
+        (data || []).filter(t => !t.isTrashed).forEach((t) => {
             const date = toDate(t.date);
             if (date && date.getFullYear() === currentYear) {
                 const monthIndex = date.getMonth();
@@ -209,9 +217,12 @@ export default function DashboardPage() {
 
 
   const recentTransactions = useMemo(() => {
+    const validIncome = (incomeData || []).filter(i => !i.isTrashed);
+    const validExpenses = (expenseData || []).filter(e => !e.isTrashed);
+
     const combined: Transaction[] = [
-      ...(incomeData || []).map(t => ({ ...t, type: 'Income' as const })),
-      ...(expenseData || []).map(t => ({ ...t, type: 'Expense' as const }))
+      ...validIncome.map(t => ({ ...t, type: 'Income' as const })),
+      ...validExpenses.map(t => ({ ...t, type: 'Expense' as const }))
     ];
 
     return combined.sort((a, b) => {

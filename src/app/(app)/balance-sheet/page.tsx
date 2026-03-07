@@ -83,7 +83,7 @@ export default function BalanceSheetPage() {
   const orgRef = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return doc(firestore, 'organizations', userData.organizationId);
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const { data: currentOrganization, isLoading: orgLoading } = useDoc<Organization>(orgRef);
 
@@ -91,27 +91,27 @@ export default function BalanceSheetPage() {
   const bankQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const liabilityQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/income`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const expenseQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const bankTxQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`));
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData.organizationId]);
 
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
@@ -124,21 +124,25 @@ export default function BalanceSheetPage() {
       return;
     }
 
-    if (liabilityData.length === 0) {
+    const activeLiabilities = liabilityData.filter(l => !l.isTrashed);
+
+    if (activeLiabilities.length === 0) {
       setNetLiability(0);
       return;
     }
 
     let isMounted = true;
-    setNetLiability(null); // Set to loading state
+    setNetLiability(null);
 
     const calculateNetLiabilities = async () => {
       try {
-        const netLiabilityPromises = liabilityData.map(async (liability) => {
+        const netLiabilityPromises = activeLiabilities.map(async (liability) => {
           const paymentsPath = `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`;
           const paymentsQuery = query(collection(firestore, paymentsPath));
           const paymentsSnapshot = await getDocs(paymentsQuery);
-          const totalPaid = paymentsSnapshot.docs.reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
+          const totalPaid = paymentsSnapshot.docs
+            .filter(pDoc => !pDoc.data().isTrashed)
+            .reduce((acc, pDoc) => acc + pDoc.data().amount, 0);
           return liability.amount - totalPaid;
         });
 
@@ -151,7 +155,7 @@ export default function BalanceSheetPage() {
       } catch (error) {
         console.error("Error calculating net liabilities:", error);
         if (isMounted) {
-          setNetLiability(0); // Fallback on error
+          setNetLiability(0);
           toast({ variant: 'destructive', title: 'Calculation Error', description: 'Could not calculate net liabilities.' });
         }
       }
@@ -165,18 +169,22 @@ export default function BalanceSheetPage() {
   }, [liabilityData, firestore, toast]);
 
   const donationsPageActive = useMemo(() => {
-    if (!currentOrganization) return true; // Default to true if not loaded
-    if (currentOrganization.activePages === undefined) return true; // Default to true if field not present
+    if (!currentOrganization) return true;
+    if (currentOrganization.activePages === undefined) return true;
     return currentOrganization.activePages.includes('/donations');
   }, [currentOrganization]);
 
   const studentFeesPageActive = useMemo(() => {
-    if (!currentOrganization) return true; // Default to true if not loaded
-    if (currentOrganization.activePages === undefined) return true; // Default to true if field not present
+    if (!currentOrganization) return true;
+    if (currentOrganization.activePages === undefined) return true;
     return currentOrganization.activePages.includes('/student-fees');
   }, [currentOrganization]);
 
   const stats = useMemo(() => {
+    const validIncome = (incomeData || []).filter(i => !i.isTrashed);
+    const validExpenses = (expenseData || []).filter(e => !e.isTrashed);
+    const validBankTxs = (bankTxData || []).filter(t => !t.isTrashed);
+
     const cashAcc = bankData?.find(b => 
       b.accountName.toLowerCase().includes('cash') || 
       b.bankName.toLowerCase().includes('physical')
@@ -186,15 +194,14 @@ export default function BalanceSheetPage() {
     const bankAccs = bankData?.filter(b => b.id !== cashAcc?.id) || [];
     const netBankBalance = bankAccs.reduce((acc, b) => acc + b.currentBalance, 0);
     
-    const totalIncome = (incomeData || []).reduce((acc, i) => acc + i.amount, 0);
-    const totalExpense = (expenseData || []).reduce((acc, e) => acc + e.amount, 0);
+    const totalIncome = validIncome.reduce((acc, i) => acc + i.amount, 0);
+    const totalExpense = validExpenses.reduce((acc, e) => acc + e.amount, 0);
 
-    const totalWithdrawals = (bankTxData || []).filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
-    const totalDeposits = (bankTxData || []).filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
+    const totalWithdrawals = validBankTxs.filter(t => t.type === 'Withdraw').reduce((acc, t) => acc + t.amount, 0);
+    const totalDeposits = validBankTxs.filter(t => t.type === 'Deposit').reduce((acc, t) => acc + t.amount, 0);
 
     const totalLiabilities = netLiability ?? 0;
 
-    // Formula updated: (Base + Income + Withdrawals) - (Expenses + Deposits) + Liability
     const cashInHand = (initialCash + totalIncome + totalWithdrawals) - (totalExpense + totalDeposits) + totalLiabilities;
     const totalLiquidity = cashInHand + netBankBalance;
     const netPosition = totalLiquidity - totalLiabilities;
@@ -203,27 +210,35 @@ export default function BalanceSheetPage() {
     const donationsByYear: Record<number, number> = {};
     const feesByYear: Record<number, number> = {};
 
-    (incomeData || []).forEach(i => {
-      let cat = i.category || 'Other';
-      if (i.donorId) {
-        cat = 'Monthly Donation';
-      }
-      incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
+    validIncome.forEach(i => {
+        let cat = i.category || 'Other';
+        if (cat !== 'Student Fees' && i.donorId) {
+            cat = 'Monthly Donation';
+        }
+        incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
 
-      const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date);
-      const year = date.getFullYear();
+        const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date);
+        const year = date.getFullYear();
 
-      if (i.category === 'Donation' || i.category === 'Monthly Donation') {
-        donationsByYear[year] = (donationsByYear[year] || 0) + i.amount;
-      } else if (i.category === 'Student Fees') {
-        feesByYear[year] = (feesByYear[year] || 0) + i.amount;
-      }
+        if (cat === 'Monthly Donation') {
+            donationsByYear[year] = (donationsByYear[year] || 0) + i.amount;
+        } else if (cat === 'Student Fees') {
+            feesByYear[year] = (feesByYear[year] || 0) + i.amount;
+        }
     });
 
     const expenseByCat: Record<string, number> = {};
-    (expenseData || []).forEach(e => {
+    validExpenses.forEach(e => {
       const cat = e.category || 'Other';
       expenseByCat[cat] = (expenseByCat[cat] || 0) + e.amount;
+    });
+    
+    const orderedIncomeCategories = Object.entries(incomeByCat).sort(([keyA], [keyB]) => {
+      if (keyA === 'Monthly Donation') return -1;
+      if (keyB === 'Monthly Donation') return 1;
+      if (keyA === 'Student Fees') return -1;
+      if (keyB === 'Student Fees') return 1;
+      return keyA.localeCompare(keyB);
     });
 
     return {
@@ -235,7 +250,7 @@ export default function BalanceSheetPage() {
       totalLiquidity,
       totalLiabilities,
       netPosition,
-      incomeByCat,
+      incomeByCat: Object.fromEntries(orderedIncomeCategories),
       totalIncome,
       expenseByCat,
       totalExpense,

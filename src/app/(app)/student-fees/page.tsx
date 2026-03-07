@@ -109,8 +109,11 @@ const studentFormSchema = z.object({
 type StudentFormValues = z.infer<typeof studentFormSchema>;
 
 const paymentFormSchema = z.object({
-    amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
-        message: 'Amount must be a positive number.',
+    amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
+        message: 'Amount must be a non-negative number.',
+    }),
+    otherFee: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
+      message: 'Other Fee must be a non-negative number.',
     }),
     date: z.string(),
     proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
@@ -173,7 +176,8 @@ export default function StudentFeesPage() {
     const paymentForm = useForm<PaymentFormValues>({
         resolver: zodResolver(paymentFormSchema),
         defaultValues: {
-            amount: '',
+            amount: '0',
+            otherFee: '0',
             date: new Date().toISOString().split('T')[0],
             proofUrl: '',
             description: '',
@@ -378,63 +382,62 @@ export default function StudentFeesPage() {
     };
 
     const handleDelete = async () => {
-      if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
-  
-      const { type, id, amount, description } = deleteTarget;
-      const orgId = userData.organizationId;
-      const userName = userData.name || user.email || 'Admin';
-  
-      try {
-          if (type === 'student') {
-              const student = allStudents?.find(d => d.id === id);
-              if (!student) throw new Error('Student not found');
-              
-              const path = `organizations/${orgId}/donors/${id}`;
-              const data = { ...student, description: `${student.name} (Student)` };
-  
-              await moveToTrash(firestore, path, 'Student Fee', 'Student', data, user.uid, userName);
-  
-              await recordAuditLog(firestore, orgId, {
-                  userId: user.uid,
-                  userName,
-                  action: 'Delete',
-                  entityType: 'Student',
-                  entityId: id,
-                  details: `Moved student to trash: ${student.name}`
-              });
-  
-              toast({ title: 'Student moved to trash' });
-          } else {
-              const payment = allIncome?.find(p => p.id === id);
-              if (!payment) throw new Error('Payment not found');
-  
-              const student = allStudents?.find(d => d.id === payment.donorId);
-              const studentName = student ? student.name : 'Unknown Student';
-  
-              const path = `organizations/${orgId}/income/${id}`;
-              const data = { ...payment, description: `${description} (${studentName})` };
-  
-              await moveToTrash(firestore, path, 'Student Fee', 'Payment Details', data, user.uid, userName);
-              
-              await recordAuditLog(firestore, orgId, {
-                  userId: user.uid,
-                  userName,
-                  action: 'Delete',
-                  entityType: 'Student Fee',
-                  entityId: id,
-                  details: `Moved student fee payment to trash: ${description} for ${studentName}`
-              });
-  
-              toast({ title: 'Payment moved to trash' });
-              setIsViewPaymentOpen(false);
-          }
-      } catch (error) {
-          console.error("Error moving to trash:", error);
-          toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
-      } finally {
-          setIsDeleteDialogOpen(false);
-      }
-  };
+        if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
+    
+        const { type, id } = deleteTarget;
+        const orgId = userData.organizationId;
+        const userName = userData.name || user.email || 'System';
+    
+        try {
+            if (type === 'student') {
+                const student = allStudents?.find(d => d.id === id);
+                if (!student) throw new Error('Student not found');
+                
+                const path = `organizations/${orgId}/donors/${id}`;
+                
+                await moveToTrash(firestore, path, 'Student', student.name, student, user.uid, userName);
+    
+                await recordAuditLog(firestore, orgId, {
+                    userId: user.uid,
+                    userName,
+                    action: 'Delete',
+                    entityType: 'Student',
+                    entityId: id,
+                    details: `Moved student to trash: ${student.name}`
+                });
+    
+                toast({ title: 'Student moved to trash' });
+            } else { // type === 'payment'
+                const payment = allIncome?.find(p => p.id === id);
+                if (!payment) throw new Error('Payment not found');
+    
+                const student = allStudents?.find(d => d.id === payment.donorId);
+                const studentName = student ? student.name : 'Unknown Student';
+    
+                const path = `organizations/${orgId}/income/${id}`;
+                
+                const identifier = payment.description || `Fee for ${studentName}`;
+                await moveToTrash(firestore, path, 'Student Fee', identifier, payment, user.uid, userName);
+                
+                await recordAuditLog(firestore, orgId, {
+                    userId: user.uid,
+                    userName,
+                    action: 'Delete',
+                    entityType: 'Student Fee',
+                    entityId: id,
+                    details: `Moved student fee payment to trash: ${identifier}`
+                });
+    
+                toast({ title: 'Payment moved to trash' });
+                setIsViewPaymentOpen(false);
+            }
+        } catch (error) {
+            console.error("Error moving to trash:", error);
+            toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
+        } finally {
+            setIsDeleteDialogOpen(false);
+        }
+    };
 
     const handleImport = () => {
         if (!firestore || !userData?.organizationId || !allStudents || selectedImportIds.length === 0 || !user) return;
@@ -480,6 +483,7 @@ export default function StudentFeesPage() {
         setSelectedMonthIndex(monthIndex);
         paymentForm.reset({
             amount: Math.floor(student.monthlyAmount || 0).toString(),
+            otherFee: '0',
             date: new Date().toISOString().split('T')[0],
             proofUrl: '',
             description: '',
@@ -496,6 +500,7 @@ export default function StudentFeesPage() {
 
         paymentForm.reset({
             amount: Math.floor(viewingPayment.amount).toString(),
+            otherFee: '0', // Cannot edit other fees for now
             date: dateStr,
             proofUrl: viewingPayment.proofUrl || '',
             description: viewingPayment.description,
@@ -508,7 +513,14 @@ export default function StudentFeesPage() {
         if (!firestore || !userData?.organizationId || !user || !selectedStudent || selectedMonthIndex === null) return;
 
         const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-        const amountNum = Number(values.amount) || 0;
+        const monthlyFee = Number(values.amount) || 0;
+        const otherFee = Number(values.otherFee) || 0;
+        const totalAmount = monthlyFee + otherFee;
+
+        if (totalAmount <= 0) {
+          toast({ title: 'Invalid Amount', description: 'Total payment must be greater than zero.', variant: 'destructive'});
+          return;
+        }
 
         const monthYearStr = `(Fee for ${months[selectedMonthIndex]} ${selectedYear})`;
         let description = values.description.trim();
@@ -521,7 +533,7 @@ export default function StudentFeesPage() {
         }
 
         const incomeData: any = {
-            amount: amountNum,
+            amount: totalAmount,
             date: Timestamp.fromDate(new Date(values.date)),
             description,
             category: 'Student Fees',
@@ -541,7 +553,7 @@ export default function StudentFeesPage() {
                         action: 'Create',
                         entityType: 'Student Fee',
                         entityId: docRef.id,
-                        details: `Recorded student fee from ${selectedStudent.name}: ${description} (${formatCurrency(amountNum)})`
+                        details: `Recorded student fee from ${selectedStudent.name}: ${description} (${formatCurrency(totalAmount)})`
                     });
                     toast({ title: 'Student fee recorded' });
                     setIsPaymentDialogOpen(false);
@@ -798,14 +810,19 @@ export default function StudentFeesPage() {
                     </DialogHeader>
                     <Form {...paymentForm}>
                         <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
-                            <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                                <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
+                            <div className="grid grid-cols-2 gap-4">
+                                <FormField control={paymentForm.control} name="amount" render={({ field }) => (
+                                    <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" step="1" readOnly={paymentDialogMode === 'edit'} className={paymentDialogMode === 'edit' ? "bg-muted/50" : ""} placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={paymentForm.control} name="otherFee" render={({ field }) => (
+                                  <FormItem><FormLabel>Other Fees</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} disabled={paymentDialogMode === 'edit'} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
                             <FormField control={paymentForm.control} name="date" render={({ field }) => (
                                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={paymentForm.control} name="description" render={({ field }) => (
-                                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Monthly fee" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Exam fee, book fee" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
                                 <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
