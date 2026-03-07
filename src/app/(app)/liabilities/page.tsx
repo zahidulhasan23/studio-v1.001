@@ -18,13 +18,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, getDocs } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, Timestamp, getDocs } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
-import { recordAuditLog } from '@/lib/audit-utils';
+import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
 import { useCollection } from '@/firebase/firestore/use-collection';
 
 const liabilityFormSchema = z.object({
@@ -68,17 +68,29 @@ export default function LiabilitiesPage() {
     return collection(firestore, `organizations/${userData.organizationId}/liabilities`);
   }, [firestore, userData?.organizationId]);
 
-  const { data: rawLiabilities, isLoading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
+  const { data: rawLiabilities, isLoading: liabilitiesLoading, error } = useCollection<Liability>(liabilitiesQuery);
+
+  useEffect(() => {
+    if (error) {
+      console.error("Error fetching liabilities:", error);
+      toast({ title: "Error", description: "Could not fetch liabilities.", variant: "destructive" });
+    }
+  }, [error, toast]);
 
   useEffect(() => {
     if (!firestore || !rawLiabilities) return;
 
     const fetchPayments = async () => {
       const detailed = await Promise.all(rawLiabilities.map(async (liability) => {
+        if (liability.isTrashed) return null;
+        
         const paymentsQuery = collection(firestore, `organizations/${liability.organizationId}/liabilities/${liability.id}/payments`);
         const paymentsSnapshot = await getDocs(paymentsQuery);
         
-        const payments = paymentsSnapshot.docs.map(doc => doc.data() as LiabilityPayment);
+        const payments = paymentsSnapshot.docs
+          .map(doc => doc.data() as LiabilityPayment)
+          .filter(p => !p.isTrashed);
+          
         payments.sort((a, b) => {
             const dateA = (a.paymentDate as any).toDate ? (a.paymentDate as any).toDate() : new Date(a.paymentDate as any);
             const dateB = (b.paymentDate as any).toDate ? (b.paymentDate as any).toDate() : new Date(b.paymentDate as any);
@@ -98,7 +110,7 @@ export default function LiabilitiesPage() {
         };
       }));
 
-      setLiabilitiesWithPayments(detailed);
+      setLiabilitiesWithPayments(detailed.filter(Boolean) as LiabilityWithDetails[]);
     };
 
     fetchPayments();
@@ -110,7 +122,7 @@ export default function LiabilitiesPage() {
   });
 
   const filteredAndSortedLiabilities = useMemo(() => {
-    let processed = [...liabilitiesWithPayments];
+    let processed = liabilitiesWithPayments.filter(l => !l.isTrashed);
 
     if (filter !== 'all') {
       processed = processed.filter(l => (filter === 'paid' ? l.isPaid : !l.isPaid));
@@ -220,27 +232,35 @@ export default function LiabilitiesPage() {
     setIsDeleteDialogOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!firestore || !selectedLiability || !user) return;
-    const { organizationId, id, lenderName } = selectedLiability;
-    const docRef = doc(firestore, `organizations/${organizationId}/liabilities`, id);
-    deleteDoc(docRef).then(() => {
-      recordAuditLog(firestore, organizationId, {
+
+    const { organizationId, id, lenderName, amount } = selectedLiability;
+
+    try {
+      await moveToTrash(firestore, `organizations/${organizationId}/liabilities`, id);
+      
+      await recordAuditLog(firestore, organizationId, {
         userId: user.uid,
         userName: userData.name || user.email || 'Admin',
         action: 'Delete',
         entityType: 'Liability',
         entityId: id,
-        details: `Removed liability: ${lenderName}`
+        details: `Moved liability to trash: ${lenderName} (${formatCurrency(amount)})`
       });
-      toast({ title: 'Liability removed' });
+
+      toast({ title: 'Liability moved to trash' });
+    } catch (error) {
+      console.error("Error moving liability to trash:", error);
+      toast({ title: "Error", description: "Could not move liability to trash.", variant: "destructive" });
+    } finally {
       setIsDeleteDialogOpen(false);
-    });
+    }
   };
 
   return (
     <>
-      <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities across all organizations.">
+      <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities.">
         <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Liability</Button>
       </PageHeader>
 
@@ -377,10 +397,15 @@ export default function LiabilitiesPage() {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently remove the liability record. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will move the liability record to the trash. It can be restored within 30 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -17,13 +17,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch, collectionGroup } from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
-import { recordAuditLog } from '@/lib/audit-utils';
+import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
 
 const paymentFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && parseFloat(val) > 0, {
@@ -64,14 +64,18 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
   const { data: payments, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(paymentsQuery);
 
+  const activePayments = useMemo(() => {
+    return payments?.filter(p => !p.isTrashed) || [];
+  }, [payments]);
+
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: { amount: '', paymentDate: '', proofUrl: '', notes: '' },
   });
 
   const totalPaid = useMemo(() => {
-    return payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
-  }, [payments]);
+    return activePayments.reduce((acc, p) => acc + p.amount, 0);
+  }, [activePayments]);
   const balance = liability ? liability.amount - totalPaid : 0;
 
   const handleOpenAdd = () => {
@@ -103,15 +107,15 @@ const onSubmit = async (values: PaymentFormValues) => {
     const paymentTimestamp = Timestamp.fromDate(new Date(values.paymentDate));
     const paymentAmount = Number(values.amount);
 
-    const paymentData: Omit<LiabilityPayment, 'id'> = {
+    const paymentData: Omit<LiabilityPayment, 'id' | 'isTrashed'> = {
         amount: paymentAmount,
-        date: paymentTimestamp, // Ensuring 'date' field is populated
+        date: paymentTimestamp,
         paymentDate: paymentTimestamp,
         description: values.notes || `Payment for ${liability.lenderName}`,
         notes: values.notes || '',
         organizationId: userData.organizationId,
         liabilityId: liabilityId,
-        paymentMethod: 'Cash', // Defaulting paymentMethod
+        paymentMethod: 'Cash',
         userId: user.uid,
         proofUrl: values.proofUrl || '',
     };
@@ -122,10 +126,8 @@ const onSubmit = async (values: PaymentFormValues) => {
 
         if (dialogMode === 'add') {
             const newPaymentRef = doc(collection(liabilityRef, 'payments'));
-            const finalPaymentData = { ...paymentData, id: newPaymentRef.id };
-
-            batch.set(newPaymentRef, finalPaymentData);
-            batch.set(doc(liabilityPaymentsCollectionRef, newPaymentRef.id), finalPaymentData);
+            batch.set(newPaymentRef, { ...paymentData, id: newPaymentRef.id });
+            batch.set(doc(liabilityPaymentsCollectionRef, newPaymentRef.id), { ...paymentData, id: newPaymentRef.id });
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Create', entityType: 'LiabilityPayment', entityId: newPaymentRef.id, 
@@ -135,10 +137,9 @@ const onSubmit = async (values: PaymentFormValues) => {
         } else if (selectedPayment) {
             const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
             const liabilityPaymentDocRef = doc(liabilityPaymentsCollectionRef, selectedPayment.id);
-            const finalPaymentData = { ...paymentData, id: selectedPayment.id };
-
-            batch.update(paymentRef, finalPaymentData);
-            batch.update(liabilityPaymentDocRef, finalPaymentData);
+            
+            batch.update(paymentRef, paymentData as any);
+            batch.update(liabilityPaymentDocRef, paymentData as any);
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Update', entityType: 'LiabilityPayment', entityId: selectedPayment.id,
@@ -164,29 +165,32 @@ const onSubmit = async (values: PaymentFormValues) => {
     if (!paymentToDelete) return;
     
     try {
-      const batch = writeBatch(firestore);
-      const paymentRef = doc(liabilityRef, 'payments', deleteId);
-      const liabilityPaymentDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+        const batch = writeBatch(firestore);
+        const subCollectionDocRef = doc(liabilityRef, 'payments', deleteId);
+        const topLevelDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
 
-      batch.delete(paymentRef);
-      batch.delete(liabilityPaymentDocRef);
-      
-      await batch.commit();
+        // Use the imported moveToTrash function which now accepts a path
+        await moveToTrash(firestore, subCollectionDocRef.path, deleteId, batch);
+        await moveToTrash(firestore, topLevelDocRef.path, deleteId, batch);
+        
+        await batch.commit();
 
-      await recordAuditLog(firestore, userData.organizationId, {
-        userId: user.uid,
-        userName: userData.name || user.email || 'Admin',
-        action: 'Delete',
-        entityType: 'LiabilityPayment',
-        entityId: deleteId,
-        details: `Deleted liability payment of ${formatCurrency(paymentToDelete.amount)}`
-      });
+        await recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Delete',
+            entityType: 'LiabilityPayment',
+            entityId: deleteId,
+            details: `Moved liability payment of ${formatCurrency(paymentToDelete.amount)} to trash.`
+        });
 
-      toast({ title: 'Payment removed' });
-      setIsDeleteDialogOpen(false);
+        toast({ title: 'Payment moved to trash' });
     } catch (error) {
-      console.error(error);
-      toast({ title: 'Error', description: 'Failed to delete payment.', variant: 'destructive' });
+        console.error(error);
+        toast({ title: 'Error', description: 'Failed to move payment to trash.', variant: 'destructive' });
+    } finally {
+        setIsDeleteDialogOpen(false);
+        setDeleteId(null);
     }
   };
 
@@ -231,7 +235,7 @@ const onSubmit = async (values: PaymentFormValues) => {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {payments?.map((payment) => {
+                  {activePayments.map((payment) => {
                       return (
                         <TableRow key={payment.id}>
                             <TableCell>{formatDate((payment.paymentDate as any).toDate ? (payment.paymentDate as any).toDate() : new Date(payment.paymentDate))}</TableCell>
@@ -256,7 +260,7 @@ const onSubmit = async (values: PaymentFormValues) => {
                         </TableRow>
                       );
                   })}
-                  {payments?.length === 0 && (
+                  {activePayments.length === 0 && (
                     <TableRow><TableCell colSpan={5} className="text-center py-20 text-muted-foreground">No payments recorded yet.</TableCell></TableRow>
                   )}
                 </TableBody>
@@ -292,10 +296,19 @@ const onSubmit = async (values: PaymentFormValues) => {
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently remove the payment record. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action will move the payment to the trash. It can be restored within 30 days.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+    </AlertDialog>
+
     </>
   );
 }

@@ -78,7 +78,6 @@ import {
   query,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   Timestamp,
   orderBy,
@@ -87,7 +86,7 @@ import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
-import { recordAuditLog } from '@/lib/audit-utils';
+import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
 
 const numberRegex = /^-?\d+$/;
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
@@ -184,7 +183,7 @@ export default function MonthlyDonationsPage() {
 
   const activeDonors = useMemo(() => {
     if (!allDonors) return [];
-    let filtered = allDonors.filter(d => d.type === 'Donor' && d.activeYears?.includes(selectedYear));
+    let filtered = allDonors.filter(d => !d.isTrashed && d.type === 'Donor' && d.activeYears?.includes(selectedYear));
     if (statusFilter !== 'All') {
       filtered = filtered.filter(d => (d.status || 'Active') === statusFilter);
     }
@@ -200,7 +199,7 @@ export default function MonthlyDonationsPage() {
 
     const latestDonorRecords = new Map<string, Donor>();
     allDonors
-      .filter(d => d.type === 'Donor')
+      .filter(d => d.type === 'Donor' && !d.isTrashed)
       .forEach(donor => {
         const key = `${donor.name}|${donor.fatherName || ''}`;
         const existing = latestDonorRecords.get(key);
@@ -244,7 +243,7 @@ export default function MonthlyDonationsPage() {
       )
       .map((donor) => {
         const row: any = { donor, months: Array(12).fill(null), total: 0 };
-        const donorDonations = allIncome?.filter((d) => d.donorId === donor.id) || [];
+        const donorDonations = allIncome?.filter((d) => !d.isTrashed && d.donorId === donor.id) || [];
 
         donorDonations.forEach((donation) => {
           const match = donation.description?.match(monthYearRegex);
@@ -353,39 +352,43 @@ export default function MonthlyDonationsPage() {
     setIsDeleteDialogOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
 
-    if (deleteTarget.type === 'donor') {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, deleteTarget.id);
-      deleteDoc(docRef).then(() => {
-        recordAuditLog(firestore, userData.organizationId, {
+    const { type, id, amount, description } = deleteTarget;
+    const orgId = userData.organizationId;
+
+    try {
+      if (type === 'donor') {
+        await moveToTrash(firestore, `organizations/${orgId}/donors`, id);
+        await recordAuditLog(firestore, orgId, {
           userId: user.uid,
           userName: userData.name || user.email || 'Admin',
           action: 'Delete',
           entityType: 'Monthly Donor',
-          entityId: deleteTarget.id,
-          details: `Deleted monthly donor entry.`
+          entityId: id,
+          details: `Moved monthly donor to trash.`
         });
-        toast({ title: 'Monthly donor deleted' });
-      });
-    } else {
-      const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
-      deleteDoc(docRef)
-        .then(() => {
-          recordAuditLog(firestore, userData.organizationId, {
-            userId: user.uid,
-            userName: userData.name || user.email || 'Admin',
-            action: 'Delete',
-            entityType: 'Income',
-            entityId: deleteTarget.id,
-            details: `Deleted monthly donation payment: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount || 0)})`
-          });
-          toast({ title: 'Payment removed' });
-          setIsViewPaymentOpen(false);
+        toast({ title: 'Monthly donor moved to trash' });
+      } else {
+        await moveToTrash(firestore, `organizations/${orgId}/income`, id);
+        await recordAuditLog(firestore, orgId, {
+          userId: user.uid,
+          userName: userData.name || user.email || 'Admin',
+          action: 'Delete',
+          entityType: 'Income',
+          entityId: id,
+          details: `Moved monthly donation payment to trash: ${description} (${formatCurrency(amount || 0)})`
         });
+        toast({ title: 'Payment moved to trash' });
+        setIsViewPaymentOpen(false);
+      }
+    } catch (error) {
+      console.error("Error moving to trash:", error);
+      toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
+    } finally {
+      setIsDeleteDialogOpen(false);
     }
-    setIsDeleteDialogOpen(false);
   };
 
   const handleImport = () => {
@@ -685,7 +688,10 @@ export default function MonthlyDonationsPage() {
       {/* Popups & Dialogs */}
       <Dialog open={isViewPaymentOpen} onOpenChange={setIsViewPaymentOpen}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Payment Details</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Payment Details</DialogTitle>
+            <DialogDescription>View the details of a monthly donation payment.</DialogDescription>
+          </DialogHeader>
           {viewingPayment && (
             <div className="space-y-4 py-4 text-sm">
               <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Amount</span><span className="font-bold text-primary">{formatCurrency(viewingPayment.amount)}</span></div>
@@ -710,6 +716,7 @@ export default function MonthlyDonationsPage() {
         <DialogContent className="max-w-lg">
             <DialogHeader>
                 <DialogTitle>{selectedDonor?.name}</DialogTitle>
+                <DialogDescription>View the details of a monthly donor.</DialogDescription>
             </DialogHeader>
             {selectedDonor && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
@@ -745,7 +752,7 @@ export default function MonthlyDonationsPage() {
                 <FormField control={paymentForm.control} name="amount" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Amount</FormLabel>
-                    <FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
@@ -766,7 +773,10 @@ export default function MonthlyDonationsPage() {
 
       <Dialog open={isDonorDialogOpen} onOpenChange={setIsDonorDialogOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Monthly Donor</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Monthly Donor</DialogTitle>
+            <DialogDescription>Add a new monthly donor or edit an existing one.</DialogDescription>
+          </DialogHeader>
           <Form {...donorForm}>
             <form onSubmit={donorForm.handleSubmit(onDonorSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -817,7 +827,10 @@ export default function MonthlyDonationsPage() {
 
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Import Monthly Donors to {selectedYear}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Import Monthly Donors to {selectedYear}</DialogTitle>
+            <DialogDescription>Import monthly donors from previous years.</DialogDescription>
+          </DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
             <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
                 <Checkbox id="select-all-import" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
@@ -841,11 +854,13 @@ export default function MonthlyDonationsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'donor' ? 'monthly donor and all their history' : 'payment record'}. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>
+              This action will move the {deleteTarget?.type === 'donor' ? 'monthly donor' : 'payment record'} to the trash. It can be restored within 30 days.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
