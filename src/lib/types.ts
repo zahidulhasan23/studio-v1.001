@@ -186,3 +186,15 @@ export interface Category {
   organizationId: string;
   status?: 'Active' | 'Inactive';
 }
+
+export interface LedgerEntry {
+    id: string;
+    date: Timestamp | Date | string;
+    description: string;
+    category: string;
+    credit?: number;
+    debit?: number;
+    organizationId: string;
+    transactionType: 'Income' | 'Expense' | 'Deposit' | 'Withdraw' | 'Liability' | 'Liability Payment';
+    link?: string;
+}

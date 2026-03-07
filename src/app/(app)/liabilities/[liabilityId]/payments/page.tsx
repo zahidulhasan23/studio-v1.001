@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch, collectionGroup } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -98,7 +98,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   };
 
   const onSubmit = async (values: PaymentFormValues) => {
-    if (!firestore || !userData?.organizationId || !user || !liabilityRef) return;
+    if (!firestore || !userData?.organizationId || !user || !liabilityRef || !liability) return;
 
     const paymentData = {
         ...values,
@@ -111,10 +111,12 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
     try {
         const batch = writeBatch(firestore);
+        const liabilityPaymentsCollectionRef = collection(firestore, `organizations/${userData.organizationId}/liabilityPayments`);
 
         if (dialogMode === 'add') {
             const newPaymentRef = doc(collection(liabilityRef, 'payments'));
             batch.set(newPaymentRef, paymentData);
+            batch.set(doc(liabilityPaymentsCollectionRef, newPaymentRef.id), paymentData);
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Create', entityType: 'LiabilityPayment', entityId: newPaymentRef.id, 
@@ -123,8 +125,10 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             toast({ title: 'Payment added' });
         } else if (selectedPayment) {
             const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
-            
+            const liabilityPaymentDocRef = doc(liabilityPaymentsCollectionRef, selectedPayment.id);
+
             batch.update(paymentRef, paymentData);
+            batch.update(liabilityPaymentDocRef, paymentData);
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Update', entityType: 'LiabilityPayment', entityId: selectedPayment.id,
@@ -152,7 +156,10 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     try {
       const batch = writeBatch(firestore);
       const paymentRef = doc(liabilityRef, 'payments', deleteId);
+      const liabilityPaymentDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+
       batch.delete(paymentRef);
+      batch.delete(liabilityPaymentDocRef);
       
       await batch.commit();
 
