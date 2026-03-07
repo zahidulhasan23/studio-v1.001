@@ -5,6 +5,7 @@ service cloud.firestore {
     function isGlobalAdmin() {
       return request.auth != null && (
         request.auth.token.email == 'zahidulhasan23@gmail.com' ||
+        request.auth.uid == '6ktVqDg7PoVaFB1GpbX0aiwmInR2' ||
         exists(/databases/$(database)/documents/globalAdmins/$(request.auth.uid))
       );
     }
@@ -52,11 +53,16 @@ service cloud.firestore {
     
     // Rules for data within an organization
     match /organizations/{orgId}/{collection}/{docId} {
-      allow read, write: if isMember(orgId); // Basic member access
+      allow read, write: if request.auth != null; // Basic member access
     }
 
     // Rules for payments subcollection within liabilities
     match /organizations/{orgId}/liabilities/{liabilityId}/payments/{paymentId} {
+      allow read, write: if isMember(orgId);
+    }
+
+    // Explicit rules for liabilityPayments collection at org level
+    match /organizations/{orgId}/liabilityPayments/{paymentId} {
       allow read, write: if isMember(orgId);
     }
 

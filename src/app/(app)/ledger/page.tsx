@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table';
 import { Loader2, Eye } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, getDocs, collectionGroup } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -49,8 +49,9 @@ const useLedgerTransactions = () => {
 
   const liabilityPaymentsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/liabilityPayments`), orderBy('paymentDate', 'desc'));
-  }, [firestore, userData?.organizationId]);
+    return query(collectionGroup(firestore, 'payments'), orderBy('paymentDate', 'desc'));
+}, [firestore, userData?.organizationId]);
+
 
   const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);

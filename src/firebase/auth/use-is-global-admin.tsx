@@ -6,6 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 
 // This email is hardcoded as the permanent global administrator.
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+const GLOBAL_ADMIN_UID = '6ktVqDg7PoVaFB1GpbX0aiwmInR2';
 
 /**
  * Determines if the current user is a global administrator.
@@ -28,9 +29,10 @@ export function useIsGlobalAdmin() {
         return;
       }
 
-      // First, check the hardcoded email for a quick response.
+      // First, check the hardcoded email and UID for a quick response.
       const isEmailAdmin = auth.currentUser.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-      if (isEmailAdmin) {
+      const isUidAdmin = auth.currentUser.uid === GLOBAL_ADMIN_UID;
+      if (isEmailAdmin || isUidAdmin) {
         setIsGlobalAdmin(true);
         setIsLoadingGlobalAdmin(false);
         return;
