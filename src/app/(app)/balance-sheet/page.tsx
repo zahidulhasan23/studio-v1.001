@@ -204,11 +204,16 @@ export default function BalanceSheetPage() {
     const feesByYear: Record<number, number> = {};
 
     (incomeData || []).forEach(i => {
-      const cat = i.category || 'Other';
+      let cat = i.category || 'Other';
+      if (i.donorId) {
+        cat = 'Monthly Donation';
+      }
       incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
+
       const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date);
       const year = date.getFullYear();
-      if (i.category === 'Donation') {
+
+      if (i.category === 'Donation' || i.category === 'Monthly Donation') {
         donationsByYear[year] = (donationsByYear[year] || 0) + i.amount;
       } else if (i.category === 'Student Fees') {
         feesByYear[year] = (feesByYear[year] || 0) + i.amount;

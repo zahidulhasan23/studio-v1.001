@@ -477,7 +477,7 @@ export default function MonthlyDonationsPage() {
       amount: amountNum,
       date: Timestamp.fromDate(new Date(values.date)),
       description,
-      category: 'Donation',
+      category: 'Monthly Donation',
       organizationId: userData.organizationId,
       userId: user.uid,
       donorId: selectedDonor.id,
