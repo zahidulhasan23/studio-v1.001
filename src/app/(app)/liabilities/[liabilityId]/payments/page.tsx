@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, orderBy, writeBatch, collectionGroup } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -97,38 +97,52 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     setIsDialogOpen(true);
   };
 
-  const onSubmit = async (values: PaymentFormValues) => {
-    if (!firestore || !userData?.organizationId || !user || !liabilityRef) return;
+const onSubmit = async (values: PaymentFormValues) => {
+    if (!firestore || !userData?.organizationId || !user || !liabilityRef || !liability) return;
 
-    const paymentData = {
-        ...values,
-        amount: Number(values.amount),
-        paymentDate: Timestamp.fromDate(new Date(values.paymentDate)),
-        liabilityId: liabilityId,
+    const paymentTimestamp = Timestamp.fromDate(new Date(values.paymentDate));
+    const paymentAmount = Number(values.amount);
+
+    const paymentData: Omit<LiabilityPayment, 'id'> = {
+        amount: paymentAmount,
+        date: paymentTimestamp, // Ensuring 'date' field is populated
+        paymentDate: paymentTimestamp,
+        description: values.notes || `Payment for ${liability.lenderName}`,
+        notes: values.notes || '',
         organizationId: userData.organizationId,
+        liabilityId: liabilityId,
+        paymentMethod: 'Cash', // Defaulting paymentMethod
         userId: user.uid,
+        proofUrl: values.proofUrl || '',
     };
 
     try {
         const batch = writeBatch(firestore);
+        const liabilityPaymentsCollectionRef = collection(firestore, `organizations/${userData.organizationId}/liabilityPayments`);
 
         if (dialogMode === 'add') {
             const newPaymentRef = doc(collection(liabilityRef, 'payments'));
-            batch.set(newPaymentRef, paymentData);
+            const finalPaymentData = { ...paymentData, id: newPaymentRef.id };
+
+            batch.set(newPaymentRef, finalPaymentData);
+            batch.set(doc(liabilityPaymentsCollectionRef, newPaymentRef.id), finalPaymentData);
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Create', entityType: 'LiabilityPayment', entityId: newPaymentRef.id, 
-                details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+                details: `Recorded payment for ${liability?.lenderName}: ${formatCurrency(paymentAmount)}`
             });
             toast({ title: 'Payment added' });
         } else if (selectedPayment) {
             const paymentRef = doc(liabilityRef, 'payments', selectedPayment.id);
-            
-            batch.update(paymentRef, paymentData);
+            const liabilityPaymentDocRef = doc(liabilityPaymentsCollectionRef, selectedPayment.id);
+            const finalPaymentData = { ...paymentData, id: selectedPayment.id };
+
+            batch.update(paymentRef, finalPaymentData);
+            batch.update(liabilityPaymentDocRef, finalPaymentData);
 
             await recordAuditLog(firestore, userData.organizationId, {
                 userId: user.uid, userName: userData.name || user.email || 'Admin', action: 'Update', entityType: 'LiabilityPayment', entityId: selectedPayment.id,
-                details: `Updated payment for ${liability?.lenderName}: ${formatCurrency(paymentData.amount)}`
+                details: `Updated payment for ${liability?.lenderName}: ${formatCurrency(paymentAmount)}`
             });
             toast({ title: 'Payment updated' });
         }
@@ -136,8 +150,8 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
         await batch.commit();
         setIsDialogOpen(false);
     } catch (error) {
-        console.error(error);
-        toast({ title: 'Error', description: 'An error occurred.', variant: 'destructive' });
+        console.error('Error submitting payment:', error);
+        toast({ title: 'Error', description: 'An error occurred while submitting the payment.', variant: 'destructive' });
     }
 };
 
@@ -152,7 +166,10 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     try {
       const batch = writeBatch(firestore);
       const paymentRef = doc(liabilityRef, 'payments', deleteId);
+      const liabilityPaymentDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+
       batch.delete(paymentRef);
+      batch.delete(liabilityPaymentDocRef);
       
       await batch.commit();
 
