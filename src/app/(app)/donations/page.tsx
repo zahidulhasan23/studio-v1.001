@@ -86,7 +86,8 @@ import type { Donor, Income, BankAccount } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
-import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
+import { moveToTrash } from '@/lib/trash-utils';
 
 const numberRegex = /^-?\d+$/;
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
@@ -357,39 +358,59 @@ export default function MonthlyDonationsPage() {
 
     const { type, id, amount, description } = deleteTarget;
     const orgId = userData.organizationId;
+    const userName = userData.name || user.email || 'Admin';
 
     try {
-      if (type === 'donor') {
-        await moveToTrash(firestore, `organizations/${orgId}/donors`, id);
-        await recordAuditLog(firestore, orgId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Delete',
-          entityType: 'Monthly Donor',
-          entityId: id,
-          details: `Moved monthly donor to trash.`
-        });
-        toast({ title: 'Monthly donor moved to trash' });
-      } else {
-        await moveToTrash(firestore, `organizations/${orgId}/income`, id);
-        await recordAuditLog(firestore, orgId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Delete',
-          entityType: 'Income',
-          entityId: id,
-          details: `Moved monthly donation payment to trash: ${description} (${formatCurrency(amount || 0)})`
-        });
-        toast({ title: 'Payment moved to trash' });
-        setIsViewPaymentOpen(false);
-      }
+        if (type === 'donor') {
+            const donor = allDonors?.find(d => d.id === id);
+            if (!donor) throw new Error('Donor not found');
+            
+            const path = `organizations/${orgId}/donors/${id}`;
+            const data = { ...donor, category: 'Monthly Donor', description: `${donor.name} (Monthly Donor)` };
+
+            await moveToTrash(firestore, path, 'Monthly Donation', data, user.uid, userName);
+
+            await recordAuditLog(firestore, orgId, {
+                userId: user.uid,
+                userName,
+                action: 'Delete',
+                entityType: 'Monthly Donation',
+                entityId: id,
+                details: `Moved monthly donor to trash: ${donor.name}`
+            });
+
+            toast({ title: 'Monthly donor moved to trash' });
+        } else {
+            const payment = allIncome?.find(p => p.id === id);
+            if (!payment) throw new Error('Payment not found');
+
+            const donor = allDonors?.find(d => d.id === payment.donorId);
+            const donorName = donor ? donor.name : 'Unknown Donor';
+
+            const path = `organizations/${orgId}/income/${id}`;
+            const data = { ...payment, category: 'Monthly Donation Payment', description: `${description} (${donorName})` };
+
+            await moveToTrash(firestore, path, 'Monthly Donation', data, user.uid, userName);
+            
+            await recordAuditLog(firestore, orgId, {
+                userId: user.uid,
+                userName,
+                action: 'Delete',
+                entityType: 'Monthly Donation',
+                entityId: id,
+                details: `Moved monthly donation payment to trash: ${description} for ${donorName}`
+            });
+
+            toast({ title: 'Payment moved to trash' });
+            setIsViewPaymentOpen(false);
+        }
     } catch (error) {
-      console.error("Error moving to trash:", error);
-      toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
+        console.error("Error moving to trash:", error);
+        toast({ title: "Error", description: "Could not move the item to trash.", variant: "destructive" });
     } finally {
-      setIsDeleteDialogOpen(false);
+        setIsDeleteDialogOpen(false);
     }
-  };
+};
 
   const handleImport = () => {
     if (!firestore || !userData?.organizationId || !allDonors || selectedImportIds.length === 0 || !user) return;

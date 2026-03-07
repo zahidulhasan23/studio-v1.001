@@ -32,31 +32,3 @@ export const recordAuditLog = (
       console.error('Failed to record audit log:', err);
     });
 };
-
-/**
- * Moves a document to a "trash" state by marking it as trashed.
- * This allows for recovery within a 30-day window.
- *
- * @param firestore - The Firestore instance.
- * @param collectionPath - The path to the collection containing the document.
- * @param docId - The ID of the document to move to trash.
- * @param batch - (Optional) A WriteBatch to include this operation in.
- */
-export const moveToTrash = async (
-  firestore: Firestore,
-  collectionPath: string,
-  docId: string,
-  batch?: WriteBatch
-) => {
-  const docRef = doc(firestore, collectionPath, docId);
-  const trashData = {
-    isTrashed: true,
-    trashedAt: Timestamp.now(),
-  };
-
-  if (batch) {
-    batch.update(docRef, trashData);
-  } else {
-    await updateDoc(docRef, trashData);
-  }
-};

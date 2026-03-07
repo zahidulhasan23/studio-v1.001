@@ -24,7 +24,8 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
-import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
+import { moveToTrash } from '@/lib/trash-utils';
 import { useCollection } from '@/firebase/firestore/use-collection';
 
 const liabilityFormSchema = z.object({
@@ -238,11 +239,18 @@ export default function LiabilitiesPage() {
     const { organizationId, id, lenderName, amount } = selectedLiability;
 
     try {
-      await moveToTrash(firestore, `organizations/${organizationId}/liabilities`, id);
+      await moveToTrash(
+        firestore,
+        `organizations/${organizationId}/liabilities/${id}`,
+        'Liability',
+        selectedLiability,
+        user.uid,
+        userData?.name || user.email || 'Admin'
+      );
       
       await recordAuditLog(firestore, organizationId, {
         userId: user.uid,
-        userName: userData.name || user.email || 'Admin',
+        userName: userData?.name || user.email || 'Admin',
         action: 'Delete',
         entityType: 'Liability',
         entityId: id,

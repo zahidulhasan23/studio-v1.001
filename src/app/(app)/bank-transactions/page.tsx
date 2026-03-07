@@ -85,7 +85,8 @@ import type { BankAccount, BankTransaction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
-import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
+import { moveToTrash } from '@/lib/trash-utils';
 
 const accountFormSchema = z.object({
   accountName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -304,63 +305,85 @@ export default function BankTransactionsPage() {
   const handleDelete = async () => {
     if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
     const orgId = userData.organizationId;
+    const { name, email, uid } = user;
 
     if (deleteTarget.type === 'tx') {
-      const { id, amount, accId, txType, description } = deleteTarget;
-      try {
-        await moveToTrash(firestore, `organizations/${orgId}/bankTransactions`, id);
+        const { id, amount, accId, txType, description } = deleteTarget;
+        const txToDelete = transactions?.find(t => t.id === id);
+        if (!txToDelete) return;
 
-        const bankAccRef = doc(firestore, `organizations/${orgId}/bankAccounts`, accId!);
-        const val = amount!;
-        let incrementValue = 0;
+        try {
+            await moveToTrash(
+                firestore,
+                `organizations/${orgId}/bankTransactions/${id}`,
+                'BankTransaction',
+                txToDelete,
+                uid,
+                name || email || 'Admin'
+            );
 
-        if (txType === 'Deposit' || txType === 'Profit') {
-            incrementValue = -val;
-        } else if (txType === 'Withdraw' || txType === 'Charges') {
-            incrementValue = val;
+            const bankAccRef = doc(firestore, `organizations/${orgId}/bankAccounts`, accId!);
+            const val = amount!;
+            let incrementValue = 0;
+
+            if (txType === 'Deposit' || txType === 'Profit') {
+                incrementValue = -val;
+            } else if (txType === 'Withdraw' || txType === 'Charges') {
+                incrementValue = val;
+            }
+
+            if (incrementValue !== 0) {
+                await updateDoc(bankAccRef, { currentBalance: increment(incrementValue) });
+            }
+
+            await recordAuditLog(firestore, orgId, {
+                userId: uid,
+                userName: name || email || 'Admin',
+                action: 'Delete',
+                entityType: 'BankTransaction',
+                entityId: id,
+                details: `Moved bank transaction to trash: ${description}`
+            });
+
+            toast({ title: 'Transaction moved to trash' });
+        } catch (error) {
+            console.error("Error moving transaction to trash:", error);
+            toast({ title: "Error", description: "Could not move transaction to trash.", variant: "destructive" });
+        } finally {
+            setIsDeleteDialogOpen(false);
         }
-
-        if (incrementValue !== 0) {
-           await updateDoc(bankAccRef, { currentBalance: increment(incrementValue) });
-        }
-
-        await recordAuditLog(firestore, orgId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Delete',
-          entityType: 'BankTransaction',
-          entityId: id,
-          details: `Moved bank transaction to trash: ${description}`
-        });
-
-        toast({ title: 'Transaction moved to trash' });
-      } catch (error) {
-        console.error("Error moving transaction to trash:", error);
-        toast({ title: "Error", description: "Could not move transaction to trash.", variant: "destructive" });
-      } finally {
-        setIsDeleteDialogOpen(false);
-      }
     } else {
-      const { id } = deleteTarget;
-      try {
-        await moveToTrash(firestore, `organizations/${orgId}/bankAccounts`, id);
-        await recordAuditLog(firestore, orgId, {
-          userId: user.uid,
-          userName: userData.name || user.email || 'Admin',
-          action: 'Delete',
-          entityType: 'BankAccount',
-          entityId: id,
-          details: `Moved bank account to trash.`
-        });
-        toast({ title: 'Account moved to trash' });
-      } catch (error) {
-        console.error("Error moving account to trash:", error);
-        toast({ title: "Error", description: "Could not move account to trash.", variant: "destructive" });
-      } finally {
-        setIsDeleteDialogOpen(false);
-      }
+        const { id } = deleteTarget;
+        const accountToDelete = accounts?.find(a => a.id === id);
+        if (!accountToDelete) return;
+
+        try {
+            await moveToTrash(
+                firestore,
+                `organizations/${orgId}/bankAccounts/${id}`,
+                'BankAccount',
+                accountToDelete,
+                uid,
+                name || email || 'Admin'
+            );
+
+            await recordAuditLog(firestore, orgId, {
+                userId: uid,
+                userName: name || email || 'Admin',
+                action: 'Delete',
+                entityType: 'BankAccount',
+                entityId: id,
+                details: `Moved bank account to trash.`
+            });
+            toast({ title: 'Account moved to trash' });
+        } catch (error) {
+            console.error("Error moving account to trash:", error);
+            toast({ title: "Error", description: "Could not move account to trash.", variant: "destructive" });
+        } finally {
+            setIsDeleteDialogOpen(false);
+        }
     }
-  };
+};
   
   const handleOpenEditTx = (tx: BankTransaction) => {
     setTxDialogMode('edit');

@@ -128,7 +128,7 @@ export default function TrashPage() {
 
   const getItemDisplayName = (item: TrashItem) => {
     const d = item.data;
-    return d.name || d.description || d.lenderName || d.donorName || d.accountName || d.studentId || item.id;
+    return d.description || d.name || d.lenderName || d.donorName || d.accountName || d.studentId || item.id;
   };
 
   return (
@@ -189,6 +189,7 @@ export default function TrashPage() {
                       </TableHead>
                       <TableHead>Entity Type</TableHead>
                       <TableHead>Identifier</TableHead>
+                      <TableHead>Category</TableHead>
                       <TableHead>Deleted By</TableHead>
                       <TableHead>Deleted At</TableHead>
                       <TableHead>Expires At</TableHead>
@@ -211,8 +212,11 @@ export default function TrashPage() {
                             {item.entityType}
                           </span>
                         </TableCell>
-                        <TableCell className="font-semibold max-w-[200px] truncate">
+                        <TableCell className="font-semibold" style={{ whiteSpace: 'normal', wordWrap: 'break-word', maxWidth: '300px' }}>
                           {getItemDisplayName(item)}
+                        </TableCell>
+                        <TableCell>
+                          {item.data.category || item.entityType}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
@@ -253,7 +257,7 @@ export default function TrashPage() {
                     ))}
                     {filteredItems.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-20 text-muted-foreground italic">
+                        <TableCell colSpan={8} className="text-center py-20 text-muted-foreground italic">
                           No items in the trash. Everything is in its right place.
                         </TableCell>
                       </TableRow>
