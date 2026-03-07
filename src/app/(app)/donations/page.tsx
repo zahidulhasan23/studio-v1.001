@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -320,11 +319,11 @@ export default function MonthlyDonationsPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Create',
-            entityType: 'Donor',
+            entityType: 'Monthly Donor',
             entityId: docRef.id,
-            details: `Added donor: ${values.name} (Pledge: ${formatCurrency(donorData.monthlyAmount)})`
+            details: `Added monthly donor: ${values.name} (Pledge: ${formatCurrency(donorData.monthlyAmount)})`
           });
-          toast({ title: 'Donor added' });
+          toast({ title: 'Monthly donor added' });
           setIsDonorDialogOpen(false);
         });
     } else if (selectedDonor) {
@@ -339,11 +338,11 @@ export default function MonthlyDonationsPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Update',
-            entityType: 'Donor',
+            entityType: 'Monthly Donor',
             entityId: selectedDonor.id,
-            details: `Updated donor info: ${values.name}`
+            details: `Updated monthly donor info: ${values.name}`
           });
-          toast({ title: 'Donor updated' });
+          toast({ title: 'Monthly donor updated' });
           setIsDonorDialogOpen(false);
         });
     }
@@ -364,11 +363,11 @@ export default function MonthlyDonationsPage() {
           userId: user.uid,
           userName: userData.name || user.email || 'Admin',
           action: 'Delete',
-          entityType: 'Donor',
+          entityType: 'Monthly Donor',
           entityId: deleteTarget.id,
-          details: `Deleted donor entry.`
+          details: `Deleted monthly donor entry.`
         });
-        toast({ title: 'Donor deleted' });
+        toast({ title: 'Monthly donor deleted' });
       });
     } else {
       const docRef = doc(firestore, `organizations/${userData.organizationId}/income`, deleteTarget.id);
@@ -380,7 +379,7 @@ export default function MonthlyDonationsPage() {
             action: 'Delete',
             entityType: 'Income',
             entityId: deleteTarget.id,
-            details: `Deleted donation payment: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount || 0)})`
+            details: `Deleted monthly donation payment: ${deleteTarget.description} (${formatCurrency(deleteTarget.amount || 0)})`
           });
           toast({ title: 'Payment removed' });
           setIsViewPaymentOpen(false);
@@ -417,11 +416,11 @@ export default function MonthlyDonationsPage() {
         userId: user.uid,
         userName: userData.name || user.email || 'Admin',
         action: 'Create',
-        entityType: 'Donor',
+        entityType: 'Monthly Donor',
         entityId: 'Multiple',
-        details: `Imported ${results.length} donors into year ${selectedYear}`
+        details: `Imported ${results.length} monthly donors into year ${selectedYear}`
       });
-      toast({ title: 'Donors imported' });
+      toast({ title: 'Monthly donors imported' });
       setIsImportDialogOpen(false);
       setSelectedImportIds([]);
     });
@@ -494,9 +493,9 @@ export default function MonthlyDonationsPage() {
             action: 'Create',
             entityType: 'Income',
             entityId: docRef.id,
-            details: `Recorded donation payment from ${selectedDonor.name}: ${description} (${formatCurrency(amountNum)})`
+            details: `Recorded monthly donation payment from ${selectedDonor.name}: ${description} (${formatCurrency(amountNum)})`
           });
-          toast({ title: 'Donation recorded' });
+          toast({ title: 'Monthly donation recorded' });
           setIsPaymentDialogOpen(false);
         });
     } else if (viewingPayment) {
@@ -508,9 +507,9 @@ export default function MonthlyDonationsPage() {
             action: 'Update',
             entityType: 'Income',
             entityId: viewingPayment.id,
-            details: `Updated donation payment for ${selectedDonor.name}: ${description}`
+            details: `Updated monthly donation payment for ${selectedDonor.name}: ${description}`
           });
-          toast({ title: 'Donation updated' });
+          toast({ title: 'Monthly donation updated' });
           setIsPaymentDialogOpen(false);
         });
     }
@@ -536,7 +535,7 @@ export default function MonthlyDonationsPage() {
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
           </div>
           <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
-          <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Donor</Button>
+          <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Monthly Donor</Button>
         </div>
       </PageHeader>
 
@@ -544,7 +543,7 @@ export default function MonthlyDonationsPage() {
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-              <CardTitle className="text-lg">Donation Matrix - {selectedYear}</CardTitle>
+              <CardTitle className="text-lg">Monthly Donation Matrix - {selectedYear}</CardTitle>
               <CardDescription>Visual tracker for monthly donations.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -672,7 +671,7 @@ export default function MonthlyDonationsPage() {
                   {donationMatrix.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
-                        No {statusFilter.toLowerCase()} donors found for {selectedYear}.
+                        No {statusFilter.toLowerCase()} monthly donors found for {selectedYear}.
                       </TableCell>
                     </TableRow>
                   )}
@@ -738,7 +737,7 @@ export default function MonthlyDonationsPage() {
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Donation</DialogTitle>
+            <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Monthly Donation</DialogTitle>
             <DialogDescription>{selectedDonor?.name} - {months[selectedMonthIndex ?? 0]} {selectedYear}</DialogDescription>
           </DialogHeader>
           <Form {...paymentForm}>
@@ -759,7 +758,7 @@ export default function MonthlyDonationsPage() {
               <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
                 <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
-              <DialogFooter><Button type="submit">Save Donation</Button></DialogFooter>
+              <DialogFooter><Button type="submit">Save Monthly Donation</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -767,7 +766,7 @@ export default function MonthlyDonationsPage() {
 
       <Dialog open={isDonorDialogOpen} onOpenChange={setIsDonorDialogOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Donor</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Monthly Donor</DialogTitle></DialogHeader>
           <Form {...donorForm}>
             <form onSubmit={donorForm.handleSubmit(onDonorSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -810,7 +809,7 @@ export default function MonthlyDonationsPage() {
               <FormField control={donorForm.control} name="note" render={({ field }) => (
                 <FormItem><FormLabel>Note</FormLabel><FormControl><Textarea placeholder="Enter any relevant notes for this donor." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
-              <DialogFooter><Button type="submit">Save Donor</Button></DialogFooter>
+              <DialogFooter><Button type="submit">Save Monthly Donor</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>
@@ -818,7 +817,7 @@ export default function MonthlyDonationsPage() {
 
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Import Donors to {selectedYear}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Import Monthly Donors to {selectedYear}</DialogTitle></DialogHeader>
           <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
             <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
                 <Checkbox id="select-all-import" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
@@ -831,7 +830,7 @@ export default function MonthlyDonationsPage() {
               </div>
             ))}
             {availableToImport.length === 0 && (
-              <p className="text-center py-4 text-muted-foreground italic">No donors available to import.</p>
+              <p className="text-center py-4 text-muted-foreground italic">No monthly donors available to import.</p>
             )}
           </div>
           <DialogFooter><Button onClick={handleImport} disabled={selectedImportIds.length === 0}>Import ({selectedImportIds.length})</Button></DialogFooter>
@@ -842,7 +841,7 @@ export default function MonthlyDonationsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'donor' ? 'donor and all their history' : 'payment record'}. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently remove the {deleteTarget?.type === 'donor' ? 'monthly donor and all their history' : 'payment record'}. This action cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

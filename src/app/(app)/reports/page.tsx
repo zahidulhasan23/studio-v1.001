@@ -140,13 +140,17 @@ export default function ReportsPage() {
     }
 
     const results: any[] = [];
-    const donationCategories = ['Donation', 'Monthly Donation'];
+    
+    const processedIncome = (incomeData || []).map(i => ({
+        ...i,
+        isMonthly: i.category === 'monthly Donation' || i.category === 'Monthly Donation' || !!i.donorId
+    }));
 
     if (selectedTypes.includes('income')) {
-      (incomeData || []).filter(i => isWithin(i.date) && i.category !== 'Student Fees' && !donationCategories.includes(i.category || '') && incomeMatchesCategory(i)).forEach(i => results.push({ ...i, reportType: 'General Income' }));
+        processedIncome.filter(i => isWithin(i.date) && i.category !== 'Student Fees' && !i.isMonthly && incomeMatchesCategory(i)).forEach(i => results.push({ ...i, reportType: 'General Income' }));
     }
     if (selectedTypes.includes('donations')) {
-      (incomeData || []).filter(i => isWithin(i.date) && donationCategories.includes(i.category || '')).forEach(i => results.push({ ...i, reportType: 'Monthly Donation', category: 'Monthly Donation' }));
+        processedIncome.filter(i => isWithin(i.date) && i.isMonthly).forEach(i => results.push({ ...i, reportType: 'Monthly Donation', category: 'Monthly Donation' }));
     }
     if (selectedTypes.includes('fees')) {
       (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Student Fee' }));

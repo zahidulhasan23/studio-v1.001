@@ -103,9 +103,9 @@ export default function SummaryReportPage() {
 
       let allIncome = [...incomeData, ...studentFeeData];
 
-      // Normalize donation categories
+      // Normalize donation categories based on donorId or category name
       allIncome = allIncome.map(item => {
-        if (item.category === 'Donation' || item.category === 'monthly Donation') {
+        if (item.donorId || item.category === 'monthly Donation') {
           return { ...item, category: 'Monthly Donation' };
         }
         return item;
@@ -223,6 +223,16 @@ export default function SummaryReportPage() {
         setIsLoading(false);
     }
   };
+
+  const sortedIncomeCategories = useMemo(() => {
+    if (!stats?.incomeByCategory) return [];
+
+    return Object.entries(stats.incomeByCategory).sort((a, b) => {
+        if (a[0] === 'Monthly Donation') return -1;
+        if (b[0] === 'Monthly Donation') return 1;
+        return a[0].localeCompare(b[0]);
+    });
+  }, [stats?.incomeByCategory]);
 
   const exportPDF = () => {
     if (!stats) return;
@@ -485,8 +495,8 @@ export default function SummaryReportPage() {
               <CardHeader><CardTitle>Income Activity</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {Object.entries(stats.incomeByCategory).length > 0 ? 
-                    Object.entries(stats.incomeByCategory).map(([cat, amt]) => (
+                  {sortedIncomeCategories.length > 0 ? 
+                    sortedIncomeCategories.map(([cat, amt]) => (
                         <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span>{formatCurrency( amt as number)}</span></div>
                     )) : <p className='text-sm text-muted-foreground'>No income recorded in this period.</p>}
                   <div className="flex justify-between pt-2 font-bold text-primary"><span>Total Income:</span><span>{formatCurrency(stats.totalIncomeRange)}</span></div>
