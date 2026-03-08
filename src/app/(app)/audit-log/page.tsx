@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Checkbox } from "@/components/ui/checkbox";
 import { AuditLogFilters } from './components/audit-log-filters';
 
 const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
@@ -50,8 +51,8 @@ export default function AuditLogPage() {
   const [actionFilter, setActionFilter] = useState('All');
   const [entityFilter, setEntityFilter] = useState('All');
   const [userFilter, setUserFilter] = useState('All');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [logToDelete, setLogToDelete] = useState<AuditLog | null>(null);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
   const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
@@ -79,7 +80,6 @@ export default function AuditLogPage() {
 
   const { data: logs, isLoading: loading } = useCollection<AuditLog>(logsQuery);
 
-  // This can be used for secondary, client-side search on the filtered results
   const searchedLogs = useMemo(() => {
     if (!logs) return [];
     if (!searchTerm) return logs;
@@ -106,26 +106,37 @@ export default function AuditLogPage() {
     );
   }
 
-  const handleDeleteLog = async () => {
-    if (!firestore || !logToDelete || !user || !userData?.organizationId) return;
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedIds(searchedLogs.map(log => log.id));
+    } else {
+      setSelectedIds([]);
+    }
+  };
 
-    const path = `organizations/${userData.organizationId}/auditLogs/${logToDelete.id}`;
-    
+  const handleDeleteLogs = async () => {
+    if (!firestore || selectedIds.length === 0 || !user || !userData?.organizationId) return;
+
+    const logsToDelete = logs?.filter(log => selectedIds.includes(log.id)) || [];
+
     try {
-      await moveToTrash(
-        firestore,
-        path,
-        'AuditLog',
-        logToDelete,
-        user.uid,
-        userData.name || user.email || 'Admin'
-      );
-      toast({ title: 'Log moved to trash' });
+      for (const log of logsToDelete) {
+        const path = `organizations/${userData.organizationId}/auditLogs/${log.id}`;
+        await moveToTrash(
+          firestore,
+          path,
+          'AuditLog',
+          log,
+          user.uid,
+          userData.name || user.email || 'Admin'
+        );
+      }
+      toast({ title: `${logsToDelete.length} log(s) moved to trash` });
     } catch (err) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete log.' });
+      toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete logs.' });
     } finally {
       setIsDeleteDialogOpen(false);
-      setLogToDelete(null);
+      setSelectedIds([]);
     }
   };
 
@@ -134,7 +145,16 @@ export default function AuditLogPage() {
       <PageHeader
         title="Audit Log"
         description="Chronological record of all system activities and modifications."
-      />
+      >
+        {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-4">
+                <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+                    <Trash2 className="mr-2 h-4 w-4"/>
+                    Delete ({selectedIds.length})
+                </Button>
+            </div>
+        )}
+      </PageHeader>
 
       <div className="space-y-6">
         <Card>
@@ -168,6 +188,12 @@ export default function AuditLogPage() {
                 <Table className="text-xs">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox 
+                          checked={searchedLogs.length > 0 && selectedIds.length === searchedLogs.length}
+                          onCheckedChange={handleSelectAll}
+                        />
+                      </TableHead>
                       <TableHead className="w-[180px]">Timestamp</TableHead>
                       <TableHead className="w-[150px]">User</TableHead>
                       <TableHead className="w-[100px]">Action</TableHead>
@@ -178,7 +204,15 @@ export default function AuditLogPage() {
                   </TableHeader>
                   <TableBody>
                     {searchedLogs.map((log) => (
-                      <TableRow key={log.id} className="group">
+                      <TableRow key={log.id}>
+                        <TableCell className="px-4">
+                          <Checkbox 
+                            checked={selectedIds.includes(log.id)}
+                            onCheckedChange={(checked) => {
+                              setSelectedIds(prev => checked === true ? [...prev, log.id] : prev.filter(id => id !== log.id));
+                            }}
+                          />
+                        </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <CalendarClock className="h-3.5 w-3.5" />
@@ -218,8 +252,8 @@ export default function AuditLogPage() {
                             <Button 
                               variant="ghost" 
                               size="icon" 
-                              className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() => { setLogToDelete(log); setIsDeleteDialogOpen(true); }}
+                              className="h-7 w-7 text-destructive"
+                              onClick={() => { setSelectedIds([log.id]); setIsDeleteDialogOpen(true); }}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -229,7 +263,7 @@ export default function AuditLogPage() {
                     ))}
                     {searchedLogs.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={isGlobalAdmin ? 6 : 5} className="text-center py-20 text-muted-foreground italic">
+                        <TableCell colSpan={isGlobalAdmin ? 7 : 6} className="text-center py-20 text-muted-foreground italic">
                           No audit logs found matching your criteria.
                         </TableCell>
                       </TableRow>
@@ -245,14 +279,14 @@ export default function AuditLogPage() {
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Log Entry?</AlertDialogTitle>
+            <AlertDialogTitle>Delete Log Entries?</AlertDialogTitle>
             <AlertDialogDescription>
-              This log will be moved to the Trash for 30 days. This action is restricted to the Global Administrator.
+              The selected logs will be moved to the Trash for 30 days. This action is restricted to the Global Administrator.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteLog} className="bg-destructive text-destructive-foreground">Delete Log</AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteLogs} className="bg-destructive text-destructive-foreground">Delete Logs</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
