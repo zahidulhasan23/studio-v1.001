@@ -1,7 +1,8 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     function isGlobalAdmin() {
       return request.auth != null && (
         request.auth.token.email == 'zahidulhasan23@gmail.com' ||
@@ -9,65 +10,100 @@ service cloud.firestore {
       );
     }
 
+    // Check for roles in custom claims
+    function getRole(orgId) {
+      return request.auth.token.roles[orgId];
+    }
+
     function isMember(orgId) {
-      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      return request.auth != null && (
-        isGlobalAdmin() || 
-        (org.members != null && org.members[request.auth.uid] != null) ||
-        org.ownerUserId == request.auth.uid
-      );
+      return request.auth != null && (isGlobalAdmin() || request.auth.token.roles[orgId] != null);
     }
 
-    function isOrgAdmin(orgId) {
-      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      return request.auth != null && (
-        isGlobalAdmin() || 
-        (org.members != null && org.members[request.auth.uid] == 'Admin') ||
-        org.ownerUserId == request.auth.uid
-      );
+    function isViewer(orgId) {
+      return getRole(orgId) == 'viewer';
     }
 
-    function isOrgManager(orgId) {
-      return isOrgAdmin(orgId);
+    function isContributor(orgId) {
+      return getRole(orgId) == 'contributor';
     }
-    
-    // Allow users to read their own profile, and global admins to read any profile.
+
+    function isAdmin(orgId) {
+      return getRole(orgId) == 'admin';
+    }
+
+    //----------------------------------------------------------------------
+    // User Profiles
+    //----------------------------------------------------------------------
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
-      allow write: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
+      allow read, write: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
     }
 
-    // Allow global admins to read/write the list of global admins.
+    //----------------------------------------------------------------------
+    // Global Admins
+    //----------------------------------------------------------------------
     match /globalAdmins/{userId} {
-        allow read, write: if isGlobalAdmin();
+      allow read, write: if isGlobalAdmin();
     }
-    
-    // Rules for organizations
+
+    //----------------------------------------------------------------------
+    // Organizations
+    //----------------------------------------------------------------------
     match /organizations/{orgId} {
+      // Use custom claims for list, and allow get with document read for individual access.
+      allow list: if isMember(orgId);
+      allow get: if isMember(orgId) || get(/databases/$(database)/documents/organizations/$(orgId)).data.members[request.auth.uid] != null;
+      allow create: if isGlobalAdmin();
+      allow update: if isAdmin(orgId) || isGlobalAdmin();
+      allow delete: if isGlobalAdmin();
+    }
+
+    //----------------------------------------------------------------------
+    // Core Data Collections (Income, Expenses, etc.)
+    //----------------------------------------------------------------------
+    match /organizations/{orgId}/{collection}/{docId} {
       allow read: if isMember(orgId);
-      allow create: if request.auth != null; // Anyone can create an org
-      allow update: if isOrgAdmin(orgId);
-      allow delete: if isGlobalAdmin() || get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUserId == request.auth.uid;
+      allow create: if isContributor(orgId) || isAdmin(orgId) || isGlobalAdmin();
+      allow update, delete: if isAdmin(orgId) || isGlobalAdmin();
+    }
+
+    //----------------------------------------------------------------------
+    // Subcollections (Liability Payments)
+    //----------------------------------------------------------------------
+    match /organizations/{orgId}/liabilities/{liabilityId}/payments/{paymentId} {
+      allow read: if isMember(orgId);
+      allow create: if isContributor(orgId) || isAdmin(orgId) || isGlobalAdmin();
+      allow update, delete: if isAdmin(orgId) || isGlobalAdmin();
     }
     
-    // Rules for data within an organization
-    match /organizations/{orgId}/{collection}/{docId} {
-      allow read, write: if isMember(orgId); // Basic member access
+    //----------------------------------------------------------------------
+    // Read-only Collections (Balance Sheet, Ledger, Reports)
+    //----------------------------------------------------------------------
+     match /organizations/{orgId}/balance-sheet/{docId} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+    }
+     match /organizations/{orgId}/ledger/{docId} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+    }
+     match /organizations/{orgId}/reports/{docId} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+    }
+     match /organizations/{orgId}/audit-log/{docId} {
+        allow read: if isMember(orgId);
+        allow write: if false;
     }
 
-    // Rules for payments subcollection within liabilities
-    match /organizations/{orgId}/liabilities/{liabilityId}/payments/{paymentId} {
-      allow read, write: if isMember(orgId);
+    //----------------------------------------------------------------------
+    // Other Collections
+    //----------------------------------------------------------------------
+    match /trash/{docId} {
+      allow read, write: if isGlobalAdmin();
     }
 
-    // Rule for the debug collection
     match /debug/{userId} {
       allow write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // Rule for the trashItems collection
-    match /trashItems/{document=**} {
-      allow read, write: if request.auth != null;
     }
   }
 }
