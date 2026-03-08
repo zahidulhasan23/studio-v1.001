@@ -18,7 +18,6 @@ import {
   Loader2,
   ShieldAlert,
   Search,
-  CheckCircle2,
   AlertTriangle,
   History,
   CalendarClock,
@@ -53,8 +52,9 @@ export default function TrashPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isRestoring, setIsRestting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [isErasing, setIsErasing] = useState(false);
+  const [actioningId, setActioningId] = useState<string | null>(null);
 
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
 
@@ -96,35 +96,37 @@ export default function TrashPage() {
     }
   };
 
-  const handleRestoreSelected = async () => {
-    if (!firestore || selectedIds.length === 0) return;
-    setIsRestting(true);
+  const handleRestore = async (ids: string[]) => {
+    if (!firestore || ids.length === 0) return;
+    setIsRestoring(true);
+    const toRestore = trashItems?.filter(i => ids.includes(i.id)) || [];
     try {
-      const toRestore = trashItems?.filter(i => selectedIds.includes(i.id)) || [];
       await Promise.all(toRestore.map(i => restoreFromTrash(firestore, i.id, i.originalPath, { ...i.data })));
-      toast({ title: 'Items Restored', description: `${selectedIds.length} items have been moved back.` });
-      setSelectedIds([]);
+      toast({ title: 'Items Restored', description: `${ids.length} item(s) have been moved back.` });
+      setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
     } catch (err) {
       toast({ variant: 'destructive', title: 'Restore Failed' });
     } finally {
-      setIsRestting(false);
+      setIsRestoring(false);
+      setActioningId(null);
     }
-  };
+  }
 
-  const handlePermanentlyDeleteSelected = async () => {
-    if (!firestore || selectedIds.length === 0) return;
+  const handlePermanentlyDelete = async (ids: string[]) => {
+    if (!firestore || ids.length === 0) return;
     setIsErasing(true);
     try {
-      await Promise.all(selectedIds.map(id => permanentlyDelete(firestore, id)));
-      toast({ title: 'Items Erased', description: 'Selected items have been permanently deleted.' });
-      setSelectedIds([]);
+      await Promise.all(ids.map(id => permanentlyDelete(firestore, id)));
+      toast({ title: 'Items Erased', description: `Selected item(s) have been permanently deleted.` });
+      setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
       setIsDeleteDialogOpen(false);
     } catch (err) {
       toast({ variant: 'destructive', title: 'Erase Failed' });
     } finally {
       setIsErasing(false);
+      setActioningId(null);
     }
-  };
+  }
 
   const getItemDisplayName = (item: TrashItem) => {
     const d = item.data;
@@ -139,8 +141,8 @@ export default function TrashPage() {
       >
         {selectedIds.length > 0 && (
           <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-4">
-            <Button variant="outline" size="sm" onClick={handleRestoreSelected} disabled={isRestoring}>
-              {isRestoring ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RotateCcw className="h-4 w-4 mr-2" />}
+            <Button variant="outline" size="sm" onClick={() => handleRestore(selectedIds)} disabled={isRestoring}>
+              {isRestoring && !actioningId ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RotateCcw className="h-4 w-4 mr-2" />}
               Restore ({selectedIds.length})
             </Button>
             <Button variant="destructive" size="sm" onClick={() => setIsDeleteDialogOpen(true)} disabled={isErasing}>
@@ -198,7 +200,7 @@ export default function TrashPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredItems.map((item) => (
-                      <TableRow key={item.id} className="group">
+                      <TableRow key={item.id}>
                         <TableCell className="px-4">
                           <Checkbox 
                             checked={selectedIds.includes(item.id)}
@@ -234,22 +236,27 @@ export default function TrashPage() {
                           {formatDate(item.expiresAt instanceof Timestamp ? item.expiresAt.toDate() : new Date(item.expiresAt))}
                         </TableCell>
                         <TableCell className="text-right px-4">
-                          <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex justify-end gap-1">
                             <Button 
                               variant="ghost" 
                               size="icon" 
                               className="h-8 w-8 text-primary" 
-                              onClick={() => { setSelectedIds([item.id]); handleRestoreSelected(); }}
+                              onClick={() => { setActioningId(item.id); handleRestore([item.id]); }}
+                              disabled={isRestoring}
                             >
-                              <RotateCcw className="h-4 w-4" />
+                              {isRestoring && actioningId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
                             </Button>
                             <Button 
                               variant="ghost" 
                               size="icon" 
                               className="h-8 w-8 text-destructive" 
-                              onClick={() => { setSelectedIds([item.id]); setIsDeleteDialogOpen(true); }}
+                              onClick={() => {
+                                setSelectedIds([item.id]);
+                                setIsDeleteDialogOpen(true);
+                              }}
+                              disabled={isErasing}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              {isErasing && selectedIds.includes(item.id) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                             </Button>
                           </div>
                         </TableCell>
@@ -289,9 +296,10 @@ export default function TrashPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction 
-              onClick={handlePermanentlyDeleteSelected}
+              onClick={() => handlePermanentlyDelete(selectedIds)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
+              {isErasing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Permanently Delete
             </AlertDialogAction>
           </AlertDialogFooter>

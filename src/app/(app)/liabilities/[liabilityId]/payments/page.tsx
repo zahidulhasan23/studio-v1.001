@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, addDoc, updateDoc, doc, Timestamp, orderBy, writeBatch } from 'firebase/firestore';
+import { collection, query, addDoc, updateDoc, doc, Timestamp, orderBy, writeBatch, getDoc, deleteDoc } from 'firebase/firestore';
 import type { Liability, LiabilityPayment } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -102,17 +102,21 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     setIsDialogOpen(true);
   };
 
-const onSubmit = async (values: PaymentFormValues) => {
+  const onSubmit = async (values: PaymentFormValues) => {
     if (!firestore || !userData?.organizationId || !user || !liabilityRef || !liability) return;
 
     const paymentTimestamp = Timestamp.fromDate(new Date(values.paymentDate));
     const paymentAmount = Number(values.amount);
+    
+    const description = values.notes 
+      ? `${values.notes} (Lender: ${liability.lenderName})` 
+      : `Payment for ${liability.lenderName}`;
 
     const paymentData: Omit<LiabilityPayment, 'id' | 'isTrashed'> = {
         amount: paymentAmount,
         date: paymentTimestamp,
         paymentDate: paymentTimestamp,
-        description: values.notes || `Payment for ${liability.lenderName}`,
+        description: description,
         notes: values.notes || '',
         organizationId: userData.organizationId,
         liabilityId: liabilityId,
@@ -155,58 +159,58 @@ const onSubmit = async (values: PaymentFormValues) => {
         console.error('Error submitting payment:', error);
         toast({ title: 'Error', description: 'An error occurred while submitting the payment.', variant: 'destructive' });
     }
-};
-
+  };
 
   const confirmDelete = (id: string) => { setDeleteId(id); setIsDeleteDialogOpen(true); };
 
   const handleDelete = async () => {
-    if (!firestore || !deleteId || !liabilityRef || !user || !userData) return;
+    if (!firestore || !deleteId || !liabilityRef || !user || !userData || !liability) return;
     const paymentToDelete = payments?.find(p => p.id === deleteId);
     if (!paymentToDelete) return;
+    
+    const enrichedPayment = {
+        ...paymentToDelete,
+        description: paymentToDelete.notes 
+            ? `${paymentToDelete.notes} (Lender: ${liability.lenderName})` 
+            : `Payment for ${liability.lenderName}`
+    };
 
     try {
-      const subCollectionDocRef = doc(liabilityRef, 'payments', deleteId);
-      const topLevelDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+        const subCollectionDocRef = doc(liabilityRef, 'payments', deleteId);
+        await moveToTrash(
+            firestore,
+            subCollectionDocRef.path,
+            'Liability Payment',
+            enrichedPayment, // Use the enriched data
+            user.uid,
+            userData.name || user.email || 'Admin'
+        );
 
-      // The new moveToTrash creates its own batch, so we call it for each document.
-      await moveToTrash(
-        firestore,
-        subCollectionDocRef.path,
-        'LiabilityPayment',
-        paymentToDelete,
-        user.uid,
-        userData.name || user.email || 'Admin'
-      );
-      await moveToTrash(
-        firestore,
-        topLevelDocRef.path,
-        'LiabilityPayment',
-        paymentToDelete,
-        user.uid,
-        userData.name || user.email || 'Admin'
-      );
+        const topLevelDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+        if ((await getDoc(topLevelDocRef)).exists()) {
+            await deleteDoc(topLevelDocRef);
+        }
 
-      await recordAuditLog(firestore, userData.organizationId, {
-        userId: user.uid,
-        userName: userData.name || user.email || 'Admin',
-        action: 'Delete',
-        entityType: 'LiabilityPayment',
-        entityId: deleteId,
-        details: `Moved liability payment of ${formatCurrency(paymentToDelete.amount)} to trash.`,
-      });
+        await recordAuditLog(firestore, userData.organizationId, {
+            userId: user.uid,
+            userName: userData.name || user.email || 'Admin',
+            action: 'Delete',
+            entityType: 'LiabilityPayment',
+            entityId: deleteId,
+            details: `Moved liability payment of ${formatCurrency(paymentToDelete.amount)} to trash (Lender: ${liability?.lenderName}).`,
+        });
 
-      toast({ title: 'Payment moved to trash' });
+        toast({ title: 'Payment moved to trash' });
     } catch (error) {
-      console.error(error);
-      toast({
-        title: 'Error',
-        description: 'Failed to move payment to trash.',
-        variant: 'destructive',
-      });
+        console.error(error);
+        toast({
+            title: 'Error',
+            description: 'Failed to move payment to trash.',
+            variant: 'destructive',
+        });
     } finally {
-      setIsDeleteDialogOpen(false);
-      setDeleteId(null);
+        setIsDeleteDialogOpen(false);
+        setDeleteId(null);
     }
   };
 
