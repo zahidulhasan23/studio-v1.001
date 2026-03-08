@@ -57,24 +57,24 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { UploadFileDialog } from '@/components/UploadFileDialog';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+const SUPER_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const navItems = [
-    { href: '/dashboard', icon: Home, label: 'Dashboard', isDefault: true },
-    { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
-    { href: '/expenses', icon: TrendingDown, label: 'Expenses', isDefault: false },
-    { href: '/donations', icon: DollarSign, label: 'Monthly Donations', isDefault: false },
-    { href: '/student-fees', icon: GraduationCap, label: 'Student Fees', isDefault: false },
-    { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', isDefault: false },
-    { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
-    { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
-    { href: '/ledger', icon: ScrollText, label: 'Ledger', isDefault: true },
-    { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
-    { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
-    { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
-    { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
-    { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
-    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true, isDefault: false },
+    { href: '/dashboard', icon: Home, label: 'Dashboard', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/income', icon: TrendingUp, label: 'Income', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/expenses', icon: TrendingDown, label: 'Expenses', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/donations', icon: DollarSign, label: 'Monthly Donations', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/student-fees', icon: GraduationCap, label: 'Student Fees', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/liabilities', icon: ScrollText, label: 'Liabilities', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/ledger', icon: ScrollText, label: 'Ledger', roles: ['viewer', 'contributor', 'admin', 'global_admin'] },
+    { href: '/reports', icon: FileText, label: 'Reports', roles: ['admin', 'global_admin'] },
+    { href: '/reports/summary', icon: PieChart, label: 'Summary Report', roles: ['admin', 'global_admin'] },
+    { href: '/categories', icon: Shapes, label: 'Categories', roles: ['admin', 'global_admin'] },
+    { href: '/upload-file', icon: UploadCloud, label: 'Upload File', roles: ['contributor', 'admin', 'global_admin'] },
+    { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', roles: ['admin', 'global_admin'] },
+    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', roles: ['global_admin'] },
   ];
 
 export default function AppSidebar() {
@@ -105,8 +105,7 @@ export default function AppSidebar() {
     return [...allOrganizations].sort((a, b) => (a.order || 0) - (b.order || 0));
   }, [allOrganizations]);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
+  const isGlobalAdmin = userData?.role === 'global_admin';
 
   const accessibleOrganizations = useMemo(() => {
     if (!sortedOrganizations) return [];
@@ -155,28 +154,10 @@ export default function AppSidebar() {
   const filteredNavItems = useMemo(() => {
     if (isUserLoading || !userData) return [];
 
-    const activePages = currentOrganization?.activePages;
-
     return navItems.filter(item => {
-      // Rule 1: If an item is marked as adminOnly, it should only be visible to admins.
-      if (item.adminOnly && !isAdmin) {
-        return false;
-      }
-
-      // Rule 2: If item is a default item, it should be visible (subject to admin rule)
-      if (item.isDefault) {
-        return true;
-      }
-
-      // Rule 3: For non-default (optional) items, check against the activePages list if it exists.
-      if (activePages !== undefined) {
-        return activePages.includes(item.href);
-      }
-
-      // Rule 4: If activePages is not defined, show the item (for backwards compatibility).
-      return true;
+      return item.roles.includes(userData.role);
     });
-  }, [isUserLoading, userData, currentOrganization, isAdmin]);
+  }, [isUserLoading, userData, currentOrganization]);
 
   const activeHref = useMemo(() => {
     const allLinks = [
@@ -312,6 +293,19 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   
+                  {(userData.role === 'admin' || userData.role === 'global_admin') && (
+                    <>
+                     <SidebarMenuItem>
+                        <SidebarMenuButton asChild tooltip="Organization Management" isActive={activeHref === '/organization-management'}>
+                          <Link href="/organization-management">
+                            <Building className="h-4 w-4" />
+                            <span className="group-data-[state=collapsed]:hidden font-medium">Org Management</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </>
+                  )}
+
                   {isGlobalAdmin && (
                     <>
                       <SidebarMenuItem>
@@ -327,14 +321,6 @@ export default function AppSidebar() {
                           <Link href="/settings">
                             <Settings className="h-4 w-4" />
                             <span className="group-data-[state=collapsed]:hidden font-medium">Settings</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Organization Management" isActive={activeHref === '/organization-management'}>
-                          <Link href="/organization-management">
-                            <Building className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">Org Management</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

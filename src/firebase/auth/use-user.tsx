@@ -10,7 +10,7 @@ import { useDoc } from '../firestore/use-doc';
 import { useCollection } from '../firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+const SUPER_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 export interface UserContextType {
   user: User | null;
@@ -36,7 +36,7 @@ async function ensureUserProfile(firestore: any, user: User, toast: (options: an
         return; // Profile is complete
     }
 
-    const isGlobalAdmin = user.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+    const isGlobalAdmin = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
 
     try {
         const orgsRef = collection(firestore, 'organizations');
@@ -52,7 +52,7 @@ async function ensureUserProfile(firestore: any, user: User, toast: (options: an
                     name: 'Default Organization',
                     logo: 'Landmark',
                     activePages: ['/dashboard', '/income', '/expenses', '/donations', '/student-fees', '/reports', '/reports/summary', '/categories', '/upload-file', '/bank-transactions', '/liabilities', '/balance-sheet', '/audit-log'],
-                    members: { [user.uid]: 'Admin' },
+                    members: { [user.uid]: 'global_admin' },
                     order: 0,
                 };
                 const orgDocRef = await addDoc(orgsRef, orgData);
@@ -60,14 +60,14 @@ async function ensureUserProfile(firestore: any, user: User, toast: (options: an
             } else {
                 const orgDocRef = orgSnapshot.docs[0].ref;
                 orgId = orgSnapshot.docs[0].id;
-                await setDoc(orgDocRef, { members: { [user.uid]: 'Admin' } }, { merge: true });
+                await setDoc(orgDocRef, { members: { [user.uid]: 'global_admin' } }, { merge: true });
             }
 
             const userProfileData: Omit<UserProfile, 'id'> = {
-                name: 'Global Admin',
-                email: GLOBAL_ADMIN_EMAIL,
-                role: 'Admin',
-                avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${GLOBAL_ADMIN_EMAIL}`,
+                name: 'Super Admin',
+                email: SUPER_ADMIN_EMAIL,
+                role: 'global_admin',
+                avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${SUPER_ADMIN_EMAIL}`,
                 organizationId: orgId,
                 organizationIds: [orgId],
             };
@@ -89,14 +89,14 @@ async function ensureUserProfile(firestore: any, user: User, toast: (options: an
             const userProfileData: Omit<UserProfile, 'id'> = {
                 name: user.displayName || user.email!.split('@')[0],
                 email: user.email!,
-                role: 'Viewer',
+                role: 'viewer',
                 avatarUrl: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`,
                 organizationId: orgId,
                 organizationIds: [orgId],
             };
             await setDoc(userDocRef, userProfileData, { merge: true });
 
-            await setDoc(orgDocRef, { members: { [user.uid]: 'Viewer' } }, { merge: true });
+            await setDoc(orgDocRef, { members: { [user.uid]: 'viewer' } }, { merge: true });
             toast({ title: "Profile Created", description: "Welcome! Your user profile has been successfully created." });
         }
     } catch (e: any) {
@@ -133,7 +133,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const { data: rawUserData, isLoading: userDataLoading } = useDoc<UserProfile>(userDocRef);
   
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const isGlobalAdmin = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
 
   const orgsQuery = useMemoFirebase(() => {
     if (!firestore || !isGlobalAdmin || !rawUserData?.organizationId) return null;
@@ -146,8 +146,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     if (!rawUserData) return null;
 
     if (isGlobalAdmin && organizations) {
-      const adminRoles = organizations.map(org => ({ organizationId: org.id, role: 'Admin' }));
-      return { ...rawUserData, organizationRoles: adminRoles, role: 'Admin' };
+      const adminRoles = organizations.map(org => ({ organizationId: org.id, role: 'global_admin' }));
+      return { ...rawUserData, organizationRoles: adminRoles, role: 'global_admin' };
     }
 
     return rawUserData;

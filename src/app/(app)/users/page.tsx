@@ -62,7 +62,7 @@ const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 const memberFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   email: z.string().email('Invalid email address.'),
-  role: z.enum(['Admin', 'Contributor', 'Viewer']),
+  role: z.enum(['admin', 'contributor', 'viewer']),
   password: z.string().min(6, 'Password must be at least 6 characters.').optional().or(z.literal('')),
 });
 
@@ -81,7 +81,7 @@ export default function UsersPage() {
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
-    defaultValues: { name: '', email: '', role: 'Viewer' },
+    defaultValues: { name: '', email: '', role: 'viewer' },
   });
 
   const firestore = useFirestore();
@@ -93,7 +93,7 @@ export default function UsersPage() {
 
   const loading = userLoading || (!!user && !userData) || usersLoading;
   const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const canManageUsers = userData?.role === 'Admin';
+  const canManageUsers = userData?.role === 'admin' || userData?.role === 'global_admin';
 
   const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
 
@@ -187,7 +187,7 @@ export default function UsersPage() {
              <Button onClick={() => { 
                  setDialogMode('add'); 
                  setSelectedUser(null); 
-                 form.reset({ name: '', email: '', role: 'Viewer' }); 
+                 form.reset({ name: '', email: '', role: 'viewer' }); 
                  setIsDialogOpen(true); 
              }}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Member
@@ -214,7 +214,7 @@ export default function UsersPage() {
                         {u.email.toLowerCase() === GLOBAL_ADMIN_EMAIL && <Badge variant="outline" className="ml-2">Global Admin</Badge>}
                         </TableCell>
                         <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                        <TableCell><Badge variant={u.role === 'Admin' ? 'default' : 'secondary'}>{u.role}</Badge></TableCell>
+                        <TableCell><Badge variant={u.role === 'admin' ? 'default' : 'secondary'}>{u.role}</Badge></TableCell>
                         <TableCell>
                         {u.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL && (
                             <DropdownMenu>
@@ -298,9 +298,9 @@ export default function UsersPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Admin">Admin</SelectItem>
-                        <SelectItem value="Contributor">Contributor</SelectItem>
-                        <SelectItem value="Viewer">Viewer</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="contributor">Contributor</SelectItem>
+                        <SelectItem value="viewer">Viewer</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />

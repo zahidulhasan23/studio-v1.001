@@ -75,7 +75,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore, useUser, useMemoFirebase, useIsGlobalAdmin } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { 
   collection, 
   addDoc, 
@@ -416,17 +416,16 @@ function ManagePagesDialog({
 
 
 export default function OrganizationManagementPage() {
-  const { user } = useUser();
+  const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoadingGlobalAdmin && !isGlobalAdmin) {
+    if (userData && userData.role !== 'global_admin') {
       router.push('/');
     }
-  }, [isLoadingGlobalAdmin, isGlobalAdmin, router]);
+  }, [userData, router]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -518,7 +517,7 @@ export default function OrganizationManagementPage() {
         name: values.name, 
         logo: 'Landmark',
         activePages: defaultPages.map(p => p.id),
-        members: { [user.uid]: 'Admin' },
+        members: { [user.uid]: 'admin' },
         ownerUserId: user.uid,
         order: maxOrder + 1,
       };
@@ -576,7 +575,7 @@ export default function OrganizationManagementPage() {
     toast({ title: 'User role updated successfully' });
   };
 
-  if (isLoadingGlobalAdmin || loadingUsers || loadingOrgs || !isGlobalAdmin) {
+  if (loadingUsers || loadingOrgs || !userData || userData.role !== 'global_admin') {
     return <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>;
   }
 
@@ -601,7 +600,7 @@ export default function OrganizationManagementPage() {
               </TableHeader>
               <TableBody>
                 {users?.map(user => {
-                    const isUserGlobalAdmin = user.email?.toLowerCase() === 'zahidulhasan23@gmail.com';
+                    const isUserGlobalAdmin = user.role === 'global_admin';
                     return (
                       <TableRow key={user.id}>
                         <TableCell>
@@ -617,7 +616,7 @@ export default function OrganizationManagementPage() {
                         {sortedOrganizations.map(org => (
                           <TableCell key={org.id}>
                               {isUserGlobalAdmin ? (
-                                  <Select value="Admin" disabled>
+                                  <Select value="admin" disabled>
                                       <SelectTrigger>
                                           <div className="flex items-center gap-2">
                                               <Shield className="h-4 w-4 text-red-500" />
@@ -635,9 +634,9 @@ export default function OrganizationManagementPage() {
                                       </SelectTrigger>
                                       <SelectContent>
                                       <SelectItem value="none">None</SelectItem>
-                                      <SelectItem value="Admin"><Shield className="h-4 w-4 inline-block mr-2 text-red-500" />Admin</SelectItem>
-                                      <SelectItem value="Contributor">Contributor</SelectItem>
-                                      <SelectItem value="Viewer">Viewer</SelectItem>
+                                      <SelectItem value="admin"><Shield className="h-4 w-4 inline-block mr-2 text-red-500" />Admin</SelectItem>
+                                      <SelectItem value="contributor">Contributor</SelectItem>
+                                      <SelectItem value="viewer">Viewer</SelectItem>
                                       </SelectContent>
                                   </Select>
                               )}
@@ -651,7 +650,7 @@ export default function OrganizationManagementPage() {
           </CardContent>
         </Card>
 
-        {isGlobalAdmin && (
+        {userData.role === 'global_admin' && (
           <Card>
             <CardHeader>
                 <div className="flex items-center justify-between">
