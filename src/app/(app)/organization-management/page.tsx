@@ -75,7 +75,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useCollection, useFirestore, useUser, useMemoFirebase, useIsGlobalAdmin } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { 
   collection, 
   addDoc, 
@@ -416,17 +416,21 @@ function ManagePagesDialog({
 
 
 export default function OrganizationManagementPage() {
-  const { user } = useUser();
+  const { user, userData, loading: userLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
   const router = useRouter();
+  
+  const userRole = userData?.role;
+  const isGlobalAdmin = userRole === 'Global Admin';
+  const isAdmin = userRole === 'Admin';
+  const canAccess = isGlobalAdmin || isAdmin;
 
   useEffect(() => {
-    if (!isLoadingGlobalAdmin && !isGlobalAdmin) {
+    if (!userLoading && !canAccess) {
       router.push('/');
     }
-  }, [isLoadingGlobalAdmin, isGlobalAdmin, router]);
+  }, [userLoading, canAccess, router]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -560,7 +564,7 @@ export default function OrganizationManagementPage() {
     if (!user) return;
 
     let updatedRoles = user.organizationRoles ? [...user.organizationRoles] : [];
-    const existingRoleIndex = updatedRoles.findIndex(r => r.organizationId === orgId);
+    const existingRoleIndex = updatedRoles.findIndex(r => r.organizationId === orgI d);
 
     if (existingRoleIndex > -1) {
       if (role === 'none') {
@@ -576,7 +580,9 @@ export default function OrganizationManagementPage() {
     toast({ title: 'User role updated successfully' });
   };
 
-  if (isLoadingGlobalAdmin || loadingUsers || loadingOrgs || !isGlobalAdmin) {
+  const isLoading = userLoading || loadingUsers || loadingOrgs;
+
+  if (isLoading || !canAccess) {
     return <div className="flex justify-center py-10"><Loader2 className="animate-spin" /></div>;
   }
 
@@ -601,7 +607,7 @@ export default function OrganizationManagementPage() {
               </TableHeader>
               <TableBody>
                 {users?.map(user => {
-                    const isUserGlobalAdmin = user.email?.toLowerCase() === 'zahidulhasan23@gmail.com';
+                    const isUserGlobalAdmin = user.role === 'Global Admin';
                     return (
                       <TableRow key={user.id}>
                         <TableCell>

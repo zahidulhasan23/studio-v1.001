@@ -57,8 +57,6 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { UploadFileDialog } from '@/components/UploadFileDialog';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
-
 const navItems = [
     { href: '/dashboard', icon: Home, label: 'Dashboard', isDefault: true },
     { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
@@ -105,15 +103,12 @@ export default function AppSidebar() {
     return [...allOrganizations].sort((a, b) => (a.order || 0) - (b.order || 0));
   }, [allOrganizations]);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
-
   const accessibleOrganizations = useMemo(() => {
     if (!sortedOrganizations) return [];
-    if (isGlobalAdmin) return sortedOrganizations;
+    if (userData?.role === 'Global Admin') return sortedOrganizations;
     const userOrgIds = userData?.organizationIds || (userData?.organizationId ? [userData.organizationId] : []);
     return sortedOrganizations.filter(org => userOrgIds.includes(org.id));
-  }, [sortedOrganizations, userData, isGlobalAdmin]);
+  }, [sortedOrganizations, userData]);
 
   const currentOrganization = useMemo(() => {
     if (!allOrganizations || !userData?.organizationId) return null;
@@ -156,40 +151,51 @@ export default function AppSidebar() {
     if (isUserLoading || !userData) return [];
 
     const activePages = currentOrganization?.activePages;
+    const userRole = userData.role;
 
     return navItems.filter(item => {
-      // Rule 1: If an item is marked as adminOnly, it should only be visible to admins.
-      if (item.adminOnly && !isAdmin) {
+      // Role-based filtering
+      if (item.href === '/upload-file' && userRole === 'Viewer') {
+        return false;
+      }
+      if (item.href === '/audit-log' && userRole !== 'Global Admin') {
+        return false;
+      }
+      if (item.adminOnly && !(userRole === 'Admin' || userRole === 'Global Admin')) {
         return false;
       }
 
-      // Rule 2: If item is a default item, it should be visible (subject to admin rule)
+      // Page activity filtering
       if (item.isDefault) {
         return true;
       }
-
-      // Rule 3: For non-default (optional) items, check against the activePages list if it exists.
       if (activePages !== undefined) {
         return activePages.includes(item.href);
       }
-
-      // Rule 4: If activePages is not defined, show the item (for backwards compatibility).
       return true;
     });
-  }, [isUserLoading, userData, currentOrganization, isAdmin]);
+  }, [isUserLoading, userData, currentOrganization]);
 
   const activeHref = useMemo(() => {
+    const userRole = userData?.role;
+    const isGlobalAdmin = userRole === 'Global Admin';
+    const isAdmin = userRole === 'Admin';
+    
+    const extraLinks = [];
+    if(isGlobalAdmin) {
+      extraLinks.push({ href: '/users', label: 'Users' });
+      extraLinks.push({ href: '/settings', label: 'Settings' });
+      extraLinks.push({ href: '/organization-management', label: 'Organization Management' });
+      extraLinks.push({ href: '/trash', label: 'Trash' });
+    } else if (isAdmin) {
+      extraLinks.push({ href: '/settings', label: 'Settings' });
+      extraLinks.push({ href: '/organization-management', label: 'Organization Management' });
+    }
+  
     const allLinks = [
       ...filteredNavItems,
       { href: '/profile', label: 'Profile' },
-      ...(isGlobalAdmin
-        ? [
-            { href: '/users', label: 'Users' },
-            { href: '/settings', label: 'Settings' },
-            { href: '/organization-management', label: 'Organization Management' },
-            { href: '/trash', label: 'Trash' },
-          ]
-        : []),
+      ...extraLinks,
     ];
 
     const exactMatch = allLinks.find((link) => link.href === pathname);
@@ -207,7 +213,7 @@ export default function AppSidebar() {
 
     if (pathname === '/') return '/dashboard';
     return null;
-  }, [pathname, filteredNavItems, isGlobalAdmin]);
+  }, [pathname, filteredNavItems, userData]);
 
   return (
     <>
@@ -312,8 +318,18 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   
-                  {isGlobalAdmin && (
-                    <>
+                  {(userData?.role === 'Admin' || userData?.role === 'Global Admin') && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild tooltip="Organization Management" isActive={activeHref === '/organization-management'}>
+                        <Link href="/organization-management">
+                          <Building className="h-4 w-4" />
+                          <span className="group-data-[state=collapsed]:hidden font-medium">Org Management</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                  
+                  {userData?.role === 'Global Admin' && (
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Users" isActive={activeHref === '/users'}>
                           <Link href="/users">
@@ -322,7 +338,10 @@ export default function AppSidebar() {
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                      <SidebarMenuItem>
+                  )}
+
+                  {(userData?.role === 'Admin' || userData?.role === 'Global Admin') && (
+                     <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Settings" isActive={activeHref === '/settings'}>
                           <Link href="/settings">
                             <Settings className="h-4 w-4" />
@@ -330,14 +349,9 @@ export default function AppSidebar() {
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Organization Management" isActive={activeHref === '/organization-management'}>
-                          <Link href="/organization-management">
-                            <Building className="h-4 w-4" />
-                            <span className="group-data-[state=collapsed]:hidden font-medium">Org Management</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
+                  )}
+
+                  {userData?.role === 'Global Admin' && (
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Trash" isActive={activeHref === '/trash'} className="text-destructive hover:text-destructive">
                           <Link href="/trash">
@@ -346,7 +360,6 @@ export default function AppSidebar() {
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                    </>
                   )}
                   
                   <SidebarMenuItem>
@@ -361,7 +374,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.8.8 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.9.0 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

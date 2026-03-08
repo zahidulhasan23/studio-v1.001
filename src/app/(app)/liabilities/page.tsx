@@ -64,6 +64,10 @@ export default function LiabilitiesPage() {
   const [sortBy, setSortBy] = useState('takenDate'); // 'takenDate', 'dueDate'
   const [sortOrder, setSortOrder] = useState('asc'); // 'asc', 'desc'
 
+  const userRole = userData?.role;
+  const canManageLiabilities = userRole === 'Admin' || userRole === 'Global Admin';
+  const canAddPayments = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+
   const liabilitiesQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return collection(firestore, `organizations/${userData.organizationId}/liabilities`);
@@ -269,7 +273,7 @@ export default function LiabilitiesPage() {
   return (
     <>
       <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities.">
-        <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Liability</Button>
+        {canManageLiabilities && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Liability</Button>}
       </PageHeader>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
@@ -353,15 +357,17 @@ export default function LiabilitiesPage() {
                             </Button>
                         }
                       </TableCell>
-                      <TableCell className="text-center"><Button asChild variant="outline" size="sm" disabled={liability.isPaid}><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button></TableCell>
                       <TableCell className="text-center">
-                        <DropdownMenu>
+                        {canAddPayments && <Button asChild variant="outline" size="sm" disabled={liability.isPaid}><Link href={`/liabilities/${liability.id}/payments`}><CreditCard className="mr-2 h-4 w-4" /> Payment</Link></Button>}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {canManageLiabilities && <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => handleOpenEdit(liability)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(liability)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
-                        </DropdownMenu>
+                        </DropdownMenu>}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -377,7 +383,7 @@ export default function LiabilitiesPage() {
 
       <ProofViewerDialog isOpen={isProofViewOpen} onOpenChange={setIsProofViewOpen} url={selectedLiability?.proofUrl} />
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      {canManageLiabilities && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Liability</DialogTitle>
@@ -401,9 +407,9 @@ export default function LiabilitiesPage() {
             </form>
           </Form>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      {canManageLiabilities && <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -416,7 +422,7 @@ export default function LiabilitiesPage() {
             <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog>}
     </>
   );
 }

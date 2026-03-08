@@ -118,12 +118,13 @@ export default function ExpensesPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
 
-  const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
-  const canDelete = userData?.role === 'Admin';
+  const userRole = userData?.role;
+  const canAdd = userRole === 'Contributor' || userRole === 'Global Admin';
+  const canEdit = userRole === 'Admin' || userRole === 'Global Admin';
+  const canDelete = userRole === 'Admin' || userRole === 'Global Admin';
 
-  // Helper to robustly convert different date formats to a JS Date object
   const getDate = (date: any): Date => {
-    if (!date) return new Date(NaN); // Return an invalid date
+    if (!date) return new Date(NaN); 
     if (typeof date.toDate === 'function') {
         return date.toDate();
     }
@@ -295,7 +296,7 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title="Expenses" description="Manage your organization's expenses.">
-        {canEdit && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense</Button>}
+        {canAdd && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense</Button>}
       </PageHeader>
 
       <Card>
@@ -387,7 +388,7 @@ export default function ExpensesPage() {
                 <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.filter(c => (c.status || 'Active') === 'Active').map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Proof URL</_FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>

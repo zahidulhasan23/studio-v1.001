@@ -41,7 +41,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -89,11 +88,7 @@ import {
 } from 'firebase/firestore';
 import type { Category } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { Badge } from '@/components/ui/badge';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const categoryFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -126,7 +121,7 @@ const iconMap: { [key: string]: React.ComponentType<{ className?: string }> } = 
 };
 
 export default function CategoriesPage() {
-  const { user, userData } = useUser();
+  const { userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -136,7 +131,10 @@ export default function CategoriesPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const userRole = userData?.role;
+  const canAdd = userRole === 'Admin' || userRole === 'Global Admin';
+  const canEdit = userRole === 'Global Admin';
+  const canDelete = userRole === 'Global Admin';
 
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
@@ -150,81 +148,100 @@ export default function CategoriesPage() {
 
   const { data: categories, isLoading: loading } = useCollection<Category>(categoriesQuery);
 
-  if (!isGlobalAdmin) {
-    return <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4"><Lock className="h-12 w-12 text-muted-foreground" /><h2 className="text-xl font-semibold">Access Restricted</h2><p className="text-muted-foreground">Only the Global Admin can manage categories.</p></div>;
-  }
-
   const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
-  const handleDelete = () => {
+  const handleDelete = async () => {
+    if (!canDelete) {
+        toast({ title: 'Permission Denied', description: 'You are not authorized to delete categories.', variant: 'destructive' });
+        return;
+    }
     if (!firestore || !userData?.organizationId || !deleteTargetId) return;
     const docRef = doc(firestore, `organizations/${userData.organizationId}/categories`, deleteTargetId);
-    deleteDoc(docRef).then(() => toast({ title: 'Category deleted' }));
+    await deleteDoc(docRef);
+    toast({ title: 'Category deleted' });
     setIsDeleteDialogOpen(false);
   };
 
-  const toggleStatus = (category: Category) => {
+  const toggleStatus = async (category: Category) => {
+    if (!canEdit) {
+        toast({ title: 'Permission Denied', description: 'You are not authorized to edit categories.', variant: 'destructive' });
+        return;
+    }
     if (!firestore || !userData?.organizationId) return;
     const newStatus = (category.status || 'Active') === 'Active' ? 'Inactive' : 'Active';
     const docRef = doc(firestore, `organizations/${userData.organizationId}/categories`, category.id);
-    updateDoc(docRef, { status: newStatus }).then(() => {
-        toast({ title: `Category status updated to ${newStatus}` });
-    }).catch(err => {
-        errorEmitter.emit('error', new FirestorePermissionError());
-    });
+    await updateDoc(docRef, { status: newStatus });
+    toast({ title: `Category status updated to ${newStatus}` });
   };
 
-  const onSubmit = (values: CategoryFormValues) => {
+  const onSubmit = async (values: CategoryFormValues) => {
     if (!firestore || !userData?.organizationId) return;
+
+    if (dialogMode === 'add' && !canAdd) {
+        toast({ title: 'Permission Denied', description: 'You are not authorized to add categories.', variant: 'destructive' });
+        return;
+    }
+    if (dialogMode === 'edit' && !canEdit) {
+        toast({ title: 'Permission Denied', description: 'You are not authorized to edit categories.', variant: 'destructive' });
+        return;
+    }
+
     const categoryData = { ...values, organizationId: userData.organizationId };
     if (dialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/categories`), categoryData).then(() => { toast({ title: 'Category added' }); setIsDialogOpen(false); });
+      await addDoc(collection(firestore, `organizations/${userData.organizationId}/categories`), categoryData);
+      toast({ title: 'Category added' });
     } else if (selectedCategory) {
-      updateDoc(doc(firestore, `organizations/${userData.organizationId}/categories`, selectedCategory.id), categoryData).then(() => { toast({ title: 'Category updated' }); setIsDialogOpen(false); });
+      await updateDoc(doc(firestore, `organizations/${userData.organizationId}/categories`, selectedCategory.id), categoryData);
+      toast({ title: 'Category updated' });
     }
+    setIsDialogOpen(false);
   };
+
+  if (loading) {
+      return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin h-8 w-8 text-primary"/></div>;
+  }
 
   return (
     <>
-      <PageHeader title="Categories" description="Organize your transactions."><Button onClick={() => { setDialogMode('add'); setSelectedCategory(null); form.reset({ name: '', type: 'Expense', icon: 'Leaf', status: 'Active' }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Category</Button></PageHeader>
+      <PageHeader title="Categories" description="Organize your transactions.">
+        {canAdd && <Button onClick={() => { setDialogMode('add'); setSelectedCategory(null); form.reset({ name: '', type: 'Expense', icon: 'Leaf', status: 'Active' }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Category</Button>}
+      </PageHeader>
       <div className="grid gap-6 md:grid-cols-2 text-sm">
         {['Income', 'Expense'].map(type => (
           <Card key={type}>
             <CardHeader><CardTitle>{type} Categories</CardTitle></CardHeader>
             <CardContent>
-              {loading ? <Loader2 className="animate-spin" /> : (
-                <Table>
-                  <TableHeader><TableRow><TableHead>Icon</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {categories?.filter(c => c.type === type).map(c => {
-                      const Icon = iconMap[c.icon] || Leaf;
-                      const status = c.status || 'Active';
-                      return (
-                        <TableRow key={c.id}>
-                          <TableCell><div className="bg-accent p-2 rounded-md w-fit"><Icon className="h-4 w-4 text-primary" /></div></TableCell>
-                          <TableCell className="font-medium">{c.name}</TableCell>
-                          <TableCell><Badge variant={status === 'Active' ? 'default' : 'secondary'}>{status}</Badge></TableCell>
-                          <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedCategory(c); form.reset({ name: c.name, type: c.type, icon: c.icon, status: c.status || 'Active' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => toggleStatus(c)}>{status === 'Active' ? 'Set as Inactive' : 'Set as Active'}</DropdownMenuItem>
-                                <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(c.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
+              <Table>
+                <TableHeader><TableRow><TableHead>Icon</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {categories?.filter(c => c.type === type).map(c => {
+                    const Icon = iconMap[c.icon] || Leaf;
+                    const status = c.status || 'Active';
+                    return (
+                      <TableRow key={c.id}>
+                        <TableCell><div className="bg-accent p-2 rounded-md w-fit"><Icon className="h-4 w-4 text-primary" /></div></TableCell>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell><Badge variant={status === 'Active' ? 'default' : 'secondary'}>{status}</Badge></TableCell>
+                        <TableCell className="text-right">
+                          {(canEdit || canDelete) && <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedCategory(c); form.reset({ name: c.name, type: c.type, icon: c.icon, status: c.status || 'Active' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                              {canEdit && <DropdownMenuItem onClick={() => toggleStatus(c)}>{status === 'Active' ? 'Set as Inactive' : 'Set as Active'}</DropdownMenuItem>}
+                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(c.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                            </DropdownMenuContent>
+                          </DropdownMenu>}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      {(canAdd || canEdit) && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Category</DialogTitle>
@@ -244,14 +261,14 @@ export default function CategoriesPage() {
             </form>
           </Form>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      {canDelete && <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>Existing transactions using this category will remain, but the category itself will be removed.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog>}
     </>
   );
 }

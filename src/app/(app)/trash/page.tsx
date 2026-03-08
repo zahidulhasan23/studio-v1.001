@@ -42,8 +42,6 @@ import { formatDate } from '@/lib/utils';
 import { restoreFromTrash, permanentlyDelete } from '@/lib/trash-utils';
 import { useToast } from '@/hooks/use-toast';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
-
 export default function TrashPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
@@ -56,7 +54,7 @@ export default function TrashPage() {
   const [isErasing, setIsErasing] = useState(false);
   const [actioningId, setActioningId] = useState<string | null>(null);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const isGlobalAdmin = userData?.role === 'Global Admin';
 
   const trashQuery = useMemoFirebase(() => {
     if (!firestore || !isGlobalAdmin) return null;
@@ -75,6 +73,14 @@ export default function TrashPage() {
       (i.data.name || i.data.description || '').toLowerCase().includes(lower)
     );
   }, [trashItems, searchTerm]);
+
+  if (userData === undefined) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <Loader2 className="animate-spin h-8 w-8 text-primary" />
+      </div>
+    );
+  }
 
   if (!isGlobalAdmin) {
     return (

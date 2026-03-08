@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Eye } from 'lucide-react';
+import { Copy, Eye, ShieldAlert } from 'lucide-react';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 
 const NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
@@ -35,18 +35,22 @@ export default function UploadFilePopup() {
   const uppyRef = useRef<Uppy | null>(null);
   const [viewingFile, setViewingFile] = useState<UploadedFile | null>(null);
 
+  const userRole = userData?.role;
+  const canUpload = userRole === 'Contributor' || userRole === 'Admin' || userRole === 'Global Admin';
+
   const uploadHistoryQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
+    if (!firestore || !userData?.organizationId || !canUpload) return null;
     return query(
       collection(firestore, `organizations/${userData.organizationId}/upload_history`),
       orderBy('uploadedAt', 'desc'),
       limit(10)
     );
-  }, [firestore, userData?.organizationId]);
+  }, [firestore, userData?.organizationId, canUpload]);
 
   const { data: uploadHistory, isLoading: historyLoading } = useCollection<UploadedFile>(uploadHistoryQuery);
 
   useEffect(() => {
+    if (!canUpload) return;
     if (uppyRef.current) return;
 
     if (!NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY) {
@@ -113,7 +117,7 @@ export default function UploadFilePopup() {
       uppy.destroy();
       uppyRef.current = null;
     };
-  }, [firestore, userData, toast]);
+  }, [firestore, userData, toast, canUpload]);
 
   const handleCopy = async (url: string, id: string) => {
     try {
@@ -156,6 +160,18 @@ export default function UploadFilePopup() {
   const handleView = (file: UploadedFile) => {
     setViewingFile(file);
   };
+
+  if (!canUpload) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 space-y-4">
+        <ShieldAlert className="h-16 w-16 text-destructive opacity-50" />
+        <h2 className="text-xl font-bold">Access Denied</h2>
+        <p className="text-muted-foreground text-center max-w-xs">
+          You do not have permission to upload or view files.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>

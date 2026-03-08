@@ -51,6 +51,10 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   const [selectedPayment, setSelectedPayment] = useState<LiabilityPayment | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const userRole = userData?.role;
+  const canManagePayments = userRole === 'Admin' || userRole === 'Global Admin';
+  const canAddPayments = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+
   const liabilityRef = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId) return null;
     return doc(firestore, `organizations/${userData.organizationId}/liabilities`, liabilityId);
@@ -104,6 +108,15 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
   const onSubmit = async (values: PaymentFormValues) => {
     if (!firestore || !userData?.organizationId || !user || !liabilityRef || !liability) return;
+
+    if (dialogMode === 'edit' && !canManagePayments) {
+        toast({ title: 'Permission Denied', description: 'You do not have permission to edit payments.', variant: 'destructive' });
+        return;
+    }
+    if (dialogMode === 'add' && !canAddPayments) {
+        toast({ title: 'Permission Denied', description: 'You do not have permission to add payments.', variant: 'destructive' });
+        return;
+    }
 
     const paymentTimestamp = Timestamp.fromDate(new Date(values.paymentDate));
     const paymentAmount = Number(values.amount);
@@ -165,6 +178,12 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
   const handleDelete = async () => {
     if (!firestore || !deleteId || !liabilityRef || !user || !userData || !liability) return;
+
+    if(!canManagePayments) {
+        toast({ title: 'Permission Denied', description: 'You do not have permission to delete payments.', variant: 'destructive' });
+        return;
+    }
+    
     const paymentToDelete = payments?.find(p => p.id === deleteId);
     if (!paymentToDelete) return;
     
@@ -181,7 +200,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             firestore,
             subCollectionDocRef.path,
             'Liability Payment',
-            enrichedPayment, // Use the enriched data
+            enrichedPayment,
             user.uid,
             userData.name || user.email || 'Admin'
         );
@@ -214,7 +233,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
     }
   };
 
-  if (liabilityLoading) {
+  if (liabilityLoading || !userData) {
     return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
   }
 
@@ -228,7 +247,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             <Button variant="outline" asChild>
                 <Link href="/liabilities"><ArrowLeft className="mr-2 h-4 w-4"/>Back to Liabilities</Link>
             </Button>
-            <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Payment</Button>
+            {canAddPayments && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Payment</Button>}
         </div>
       </PageHeader>
 
@@ -269,13 +288,13 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                                 }
                             </TableCell>
                             <TableCell>
-                            <DropdownMenu>
+                            {canManagePayments && <DropdownMenu>
                                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={() => handleOpenEdit(payment)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                                 <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(payment.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                                 </DropdownMenuContent>
-                            </DropdownMenu>
+                            </DropdownMenu>}
                             </TableCell>
                         </TableRow>
                       );
@@ -292,7 +311,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
 
       <ProofViewerDialog isOpen={isProofViewOpen} onOpenChange={setIsProofViewOpen} url={selectedPayment?.proofUrl} />
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      {canAddPayments && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Payment</DialogTitle>
@@ -312,9 +331,9 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
             </form>
           </Form>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      {canManagePayments && <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -327,7 +346,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
                 <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
-    </AlertDialog>
+    </AlertDialog>}
 
     </>
   );

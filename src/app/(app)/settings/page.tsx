@@ -26,6 +26,7 @@ import {
   Check,
   Paintbrush,
   X,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   Dialog,
@@ -58,8 +59,6 @@ import {
 import type { Organization, CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
 
 const customPaletteFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -154,7 +153,9 @@ export default function SettingsPage() {
   const [isResetConfirmationOpen, setIsResetConfirmationOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const userRole = userData?.role;
+  const isGlobalAdmin = userRole === 'Global Admin';
+  const canAccessSettings = userRole === 'Admin' || isGlobalAdmin;
 
   const organizationsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -235,7 +236,10 @@ export default function SettingsPage() {
   };
 
   const handleFactoryReset = async () => {
-    if (!firestore || !isGlobalAdmin) return;
+    if (!firestore || !isGlobalAdmin) {
+      toast({ variant: 'destructive', title: 'Permission Denied', description: 'You do not have permission to perform this action.' });
+      return;
+    }
     setIsResetting(true);
     toast({ title: 'Resetting Financial Data...', description: 'Please do not navigate away from this page.' });
 
@@ -289,6 +293,21 @@ export default function SettingsPage() {
     }
   };
 
+  if (!userData) {
+    return <div className="flex items-center justify-center min-h-[400px]"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+
+  if (!canAccessSettings) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <ShieldAlert className="h-16 w-16 text-destructive opacity-50" />
+        <h2 className="text-xl font-bold">Access Denied</h2>
+        <p className="text-muted-foreground text-center max-w-xs">
+          You do not have permission to view this page. Please contact an administrator.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>

@@ -133,6 +133,11 @@ export default function BankTransactionsPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'account' | 'tx', id: string, amount?: number, accId?: string, txType?: string, description?: string } | null>(null);
 
+  const userRole = userData?.role;
+  const canManageAccounts = userRole === 'Admin' || userRole === 'Global Admin';
+  const canAddTransactions = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+  const canManageTransactions = userRole === 'Admin' || userRole === 'Global Admin';
+
   const accountForm = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
     defaultValues: { accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] },
@@ -407,12 +412,16 @@ export default function BankTransactionsPage() {
   return (
     <>
       <PageHeader title="Bank Transactions" description="Manage deposits, withdrawals, and bank accounts.">
-        <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}>
-          <Landmark className="mr-2 h-4 w-4" /> Add Account
-        </Button>
-        <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: filteredAccounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
-        </Button>
+        {canManageAccounts && (
+          <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}>
+            <Landmark className="mr-2 h-4 w-4" /> Add Account
+          </Button>
+        )}
+        {canAddTransactions && (
+          <Button onClick={() => { setTxDialogMode('add'); setSelectedTx(null); txForm.reset({ amount: '', date: new Date().toISOString().split('T')[0], description: '', type: 'Deposit', proofUrl: '', bankAccountId: filteredAccounts?.[0]?.id || '' }); setIsTransactionDialogOpen(true); }}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
+          </Button>
+        )}
       </PageHeader>
 
       <div className="grid gap-6 md:grid-cols-3">
@@ -428,7 +437,9 @@ export default function BankTransactionsPage() {
                 <div className="text-right flex flex-col items-end">
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
                   <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
-                  <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                  {canManageAccounts && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -470,13 +481,15 @@ export default function BankTransactionsPage() {
                           {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
                         </TableCell>
                         <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                              <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          {canManageTransactions && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -496,115 +509,121 @@ export default function BankTransactionsPage() {
       />
 
       {/* Account Dialog */}
-      <Dialog open={isAccountDialogOpen} onOpenChange={setIsAccountDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{accountDialogMode === 'add' ? 'Add Bank Account' : 'Edit Account'}</DialogTitle>
-            <DialogDescription>
-              {accountDialogMode === 'add'
-                ? 'Link a new bank account to your organization.'
-                : 'Edit the details of an existing bank account.'}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...accountForm}>
-            <form onSubmit={accountForm.handleSubmit(onAccountSubmit)} className="space-y-4">
-              <FormField control={accountForm.control} name="accountName" render={({ field }) => ( <FormItem><FormLabel>Display Name (e.g. Savings Account)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField
-                control={accountForm.control}
-                name="accountType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Account Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select an account type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Savings">Savings Account</SelectItem>
-                        <SelectItem value="Current">Current Account</SelectItem>
-                        <SelectItem value="FDR">FDR Account</SelectItem>
-                        <SelectItem value="DPS">DPS Account</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={accountForm.control} name="bankName" render={({ field }) => ( <FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={accountForm.control} name="bankBranch" render={({ field }) => ( <FormItem><FormLabel>Bank Branch</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              </div>
-              <FormField control={accountForm.control} name="accountNumber" render={({ field }) => ( <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={accountForm.control} name="initialBalance" render={({ field }) => ( <FormItem><FormLabel>Initial/Adjusted Balance</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={accountForm.control} name="date" render={({ field }) => ( <FormItem><FormLabel>As of Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              </div>
-              <DialogFooter><Button type="submit">Save Account</Button></DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {canManageAccounts && (
+        <Dialog open={isAccountDialogOpen} onOpenChange={setIsAccountDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{accountDialogMode === 'add' ? 'Add Bank Account' : 'Edit Account'}</DialogTitle>
+              <DialogDescription>
+                {accountDialogMode === 'add'
+                  ? 'Link a new bank account to your organization.'
+                  : 'Edit the details of an existing bank account.'}
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...accountForm}>
+              <form onSubmit={accountForm.handleSubmit(onAccountSubmit)} className="space-y-4">
+                <FormField control={accountForm.control} name="accountName" render={({ field }) => ( <FormItem><FormLabel>Display Name (e.g. Savings Account)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField
+                  control={accountForm.control}
+                  name="accountType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Account Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select an account type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="Savings">Savings Account</SelectItem>
+                          <SelectItem value="Current">Current Account</SelectItem>
+                          <SelectItem value="FDR">FDR Account</SelectItem>
+                          <SelectItem value="DPS">DPS Account</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField control={accountForm.control} name="bankName" render={({ field }) => ( <FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={accountForm.control} name="bankBranch" render={({ field }) => ( <FormItem><FormLabel>Bank Branch</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                </div>
+                <FormField control={accountForm.control} name="accountNumber" render={({ field }) => ( <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField control={accountForm.control} name="initialBalance" render={({ field }) => ( <FormItem><FormLabel>Initial/Adjusted Balance</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={accountForm.control} name="date" render={({ field }) => ( <FormItem><FormLabel>As of Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                </div>
+                <DialogFooter><Button type="submit">Save Account</Button></DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Transaction Dialog */}
-      <Dialog open={isTxDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{txDialogMode === 'add' ? 'Add' : 'Edit'} Transaction</DialogTitle>
-            <DialogDescription>
-              {txDialogMode === 'add'
-                ? 'Record a new bank transaction.'
-                : 'Edit an existing bank transaction.'}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...txForm}>
-            <form onSubmit={txForm.handleSubmit(onTxSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={txForm.control} name="amount" render={({ field }) => ( <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={txForm.control} name="date" render={({ field }) => ( <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              </div>
-              <FormField control={txForm.control} name="type" render={({ field }) => (
-                <FormItem><FormLabel>Transaction Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="Deposit">Deposit (Cash to Bank)</SelectItem>
-                      <SelectItem value="Withdraw">Withdraw (Bank to Cash)</SelectItem>
-                      <SelectItem value="Charges">Charges (Bank Fee)</SelectItem>
-                      <SelectItem value="Profit">Profit (Bank Interest)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-              <FormField control={txForm.control} name="bankAccountId" render={({ field }) => (
-                <FormItem><FormLabel>Bank Account</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
-                    <SelectContent>{filteredAccounts.map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{(acc.accountNumber || '').slice(-4)})</SelectItem>)}</SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-              <FormField control={txForm.control} name="description" render={({ field }) => ( <FormItem><FormLabel>Description/Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={txForm.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <DialogFooter><Button type="submit">{txDialogMode === 'add' ? 'Post' : 'Save'} Transaction</Button></DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {canAddTransactions && (
+        <Dialog open={isTxDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{txDialogMode === 'add' ? 'Add' : 'Edit'} Transaction</DialogTitle>
+              <DialogDescription>
+                {txDialogMode === 'add'
+                  ? 'Record a new bank transaction.'
+                  : 'Edit an existing bank transaction.'}
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...txForm}>
+              <form onSubmit={txForm.handleSubmit(onTxSubmit)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField control={txForm.control} name="amount" render={({ field }) => ( <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={txForm.control} name="date" render={({ field }) => ( <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                </div>
+                <FormField control={txForm.control} name="type" render={({ field }) => (
+                  <FormItem><FormLabel>Transaction Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="Deposit">Deposit (Cash to Bank)</SelectItem>
+                        <SelectItem value="Withdraw">Withdraw (Bank to Cash)</SelectItem>
+                        <SelectItem value="Charges">Charges (Bank Fee)</SelectItem>
+                        <SelectItem value="Profit">Profit (Bank Interest)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+                <FormField control={txForm.control} name="bankAccountId" render={({ field }) => (
+                  <FormItem><FormLabel>Bank Account</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
+                      <SelectContent>{filteredAccounts.map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.accountName} (••••{(acc.accountNumber || '').slice(-4)})</SelectItem>)}</SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+                <FormField control={txForm.control} name="description" render={({ field }) => ( <FormItem><FormLabel>Description/Memo</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={txForm.control} name="proofUrl" render={({ field }) => ( <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <DialogFooter><Button type="submit">{txDialogMode === 'add' ? 'Post' : 'Save'} Transaction</Button></DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      )}
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action will move the {deleteTarget?.type === 'tx' ? 'transaction' : 'account'} to the trash. For transactions, bank balances will be adjusted accordingly. This can be restored within 30 days.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canManageTransactions && (
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action will move the {deleteTarget?.type === 'tx' ? 'transaction' : 'account'} to the trash. For transactions, bank balances will be adjusted accordingly. This can be restored within 30 days.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

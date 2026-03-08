@@ -118,20 +118,19 @@ export default function IncomePage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
 
-  const canEdit = userData?.role === 'Admin' || userData?.role === 'Contributor';
-  const canDelete = userData?.role === 'Admin';
+  const userRole = userData?.role;
+  const canAdd = userRole === 'Contributor' || userRole === 'Global Admin';
+  const canEdit = userRole === 'Admin' || userRole === 'Global Admin';
+  const canDelete = userRole === 'Admin' || userRole === 'Global Admin';
 
-  // Helper to robustly convert different date formats to a JS Date object
   const getDate = (date: any): Date => {
-    if (!date) return new Date(NaN); // Return an invalid date
-    // Handle Firestore Timestamp (both SDK object and plain object from server)
+    if (!date) return new Date(NaN); 
     if (typeof date.toDate === 'function') {
         return date.toDate();
     }
     if (typeof date === 'object' && date !== null && 'seconds' in date) {
         return new Date(date.seconds * 1000);
     }
-    // Handle ISO string, JS Date object, or milliseconds timestamp
     return new Date(date);
   };
 
@@ -309,7 +308,7 @@ export default function IncomePage() {
   return (
     <>
       <PageHeader title="Income" description="Manage your organization's income. Monthly donations are managed in the Donations page.">
-        {canEdit && (
+        {canAdd && (
           <Button onClick={handleOpenAdd}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Income
           </Button>

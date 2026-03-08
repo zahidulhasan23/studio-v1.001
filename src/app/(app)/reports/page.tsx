@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Download, FileText, Loader2, Table as TableIcon } from 'lucide-react';
+import { Download, FileText, Loader2, Table as TableIcon, ShieldAlert } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, getDocs } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, Liability, LiabilityPayment, Organization } from '@/lib/types';
@@ -39,6 +39,9 @@ export default function ReportsPage() {
   const [selectedIncomeCategories, setSelectedIncomeCategories] = useState<string[]>([]);
   const [selectedExpenseCategories, setSelectedExpenseCategories] = useState<string[]>([]);
   const [liabilityPaymentsData, setLiabilityPaymentsData] = useState<LiabilityPayment[]>([]);
+
+  const userRole = userData?.role;
+  const canAccessReports = userRole === 'Admin' || userRole === 'Global Admin';
 
   // Fetch all potential data sources
   const incomeQuery = useMemoFirebase(() => {
@@ -273,6 +276,26 @@ export default function ReportsPage() {
     }
     return false;
   }, [startDate, endDate]);
+
+  if (!userData) {
+      return (
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      );
+  }
+
+  if (!canAccessReports) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <ShieldAlert className="h-16 w-16 text-destructive opacity-50" />
+          <h2 className="text-xl font-bold">Access Denied</h2>
+          <p className="text-muted-foreground text-center max-w-xs">
+            You do not have permission to view this page. Please contact an administrator.
+          </p>
+        </div>
+      );
+  }
 
   return (
     <>

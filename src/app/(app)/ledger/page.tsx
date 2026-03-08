@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2, Eye } from 'lucide-react';
+import { Loader2, Eye, ShieldAlert } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student } from '@/lib/types';
@@ -247,6 +247,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 };
 
 export default function LedgerPage() {
+    const { userData } = useUser();
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [endDate, setEndDate] = useState<Date | undefined>();
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -265,6 +266,26 @@ export default function LedgerPage() {
         const tempDate = new Date(date.getTime() - (date.getTimezoneOffset() * 60000));
         return tempDate.toISOString().split('T')[0];
     };
+
+    if (!userData) {
+        return (
+          <div className="flex items-center justify-center min-h-[400px]">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        );
+    }
+
+    if (![ 'Viewer', 'Contributor', 'Admin', 'Global Admin'].includes(userData.role)) {
+        return (
+          <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+            <ShieldAlert className="h-16 w-16 text-destructive opacity-50" />
+            <h2 className="text-xl font-bold">Access Denied</h2>
+            <p className="text-muted-foreground text-center max-w-xs">
+              You do not have permission to view this page.
+            </p>
+          </div>
+        );
+    }
 
   if (isLoading) {
     return (

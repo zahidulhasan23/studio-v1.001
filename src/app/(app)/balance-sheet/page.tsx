@@ -53,8 +53,6 @@ import type { Organization, BankAccount, Liability, Income, Expense, BankTransac
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
-
 const cashFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)), {
     message: 'Please enter a valid number.',
@@ -72,7 +70,8 @@ export default function BalanceSheetPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [netLiability, setNetLiability] = useState<number | null>(null);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
+  const userRole = userData?.role;
+  const canAdjustCash = userRole === 'Admin' || userRole === 'Global Admin';
 
   const form = useForm<CashFormValues>({
     resolver: zodResolver(cashFormSchema),
@@ -269,6 +268,10 @@ export default function BalanceSheetPage() {
   };
 
   const onCashSubmit = async (values: CashFormValues) => {
+    if (!canAdjustCash) {
+      toast({ variant: 'destructive', title: 'Permission Denied', description: 'You do not have permission to perform this action.' });
+      return;
+    }
     if (!firestore || !userData?.organizationId) return;
     
     setIsSubmitting(true);
@@ -290,7 +293,7 @@ export default function BalanceSheetPage() {
       setIsEditDialogOpen(false);
     } catch (error) {
       console.error(error);
-      toast({ variant: 'destructive', title: 'Update Failed', description: 'You might not have permission.' });
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'An unexpected error occurred.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -312,7 +315,7 @@ export default function BalanceSheetPage() {
         title="Balance Sheet"
         description="Comprehensive summary of assets, activities, and liabilities."
       >
-        {isGlobalAdmin && (
+        {canAdjustCash && (
           <Button variant="outline" onClick={handleOpenEditCash}>
             <Pencil className="mr-2 h-4 w-4" />
             Adjust Base Cash
@@ -578,16 +581,16 @@ export default function BalanceSheetPage() {
           </CardHeader>
         </Card>
 
-        {!isGlobalAdmin && (
+        {!canAdjustCash && (
           <div className="flex items-center gap-2 p-4 bg-muted/50 rounded-lg border text-sm text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
-            Note: Only the Global Admin can adjust fundamental capital base balances.
+            Note: Only Admins can adjust fundamental capital base balances.
           </div>
         )}
       </div>
 
       {/* Edit Cash Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      {canAdjustCash && <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Adjust Base Cash Balance</DialogTitle>
@@ -620,7 +623,7 @@ export default function BalanceSheetPage() {
             </form>
           </Form>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </>
   );
 }

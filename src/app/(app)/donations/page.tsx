@@ -150,6 +150,11 @@ export default function MonthlyDonationsPage() {
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
+  const userRole = userData?.role;
+  const canManageDonors = userRole === 'Admin' || userRole === 'Global Admin';
+  const canRecordPayment = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+  const canManagePayments = userRole === 'Admin' || userRole === 'Global Admin';
+
   const donorForm = useForm<DonorFormValues>({
     resolver: zodResolver(donorFormSchema),
     defaultValues: {
@@ -558,8 +563,12 @@ export default function MonthlyDonationsPage() {
             <div className="px-3 font-bold text-sm">{selectedYear}</div>
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
           </div>
-          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
-          <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Monthly Donor</Button>
+          {canManageDonors && (
+            <>
+              <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
+              <Button onClick={handleOpenAddDonor}><PlusCircle className="mr-2 h-4 w-4" /> Add Monthly Donor</Button>
+            </>
+          )}
         </div>
       </PageHeader>
 
@@ -671,7 +680,7 @@ export default function MonthlyDonationsPage() {
                               variant="ghost"
                               className="w-full h-14 rounded-none hover:bg-muted/50 group/cell"
                               onClick={() => openRecordPayment(row.donor, idx)}
-                              disabled={row.donor.status === 'Inactive'}
+                              disabled={row.donor.status === 'Inactive' || !canRecordPayment}
                             >
                               <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover/cell:opacity-100" />
                             </Button>
@@ -682,13 +691,15 @@ export default function MonthlyDonationsPage() {
                         {formatCurrency(row.total)}
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleOpenEditDonor(row.donor)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('donor', row.donor.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {canManageDonors && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleOpenEditDonor(row.donor)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                              <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('donor', row.donor.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -724,10 +735,12 @@ export default function MonthlyDonationsPage() {
               {viewingPayment.proofUrl && (
                 <Button variant="outline" className="w-full" onClick={() => { setIsViewPaymentOpen(false); setIsProofViewOpen(true); }}><Eye className="mr-2 h-4 w-4" /> View Proof</Button>
               )}
-              <div className="grid grid-cols-2 gap-2 pt-4">
-                <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
-                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, viewingPayment.description)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
-              </div>
+              {canManagePayments && (
+                <div className="grid grid-cols-2 gap-2 pt-4">
+                  <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
+                  <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, viewingPayment.description)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
@@ -749,9 +762,11 @@ export default function MonthlyDonationsPage() {
                 </div>
             )}
             <DialogFooter>
+              {canManageDonors && (
                 <Button onClick={() => handleOpenEditDonor(selectedDonor!)}>
                     <Pencil className="mr-2 h-4 w-4" /> Edit
                 </Button>
+              )}
             </DialogFooter>
         </DialogContent>
     </Dialog>

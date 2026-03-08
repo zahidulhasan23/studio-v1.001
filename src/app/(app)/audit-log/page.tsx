@@ -40,8 +40,6 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { AuditLogFilters } from './components/audit-log-filters';
 
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
-
 export default function AuditLogPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
@@ -54,11 +52,10 @@ export default function AuditLogPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const isAdmin = userData?.role === 'Admin' || isGlobalAdmin;
+  const isGlobalAdmin = userData?.role === 'Global Admin';
 
   const logsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId || !isAdmin) return null;
+    if (!firestore || !userData?.organizationId || !isGlobalAdmin) return null;
     
     let q = query(
       collection(firestore, `organizations/${userData.organizationId}/auditLogs`)
@@ -76,7 +73,7 @@ export default function AuditLogPage() {
 
     return query(q, orderBy('timestamp', 'desc'));
 
-  }, [firestore, userData?.organizationId, isAdmin, actionFilter, entityFilter, userFilter]);
+  }, [firestore, userData?.organizationId, isGlobalAdmin, actionFilter, entityFilter, userFilter]);
 
   const { data: logs, isLoading: loading } = useCollection<AuditLog>(logsQuery);
 
@@ -96,12 +93,12 @@ export default function AuditLogPage() {
     return ['All', ...Array.from(new Set(userNames))];
   }, [logs]);
 
-  if (!isAdmin) {
+  if (!isGlobalAdmin) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
         <ShieldCheck className="h-16 w-16 text-muted-foreground opacity-20" />
         <h2 className="text-xl font-bold">Unauthorized</h2>
-        <p className="text-muted-foreground">Only administrators can access the Audit Log.</p>
+        <p className="text-muted-foreground">Only the Global Administrator can access the Audit Log.</p>
       </div>
     );
   }
@@ -128,7 +125,7 @@ export default function AuditLogPage() {
           'AuditLog',
           log,
           user.uid,
-          userData.name || user.email || 'Admin'
+          userData.name || user.email || 'Global Admin'
         );
       }
       toast({ title: `${logsToDelete.length} log(s) moved to trash` });
@@ -199,7 +196,7 @@ export default function AuditLogPage() {
                       <TableHead className="w-[100px]">Action</TableHead>
                       <TableHead className="w-[120px]">Entity</TableHead>
                       <TableHead>Details</TableHead>
-                      {isGlobalAdmin && <TableHead className="w-[50px] text-right px-4"></TableHead>}
+                      <TableHead className="w-[50px] text-right px-4"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -247,8 +244,7 @@ export default function AuditLogPage() {
                             <span className="text-[9px] font-mono text-muted-foreground opacity-50">ID: {log.entityId}</span>
                           </div>
                         </TableCell>
-                        {isGlobalAdmin && (
-                          <TableCell className="text-right px-4">
+                        <TableCell className="text-right px-4">
                             <Button 
                               variant="ghost" 
                               size="icon" 
@@ -257,13 +253,12 @@ export default function AuditLogPage() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
-                          </TableCell>
-                        )}
+                        </TableCell>
                       </TableRow>
                     ))}
                     {searchedLogs.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={isGlobalAdmin ? 7 : 6} className="text-center py-20 text-muted-foreground italic">
+                        <TableCell colSpan={7} className="text-center py-20 text-muted-foreground italic">
                           No audit logs found matching your criteria.
                         </TableCell>
                       </TableRow>
@@ -281,7 +276,7 @@ export default function AuditLogPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Log Entries?</AlertDialogTitle>
             <AlertDialogDescription>
-              The selected logs will be moved to the Trash for 30 days. This action is restricted to the Global Administrator.
+              The selected logs will be moved to the Trash. This action can be reversed within 30 days from the Trash page.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

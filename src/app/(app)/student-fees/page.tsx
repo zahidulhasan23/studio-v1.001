@@ -157,6 +157,11 @@ export default function StudentFeesPage() {
     const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
     const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
+    const userRole = userData?.role;
+    const canManageStudents = userRole === 'Admin' || userRole === 'Global Admin';
+    const canRecordPayment = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+    const canManagePayments = userRole === 'Admin' || userRole === 'Global Admin';
+
     const studentForm = useForm<StudentFormValues>({
         resolver: zodResolver(studentFormSchema),
         defaultValues: {
@@ -603,8 +608,12 @@ export default function StudentFeesPage() {
                         <div className="px-3 font-bold text-sm">{selectedYear}</div>
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedYear(y => y + 1)}><ChevronRight className="h-4 w-4" /></Button>
                     </div>
-                    <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
-                    <Button onClick={handleOpenAddStudent}><PlusCircle className="mr-2 h-4 w-4" /> Add Student</Button>
+                    {canManageStudents && (
+                        <>
+                            <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}><ArrowDownToLine className="mr-2 h-4 w-4" /> Import</Button>
+                            <Button onClick={handleOpenAddStudent}><PlusCircle className="mr-2 h-4 w-4" /> Add Student</Button>
+                        </>
+                    )}
                 </div>
             </PageHeader>
 
@@ -720,7 +729,7 @@ export default function StudentFeesPage() {
                                                             variant="ghost"
                                                             className="w-full h-14 rounded-none hover:bg-muted/50 group/cell"
                                                             onClick={() => openRecordPayment(row.student, idx)}
-                                                            disabled={row.student.status === 'Inactive'}
+                                                            disabled={row.student.status === 'Inactive' || !canRecordPayment}
                                                         >
                                                             <CircleDashed className="h-4 w-4 text-muted-foreground opacity-10 group-hover/cell:opacity-100" />
                                                         </Button>
@@ -731,13 +740,15 @@ export default function StudentFeesPage() {
                                                 {formatCurrency(row.total)}
                                             </TableCell>
                                             <TableCell>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem onClick={() => handleOpenEditStudent(row.student)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                                        <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id, undefined, row.student.name)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                {canManageStudents && (
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuItem onClick={() => handleOpenEditStudent(row.student)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                                            <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id, undefined, row.student.name)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -773,10 +784,12 @@ export default function StudentFeesPage() {
                             {viewingPayment.proofUrl && (
                                 <Button variant="outline" className="w-full" onClick={() => { setIsViewPaymentOpen(false); setIsProofViewOpen(true); }}><Eye className="mr-2 h-4 w-4" /> View Proof</Button>
                             )}
-                            <div className="grid grid-cols-2 gap-2 pt-4">
-                                <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
-                                <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, viewingPayment.description)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
-                            </div>
+                            {canManagePayments && (
+                                <div className="grid grid-cols-2 gap-2 pt-4">
+                                    <Button variant="outline" onClick={openEditPayment}><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
+                                    <Button variant="destructive" onClick={() => confirmDelete('payment', viewingPayment.id, viewingPayment.amount, viewingPayment.description)}><Trash2 className="mr-2 h-4 w-4" /> Delete</Button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </DialogContent>
@@ -802,9 +815,11 @@ export default function StudentFeesPage() {
                       </div>
                   )}
                   <DialogFooter>
+                    {canManageStudents && (
                       <Button onClick={() => handleOpenEditStudent(selectedStudent!)}>
                           <Pencil className="mr-2 h-4 w-4" /> Edit
                       </Button>
+                    )}
                   </DialogFooter>
               </DialogContent>
           </Dialog>
@@ -821,32 +836,35 @@ export default function StudentFeesPage() {
                         <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Fee Payment</DialogTitle>
                         <DialogDescription>{selectedStudent?.name} - {months[selectedMonthIndex ?? 0]} {selectedYear}</DialogDescription>
                     </DialogHeader>
-                    <Form {...paymentForm}>
-                        <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                                    <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                    {canRecordPayment && (
+                        <Form {...paymentForm}>
+                            <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField control={paymentForm.control} name="amount" render={({ field }) => (
+                                        <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={paymentForm.control} name="otherFee" render={({ field }) => (
+                                      <FormItem><FormLabel>Other Fees</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                </div>
+                                <FormField control={paymentForm.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                                <FormField control={paymentForm.control} name="otherFee" render={({ field }) => (
-                                  <FormItem><FormLabel>Other Fees</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormField control={paymentForm.control} name="description" render={({ field }) => (
+                                    <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Exam fee, book fee" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                            </div>
-                            <FormField control={paymentForm.control} name="date" render={({ field }) => (
-                                <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={paymentForm.control} name="description" render={({ field }) => (
-                                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Exam fee, book fee" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
-                                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <DialogFooter><Button type="submit">Save Payment</Button></DialogFooter>
-                        </form>
-                    </Form>
+                                <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
+                                    <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <DialogFooter><Button type="submit">Save Payment</Button></DialogFooter>
+                            </form>
+                        </Form>
+                    )}
                 </DialogContent>
             </Dialog>
 
             <Dialog open={isStudentDialogOpen} onOpenChange={setIsStudentDialogOpen}>
+              {canManageStudents && (
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Student</DialogTitle>
@@ -903,34 +921,38 @@ export default function StudentFeesPage() {
                         </form>
                     </Form>
                 </DialogContent>
+              )}
             </Dialog>
 
             <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Import Students to {selectedYear}</DialogTitle>
-                  <DialogDescription>Select students from previous years to import into the current year.</DialogDescription>
-                </DialogHeader>
-                <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
-                  <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
-                      <Checkbox id="select-all-import-students" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
-                      <label htmlFor="select-all-import-students" className="flex-1 cursor-pointer font-semibold">Select All</label>
-                  </div>
-                  {availableToImport.map(student => (
-                    <div key={student.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
-                      <Checkbox id={`import-${student.id}`} checked={selectedImportIds.includes(student.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, student.id] : prev.filter(id => id !== student.id))} />
-                      <label htmlFor={`import-${student.id}`} className="flex-1 cursor-pointer"><strong>{student.name}</strong><span className="text-muted-foreground text-xs ml-2">({student.fatherName || 'N/A'})</span></label>
+              {canManageStudents && (
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Import Students to {selectedYear}</DialogTitle>
+                    <DialogDescription>Select students from previous years to import into the current year.</DialogDescription>
+                  </DialogHeader>
+                  <div className="max-h-[400px] overflow-y-auto space-y-2 py-4 text-sm">
+                    <div className="flex items-center space-x-3 p-2 rounded-md border text-sm bg-muted/50">
+                        <Checkbox id="select-all-import-students" checked={areAllImportsSelected} onCheckedChange={handleSelectAllImport} />
+                        <label htmlFor="select-all-import-students" className="flex-1 cursor-pointer font-semibold">Select All</label>
                     </div>
-                  ))}
-                  {availableToImport.length === 0 && (
-                    <p className="text-center py-4 text-muted-foreground italic">No students available to import.</p>
-                  )}
-                </div>
-                <DialogFooter><Button onClick={handleImport} disabled={selectedImportIds.length === 0}>Import ({selectedImportIds.length})</Button></DialogFooter>
-              </DialogContent>
+                    {availableToImport.map(student => (
+                      <div key={student.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
+                        <Checkbox id={`import-${student.id}`} checked={selectedImportIds.includes(student.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, student.id] : prev.filter(id => id !== student.id))} />
+                        <label htmlFor={`import-${student.id}`} className="flex-1 cursor-pointer"><strong>{student.name}</strong><span className="text-muted-foreground text-xs ml-2">({student.fatherName || 'N/A'})</span></label>
+                      </div>
+                    ))}
+                    {availableToImport.length === 0 && (
+                      <p className="text-center py-4 text-muted-foreground italic">No students available to import.</p>
+                    )}
+                  </div>
+                  <DialogFooter><Button onClick={handleImport} disabled={selectedImportIds.length === 0}>Import ({selectedImportIds.length})</Button></DialogFooter>
+                </DialogContent>
+              )}
             </Dialog>
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+              {canManagePayments && (
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -943,6 +965,7 @@ export default function StudentFeesPage() {
                         <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
+              )}
             </AlertDialog>
         </div>
     );
