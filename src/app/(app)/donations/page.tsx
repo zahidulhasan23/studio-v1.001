@@ -631,9 +631,9 @@ export default function MonthlyDonationsPage() {
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
-                    <TableHead className="w-[100px]">Status</TableHead>
-                    <TableHead className="w-[150px]">Phone</TableHead>
-                    <TableHead className="text-right w-[100px]">Pledge</TableHead>
+                    <TableHead className="max-w-[100px]">Status</TableHead>
+                    <TableHead className="max-w-[150px]">Phone</TableHead>
+                    <TableHead className="text-right max-w-[100px]">Pledge</TableHead>
                     {months.map((m) => (
                       <TableHead key={m} className="text-center w-auto px-4">{m}</TableHead>
                     ))}

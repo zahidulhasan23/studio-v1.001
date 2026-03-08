@@ -19,10 +19,11 @@ export const formatDate = (date: Date) => {
   if (!date || isNaN(date.getTime())) {
     return 'Invalid Date'; // Return a fallback string for invalid dates
   }
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('en-BD', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'Asia/Dhaka',
   }).format(date);
 };
 

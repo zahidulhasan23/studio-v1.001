@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -21,7 +22,7 @@ import {
   UserCircle,
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import type { AuditLog } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -57,47 +58,43 @@ export default function AuditLogPage() {
 
   const logsQuery = useMemoFirebase(() => {
     if (!firestore || !userData?.organizationId || !isAdmin) return null;
-    return query(
-      collection(firestore, `organizations/${userData.organizationId}/auditLogs`),
-      orderBy('timestamp', 'desc')
+    
+    let q = query(
+      collection(firestore, `organizations/${userData.organizationId}/auditLogs`)
     );
-  }, [firestore, userData?.organizationId, isAdmin]);
+
+    if (actionFilter !== 'All') {
+      q = query(q, where('action', '==', actionFilter));
+    }
+    if (entityFilter !== 'All') {
+      q = query(q, where('entityType', '==', entityFilter));
+    }
+    if (userFilter !== 'All') {
+      q = query(q, where('userName', '==', userFilter));
+    }
+
+    return query(q, orderBy('timestamp', 'desc'));
+
+  }, [firestore, userData?.organizationId, isAdmin, actionFilter, entityFilter, userFilter]);
 
   const { data: logs, isLoading: loading } = useCollection<AuditLog>(logsQuery);
+
+  // This can be used for secondary, client-side search on the filtered results
+  const searchedLogs = useMemo(() => {
+    if (!logs) return [];
+    if (!searchTerm) return logs;
+    const lower = searchTerm.toLowerCase();
+    return logs.filter(log => 
+      log.details.toLowerCase().includes(lower) ||
+      log.entityId.toLowerCase().includes(lower)
+    );
+  }, [logs, searchTerm]);
 
   const uniqueUsers = useMemo(() => {
     if (!logs) return [];
     const userNames = logs.map(log => log.userName);
     return ['All', ...Array.from(new Set(userNames))];
   }, [logs]);
-
-  const filteredLogs = useMemo(() => {
-    if (!logs) return [];
-    let result = [...logs];
-
-    if (searchTerm) {
-      const lower = searchTerm.toLowerCase();
-      result = result.filter(log => 
-        log.userName.toLowerCase().includes(lower) || 
-        log.details.toLowerCase().includes(lower) ||
-        log.entityId.toLowerCase().includes(lower)
-      );
-    }
-
-    if (actionFilter !== 'All') {
-      result = result.filter(log => log.action === actionFilter);
-    }
-
-    if (entityFilter !== 'All') {
-      result = result.filter(log => log.entityType === entityFilter);
-    }
-
-    if (userFilter !== 'All') {
-      result = result.filter(log => log.userName === userFilter);
-    }
-
-    return result;
-  }, [logs, searchTerm, actionFilter, entityFilter, userFilter]);
 
   if (!isAdmin) {
     return (
@@ -180,7 +177,7 @@ export default function AuditLogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredLogs.map((log) => (
+                    {searchedLogs.map((log) => (
                       <TableRow key={log.id} className="group">
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -230,7 +227,7 @@ export default function AuditLogPage() {
                         )}
                       </TableRow>
                     ))}
-                    {filteredLogs.length === 0 && (
+                    {searchedLogs.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={isGlobalAdmin ? 6 : 5} className="text-center py-20 text-muted-foreground italic">
                           No audit logs found matching your criteria.

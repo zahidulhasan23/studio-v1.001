@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
       }
     ],
   },
+  env: {
+    TZ: 'Asia/Dhaka',
+  }
 };
 
 export default nextConfig;

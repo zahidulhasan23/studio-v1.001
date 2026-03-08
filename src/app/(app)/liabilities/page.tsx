@@ -319,17 +319,17 @@ export default function LiabilitiesPage() {
               <Table className="min-w-max text-sm">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[200px]">Lender</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Taken Date</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead>Last Paid Date</TableHead>
+                    <TableHead className="max-w-[200px]">Lender</TableHead>
+                    <TableHead className="max-w-[200px]">Description</TableHead>
+                    <TableHead className="max-w-[200px]">Taken Date</TableHead>
+                    <TableHead className="max-w-[200px]">Due Date</TableHead>
+                    <TableHead className="max-w-[200px]">Last Paid Date</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right">Paid Amount</TableHead>
                     <TableHead className="text-right">Remaining Amount</TableHead>
                     <TableHead className="text-center">Proof</TableHead>
-                    <TableHead className="w-[100px] text-center">Payment</TableHead>
-                    <TableHead className="w-[50px] text-center">Actions</TableHead>
+                    <TableHead className="max-w-[100px] text-center">Payment</TableHead>
+                    <TableHead className="max-w-[50px] text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

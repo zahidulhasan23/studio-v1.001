@@ -23,7 +23,8 @@ import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
-import { recordAuditLog, moveToTrash } from '@/lib/audit-utils';
+import { recordAuditLog } from '@/lib/audit-utils';
+import { moveToTrash } from '@/lib/trash-utils';
 
 const paymentFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && parseFloat(val) > 0, {
@@ -163,34 +164,49 @@ const onSubmit = async (values: PaymentFormValues) => {
     if (!firestore || !deleteId || !liabilityRef || !user || !userData) return;
     const paymentToDelete = payments?.find(p => p.id === deleteId);
     if (!paymentToDelete) return;
-    
+
     try {
-        const batch = writeBatch(firestore);
-        const subCollectionDocRef = doc(liabilityRef, 'payments', deleteId);
-        const topLevelDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
+      const subCollectionDocRef = doc(liabilityRef, 'payments', deleteId);
+      const topLevelDocRef = doc(firestore, `organizations/${userData.organizationId}/liabilityPayments`, deleteId);
 
-        // Use the imported moveToTrash function which now accepts a path
-        await moveToTrash(firestore, subCollectionDocRef.path, deleteId, batch);
-        await moveToTrash(firestore, topLevelDocRef.path, deleteId, batch);
-        
-        await batch.commit();
+      // The new moveToTrash creates its own batch, so we call it for each document.
+      await moveToTrash(
+        firestore,
+        subCollectionDocRef.path,
+        'LiabilityPayment',
+        paymentToDelete,
+        user.uid,
+        userData.name || user.email || 'Admin'
+      );
+      await moveToTrash(
+        firestore,
+        topLevelDocRef.path,
+        'LiabilityPayment',
+        paymentToDelete,
+        user.uid,
+        userData.name || user.email || 'Admin'
+      );
 
-        await recordAuditLog(firestore, userData.organizationId, {
-            userId: user.uid,
-            userName: userData.name || user.email || 'Admin',
-            action: 'Delete',
-            entityType: 'LiabilityPayment',
-            entityId: deleteId,
-            details: `Moved liability payment of ${formatCurrency(paymentToDelete.amount)} to trash.`
-        });
+      await recordAuditLog(firestore, userData.organizationId, {
+        userId: user.uid,
+        userName: userData.name || user.email || 'Admin',
+        action: 'Delete',
+        entityType: 'LiabilityPayment',
+        entityId: deleteId,
+        details: `Moved liability payment of ${formatCurrency(paymentToDelete.amount)} to trash.`,
+      });
 
-        toast({ title: 'Payment moved to trash' });
+      toast({ title: 'Payment moved to trash' });
     } catch (error) {
-        console.error(error);
-        toast({ title: 'Error', description: 'Failed to move payment to trash.', variant: 'destructive' });
+      console.error(error);
+      toast({
+        title: 'Error',
+        description: 'Failed to move payment to trash.',
+        variant: 'destructive',
+      });
     } finally {
-        setIsDeleteDialogOpen(false);
-        setDeleteId(null);
+      setIsDeleteDialogOpen(false);
+      setDeleteId(null);
     }
   };
 

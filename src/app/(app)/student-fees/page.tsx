@@ -177,7 +177,7 @@ export default function StudentFeesPage() {
         resolver: zodResolver(paymentFormSchema),
         defaultValues: {
             amount: '0',
-            otherFee: '0',
+            otherFee: '',
             date: new Date().toISOString().split('T')[0],
             proofUrl: '',
             description: '',
@@ -384,7 +384,7 @@ export default function StudentFeesPage() {
     const handleDelete = async () => {
         if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
     
-        const { type, id } = deleteTarget;
+        const { type, id, description: initialDescription } = deleteTarget;
         const orgId = userData.organizationId;
         const userName = userData.name || user.email || 'System';
     
@@ -394,8 +394,11 @@ export default function StudentFeesPage() {
                 if (!student) throw new Error('Student not found');
                 
                 const path = `organizations/${orgId}/donors/${id}`;
-                
-                await moveToTrash(firestore, path, 'Student', student.name, student, user.uid, userName);
+                const category = 'Student';
+                const identifier = student.name;
+                const data = { ...student, description: identifier };
+    
+                await moveToTrash(firestore, path, category, data, user.uid, userName);
     
                 await recordAuditLog(firestore, orgId, {
                     userId: user.uid,
@@ -403,7 +406,7 @@ export default function StudentFeesPage() {
                     action: 'Delete',
                     entityType: 'Student',
                     entityId: id,
-                    details: `Moved student to trash: ${student.name}`
+                    details: `Moved student to trash: ${identifier}`
                 });
     
                 toast({ title: 'Student moved to trash' });
@@ -415,9 +418,11 @@ export default function StudentFeesPage() {
                 const studentName = student ? student.name : 'Unknown Student';
     
                 const path = `organizations/${orgId}/income/${id}`;
-                
-                const identifier = payment.description || `Fee for ${studentName}`;
-                await moveToTrash(firestore, path, 'Student Fee', identifier, payment, user.uid, userName);
+                const category = 'Student Fee';
+                const identifier = initialDescription || payment.description || `Fee for ${studentName}`;
+                const data = { ...payment, description: identifier };
+    
+                await moveToTrash(firestore, path, category, data, user.uid, userName);
                 
                 await recordAuditLog(firestore, orgId, {
                     userId: user.uid,
@@ -483,7 +488,7 @@ export default function StudentFeesPage() {
         setSelectedMonthIndex(monthIndex);
         paymentForm.reset({
             amount: Math.floor(student.monthlyAmount || 0).toString(),
-            otherFee: '0',
+            otherFee: '',
             date: new Date().toISOString().split('T')[0],
             proofUrl: '',
             description: '',
@@ -492,15 +497,19 @@ export default function StudentFeesPage() {
     };
 
     const openEditPayment = () => {
-        if (!viewingPayment) return;
+        if (!viewingPayment || !selectedStudent) return;
         setPaymentDialogMode('edit');
         const dateStr = (viewingPayment.date as any).toDate
             ? (viewingPayment.date as any).toDate().toISOString().split('T')[0]
             : new Date(viewingPayment.date).toISOString().split('T')[0];
 
+        const studentMonthlyAmount = selectedStudent.monthlyAmount || 0;
+        const paymentAmount = viewingPayment.amount || 0;
+        const otherFeeAmount = paymentAmount - studentMonthlyAmount;
+
         paymentForm.reset({
-            amount: Math.floor(viewingPayment.amount).toString(),
-            otherFee: '0', // Cannot edit other fees for now
+            amount: Math.floor(studentMonthlyAmount).toString(),
+            otherFee: Math.floor(otherFeeAmount).toString(),
             date: dateStr,
             proofUrl: viewingPayment.proofUrl || '',
             description: viewingPayment.description,
@@ -666,20 +675,23 @@ export default function StudentFeesPage() {
                             <Table className="min-w-max text-sm">
                                 <TableHeader>
                                     <TableRow className="bg-muted/30">
+                                        <TableHead className="max-w-[120px] px-4">ID</TableHead>
                                         <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
-                                        <TableHead className="w-[100px]">Status</TableHead>
-                                        <TableHead className="w-[150px]">Class</TableHead>
-                                        <TableHead className="text-right w-[100px]">Monthly Fee</TableHead>
+                                        <TableHead className="max-w-[100px]">Status</TableHead>
+                                        <TableHead className="max-w-[120px]">Class</TableHead>
+                                        <TableHead className="max-w-[80px]">Roll #</TableHead>
+                                        <TableHead className="text-right max-w-[100px]">Monthly Fee</TableHead>
                                         {months.map((m) => (
                                             <TableHead key={m} className="text-center w-auto px-4">{m}</TableHead>
                                         ))}
                                         <TableHead className="text-right font-bold w-[110px] pr-4">Total Paid</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
+                                        <TableHead className="max-w-[50px]"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {feeMatrix.map((row) => (
                                         <TableRow key={row.student.id} className={`hover:bg-muted/5 transition-colors group ${row.student.status === 'Inactive' ? 'opacity-50' : ''}`}>
+                                            <TableCell className="text-muted-foreground whitespace-nowrap px-4">{row.student.studentId || '-'}</TableCell>
                                             <TableCell className="font-semibold py-3 whitespace-nowrap">
                                                 <button onClick={() => {setSelectedStudent(row.student); setIsStudentDetailsOpen(true);}} className="hover:underline text-left">
                                                     {row.student.name}
@@ -691,6 +703,7 @@ export default function StudentFeesPage() {
                                                 </span>
                                             </TableCell>
                                             <TableCell className="text-muted-foreground whitespace-nowrap">{row.student.className}</TableCell>
+                                            <TableCell className="text-muted-foreground whitespace-nowrap">{row.student.classRoll || '-'}</TableCell>
                                             <TableCell className="text-right text-muted-foreground">{formatCurrency(row.student.monthlyAmount)}</TableCell>
                                             {row.months.map((payment: Income | null, idx: number) => (
                                                 <TableCell key={idx} className="text-center p-0 border-x border-muted/10">
@@ -722,7 +735,7 @@ export default function StudentFeesPage() {
                                                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem onClick={() => handleOpenEditStudent(row.student)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                                        <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                                                        <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete('student', row.student.id, undefined, row.student.name)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </TableCell>
@@ -730,7 +743,7 @@ export default function StudentFeesPage() {
                                     ))}
                                     {feeMatrix.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
+                                            <TableCell colSpan={20} className="text-center py-20 text-muted-foreground">
                                                 No {statusFilter.toLowerCase()} students found for {selectedYear}.
                                             </TableCell>
                                         </TableRow>
@@ -812,10 +825,10 @@ export default function StudentFeesPage() {
                         <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                                    <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" step="1" readOnly={paymentDialogMode === 'edit'} className={paymentDialogMode === 'edit' ? "bg-muted/50" : ""} placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem><FormLabel>Monthly Fee</FormLabel><FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={paymentForm.control} name="otherFee" render={({ field }) => (
-                                  <FormItem><FormLabel>Other Fees</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} disabled={paymentDialogMode === 'edit'} /></FormControl><FormMessage /></FormItem>
+                                  <FormItem><FormLabel>Other Fees</FormLabel><FormControl><Input type="number" step="1" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                             </div>
                             <FormField control={paymentForm.control} name="date" render={({ field }) => (

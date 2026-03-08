@@ -110,7 +110,7 @@ const transactionFormSchema = z.object({
   description: z.string().min(2, 'Description required.'),
   type: z.enum(['Deposit', 'Withdraw', 'Charges', 'Profit']),
   bankAccountId: z.string().min(1, 'Select an account.'),
-  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
+  proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal(''))
 });
 
 type TransactionFormValues = z.infer<typeof transactionFormSchema>;
@@ -305,7 +305,8 @@ export default function BankTransactionsPage() {
   const handleDelete = async () => {
     if (!firestore || !userData?.organizationId || !deleteTarget || !user) return;
     const orgId = userData.organizationId;
-    const { name, email, uid } = user;
+    const { email, uid } = user;
+    const name = userData?.name;
 
     if (deleteTarget.type === 'tx') {
         const { id, amount, accId, txType, description } = deleteTarget;
@@ -316,7 +317,7 @@ export default function BankTransactionsPage() {
             await moveToTrash(
                 firestore,
                 `organizations/${orgId}/bankTransactions/${id}`,
-                'BankTransaction',
+                'Bank Transaction',
                 txToDelete,
                 uid,
                 name || email || 'Admin'
