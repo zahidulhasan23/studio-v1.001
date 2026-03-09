@@ -89,6 +89,7 @@ export interface Expense {
   description: string;
   organizationId: string;
   userId: string;
+  employeeId?: string;
   bankAccountId: string;
   proofUrl?: string;
 }
@@ -105,6 +106,19 @@ export interface Donor {
   activeYears?: number[];
   status?: 'Active' | 'Inactive';
 }
+
+export interface Employee {
+    id: string;
+    name: string;
+    fatherName?: string;
+    phone?: string;
+    monthlySalary: number;
+    note?: string;
+    organizationId: string;
+    type: 'Employee';
+    activeYears?: number[];
+    status?: 'Active' | 'Inactive';
+  }
 
 export interface Student extends Donor {
   className?: string;

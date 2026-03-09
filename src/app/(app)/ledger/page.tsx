@@ -141,7 +141,19 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
       ...filteredExpenses.map(t => {
         const date = toDate(t.date);
         if (!date) return null;
-        return { ...t, transactionType: 'Expense' as const, date, link: `/expenses?txId=${t.id}` };
+
+        let category = t.category || 'Other';
+        if (t.employeeId) {
+          category = 'Monthly Salary';
+        }
+
+        return { 
+          ...t, 
+          transactionType: 'Expense' as const, 
+          date, 
+          category, 
+          link: `/expenses?txId=${t.id}` 
+        };
       }),
       ...filteredBankTxs.map(t => {
         const date = toDate(t.date);

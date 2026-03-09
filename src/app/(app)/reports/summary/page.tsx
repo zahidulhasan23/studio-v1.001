@@ -172,7 +172,14 @@ export default function SummaryReportPage() {
       const totalExpenseRange = expenseInRange.reduce((sum, e) => sum + e.amount, 0);
       
       const incomeByCategory = incomeInRange.reduce((acc, i) => ({ ...acc, [i.category || 'Other']: (acc[i.category || 'Other'] || 0) + i.amount }), {} as Record<string, number>);
-      const expenseByCategory = expenseInRange.reduce((acc, e) => ({ ...acc, [e.category || 'Other']: (acc[e.category || 'Other'] || 0) + e.amount }), {} as Record<string, number>);
+      
+      const expenseByCategory = expenseInRange.reduce((acc, e) => {
+        let cat = e.category || 'Other';
+        if (e.employeeId) {
+          cat = 'Monthly Salary';
+        }
+        return { ...acc, [cat]: (acc[cat] || 0) + e.amount };
+      }, {} as Record<string, number>);
 
       const endCashBalance = openingCash + totalIncomeRange - totalExpenseRange;
       
@@ -237,6 +244,16 @@ export default function SummaryReportPage() {
     });
   }, [stats?.incomeByCategory]);
 
+  const sortedExpenseCategories = useMemo(() => {
+    if (!stats?.expenseByCategory) return [];
+
+    return Object.entries(stats.expenseByCategory).sort((a, b) => {
+        if (a[0] === 'Monthly Salary') return -1;
+        if (b[0] === 'Monthly Salary') return 1;
+        return a[0].localeCompare(b[0]);
+    });
+  }, [stats?.expenseByCategory]);
+
   const exportPDF = () => {
     if (!stats) return;
 
@@ -263,7 +280,7 @@ export default function SummaryReportPage() {
 
     doc.setFontSize(headingFontSize).text('1. Activity During Period', 14, nextY + 30);
     
-    const incomeRows: any[] = Object.entries(stats.incomeByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const incomeRows: any[] = sortedIncomeCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
     incomeRows.push(['Total Income', formatCurrency(stats.totalIncomeRange)]);
     
     autoTable(doc, { 
@@ -286,7 +303,7 @@ export default function SummaryReportPage() {
     });
 
     const expY = (doc as any).lastAutoTable.finalY + 10;
-    const expenseRows: any[] = Object.entries(stats.expenseByCategory).map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const expenseRows: any[] = sortedExpenseCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
     expenseRows.push(['Total Expenses', formatCurrency(stats.totalExpenseRange)]);
 
     autoTable(doc, { 
@@ -353,11 +370,11 @@ export default function SummaryReportPage() {
     const activitySheet = XLSX.utils.json_to_sheet([]);
     XLSX.utils.sheet_add_aoa(activitySheet, [['Activity During Period']], { origin: 'A1' });
     XLSX.utils.sheet_add_aoa(activitySheet, [['Income Category', 'Amount']], { origin: 'A3' });
-    XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.incomeByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'A4', skipHeader: true });
+    XLSX.utils.sheet_add_json(activitySheet, sortedIncomeCategories.map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'A4', skipHeader: true });
     XLSX.utils.sheet_add_aoa(activitySheet, [['Total Income', formatCurrency(stats.totalIncomeRange)]], { origin: -1 });
 
     XLSX.utils.sheet_add_aoa(activitySheet, [['Expense Category', 'Amount']], { origin: 'D3' });
-    XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.expenseByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'D4', skipHeader: true });
+    XLSX.utils.sheet_add_json(activitySheet, sortedExpenseCategories.map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'D4', skipHeader: true });
     XLSX.utils.sheet_add_aoa(activitySheet, [['Total Expenses', formatCurrency(stats.totalExpenseRange)]], { origin: -1 });
     XLSX.utils.book_append_sheet(wb, activitySheet, "Activity");
 
@@ -378,7 +395,7 @@ export default function SummaryReportPage() {
         ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
         ['Net Liability', formatCurrency(stats.after.liability)],
     ];
-    const endSheet = XLSX.utils.aoa_to_sheet(endSheetData);
+    const endSheet = XLSX.utils.aoa_to_.sheet(endSheetData);
     XLSX.utils.book_append_sheet(wb, endSheet, "End Status");
 
     XLSX.writeFile(wb, `Summary_Report_${startDate}_to_${endDate}.xlsx`);
@@ -390,11 +407,11 @@ export default function SummaryReportPage() {
       const activitySheet = XLSX.utils.json_to_sheet([]);
       XLSX.utils.sheet_add_aoa(activitySheet, [['Activity During Period']], { origin: 'A1' });
       XLSX.utils.sheet_add_aoa(activitySheet, [['Income Category', 'Amount']], { origin: 'A3' });
-      XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.incomeByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'A4', skipHeader: true });
+      XLSX.utils.sheet_add_json(activitySheet, sortedIncomeCategories.map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'A4', skipHeader: true });
       XLSX.utils.sheet_add_aoa(activitySheet, [['Total Income', formatCurrency(stats.totalIncomeRange)]], { origin: -1 });
 
       XLSX.utils.sheet_add_aoa(activitySheet, [['Expense Category', 'Amount']], { origin: 'D3' });
-      XLSX.utils.sheet_add_json(activitySheet, Object.entries(stats.expenseByCategory).map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'D4', skipHeader: true });
+      XLSX.utils.sheet_add_json(activitySheet, sortedExpenseCategories.map(([cat, amt]) => ({ Category: cat, Amount: formatCurrency(amt as number) })), { origin: 'D4', skipHeader: true });
       XLSX.utils.sheet_add_aoa(activitySheet, [['Total Expenses', formatCurrency(stats.totalExpenseRange)]], { origin: -1 });
 
       const csv = XLSX.utils.sheet_to_csv(activitySheet);
@@ -531,8 +548,8 @@ export default function SummaryReportPage() {
               <CardHeader><CardTitle>Expense Activity</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                    {Object.entries(stats.expenseByCategory).length > 0 ? 
-                        Object.entries(stats.expenseByCategory).map(([cat, amt]) => (
+                    {sortedExpenseCategories.length > 0 ? 
+                        sortedExpenseCategories.map(([cat, amt]) => (
                             <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span className="text-destructive">{formatCurrency(amt as number)}</span></div>
                         )) : <p className='text-sm text-muted-foreground'>No expenses recorded in this period.</p>}
                   <div className="flex justify-between pt-2 font-bold text-destructive"><span>Total Expenses:</span><span>{formatCurrency(stats.totalExpenseRange)}</span></div>

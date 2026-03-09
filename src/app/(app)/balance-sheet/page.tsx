@@ -231,7 +231,10 @@ export default function BalanceSheetPage() {
 
     const expenseByCat: Record<string, number> = {};
     validExpenses.forEach(e => {
-      const cat = e.category || 'Other';
+      let cat = e.category || 'Other';
+      if (e.employeeId) {
+          cat = 'Monthly Salary';
+      }
       expenseByCat[cat] = (expenseByCat[cat] || 0) + e.amount;
     });
     
@@ -241,6 +244,12 @@ export default function BalanceSheetPage() {
       if (keyA === 'Student Fees') return -1;
       if (keyB === 'Student Fees') return 1;
       return keyA.localeCompare(keyB);
+    });
+
+    const orderedExpenseCategories = Object.entries(expenseByCat).sort(([keyA], [keyB]) => {
+        if (keyA === 'Monthly Salary') return -1;
+        if (keyB === 'Monthly Salary') return 1;
+        return keyA.localeCompare(keyB);
     });
 
     return {
@@ -254,7 +263,7 @@ export default function BalanceSheetPage() {
       netPosition,
       incomeByCat: Object.fromEntries(orderedIncomeCategories),
       totalIncome,
-      expenseByCat,
+      expenseByCat: Object.fromEntries(orderedExpenseCategories),
       totalExpense,
       donationsByYear,
       feesByYear

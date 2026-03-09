@@ -134,6 +134,7 @@ const availablePages = [
     { id: '/income', label: 'Income', icon: TrendingUp },
     { id: '/expenses', label: 'Expenses', icon: TrendingDown },
     { id: '/donations', label: 'Monthly Donations', icon: DollarSign },
+    { id: '/salary', label: 'Monthly Salaries', icon: DollarSign },
     { id: '/student-fees', label: 'Student Fees', icon: Landmark },
     { id: '/bank-transactions', label: 'Bank Transactions', icon: Landmark },
     { id: '/liabilities', label: 'Liabilities', icon: ScrollText },

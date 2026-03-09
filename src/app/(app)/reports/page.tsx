@@ -17,13 +17,14 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 
-type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities';
+type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities' | 'salary';
 interface Category { id: string; name: string; type: 'Income' | 'Expense'; }
 
 const allReportOptions: { id: ReportType; label: string; page: string }[] = [
   { id: 'income', label: 'General Income', page: 'income' },
   { id: 'expenses', label: 'Expenses', page: 'expenses' },
   { id: 'donations', label: 'Monthly Donations', page: 'donations' },
+  { id: 'salary', label: 'Monthly Salary', page: 'expenses' },
   { id: 'fees', label: 'Student Fees', page: 'student-fees' },
   { id: 'bank', label: 'Bank Transactions', page: 'bank-transactions' },
   { id: 'liabilities', label: 'Liabilities & Payments', page: 'liabilities' },
@@ -149,6 +150,11 @@ export default function ReportsPage() {
         isMonthly: i.category === 'monthly Donation' || i.category === 'Monthly Donation' || !!i.donorId
     }));
 
+    const processedExpenses = (expenseData || []).map(e => ({
+      ...e,
+      isSalary: e.category === 'Monthly Salary' || !!e.employeeId
+    }));
+
     if (selectedTypes.includes('income')) {
         processedIncome.filter(i => isWithin(i.date) && i.category !== 'Student Fees' && !i.isMonthly && incomeMatchesCategory(i)).forEach(i => results.push({ ...i, reportType: 'General Income' }));
     }
@@ -159,7 +165,10 @@ export default function ReportsPage() {
       (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Student Fee' }));
     }
     if (selectedTypes.includes('expenses')) {
-      (expenseData || []).filter(e => isWithin(e.date) && expenseMatchesCategory(e)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
+      processedExpenses.filter(e => isWithin(e.date) && !e.isSalary && expenseMatchesCategory(e)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
+    }
+    if (selectedTypes.includes('salary')) {
+      processedExpenses.filter(e => isWithin(e.date) && e.isSalary).forEach(e => results.push({ ...e, reportType: 'Monthly Salary', category: 'Monthly Salary' }));
     }
     if (selectedTypes.includes('bank')) {
         (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx', category: b.type }));
