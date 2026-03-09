@@ -244,8 +244,8 @@ export default function SettingsPage() {
     toast({ title: 'Resetting Financial Data...', description: 'Please do not navigate away from this page.' });
 
     const financialSubCollections = [
-      'income', 'expenses', 'donations', 'student-fees',
-      'bank-transactions', 'audit-log', 'categories', 'liabilities'
+      'income', 'expenses', 'donations', 'studentFees', 'students', 'monthlyDonors',
+      'bankAccounts', 'bankTransactions', 'auditLog', 'categories', 'liabilities'
     ];
 
     try {
@@ -507,7 +507,7 @@ export default function SettingsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-destructive">Confirm Factory Reset</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently delete all financial data (income, expenses, donations, etc.) within all organizations. Organizations, users, and their roles will NOT be affected. To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently delete all financial and operational data including income, expenses, donations, students, monthly donors, bank accounts, and bank transactions. Organizations, users, and their roles will NOT be affected. To confirm, please type <b className="text-destructive select-none">FACTORY RESET</b> in the box below.</AlertDialogDescription>
           </AlertDialogHeader>
           <Input value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} onPaste={(e) => e.preventDefault()} placeholder="FACTORY RESET" className="my-4" />
           <AlertDialogFooter>
