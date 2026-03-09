@@ -564,7 +564,7 @@ export default function OrganizationManagementPage() {
     if (!user) return;
 
     let updatedRoles = user.organizationRoles ? [...user.organizationRoles] : [];
-    const existingRoleIndex = updatedRoles.findIndex(r => r.organizationId === orgI d);
+    const existingRoleIndex = updatedRoles.findIndex(r => r.organizationId === orgId);
 
     if (existingRoleIndex > -1) {
       if (role === 'none') {

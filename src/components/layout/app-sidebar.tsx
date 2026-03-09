@@ -1,56 +1,26 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  Landmark,
-  Home,
-  TrendingUp,
-  TrendingDown,
-  FileText,
-  Shapes,
-  Settings,
-  DollarSign,
-  ScrollText,
-  Sheet,
-  CircleUser,
-  LogOut,
-  Users,
-  ChevronDown,
-  UploadCloud,
-  PieChart,
-  GraduationCap,
-  PanelLeftClose,
-  PanelRightClose,
-  Trash2,
-  Copyright,
-  ShieldCheck,
-  DatabaseBackup,
-  Building
+  Landmark, Home, TrendingUp, TrendingDown, FileText, Shapes, Settings, DollarSign, 
+  ScrollText, Sheet, CircleUser, LogOut, Users, ChevronDown, UploadCloud, PieChart, 
+  GraduationCap, PanelLeftClose, PanelRightClose, Trash2, Copyright, ShieldCheck, 
+  DatabaseBackup, Building
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarFooter,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarGroup,
-  SidebarGroupContent,
-  useSidebar,
+  Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarMenu, SidebarMenuItem, 
+  SidebarMenuButton, SidebarGroup, SidebarGroupContent, useSidebar,
 } from '@/components/ui/sidebar';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { collection, doc, updateDoc } from 'firebase/firestore';
+import { collection, doc, updateDoc, query, where, documentId } from 'firebase/firestore';
 import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -91,35 +61,33 @@ export default function AppSidebar() {
     setMounted(true);
   }, []);
 
+  // CORRECTED AND SECURE: This query is now always constrained.
   const organizationsQuery = useMemoFirebase(() => {
-    if (isUserLoading || !firestore || !user) return null;
-    return collection(firestore, 'organizations');
-  }, [firestore, user, isUserLoading]);
+    if (isUserLoading || !firestore || !userData || !userData.organizationIds || userData.organizationIds.length === 0) {
+      return null; // Do not query if user data or org IDs are not available.
+    }
+    // Always use a constrained query. This is secure and efficient.
+    // Firestore validates this against the `get` rule for each document ID.
+    return query(collection(firestore, 'organizations'), where(documentId(), 'in', userData.organizationIds));
+  }, [firestore, userData, isUserLoading]);
 
-  const { data: allOrganizations } = useCollection<Organization>(organizationsQuery);
+  const { data: accessibleOrganizations } = useCollection<Organization>(organizationsQuery);
 
   const sortedOrganizations = useMemo(() => {
-    if (!allOrganizations) return [];
-    return [...allOrganizations].sort((a, b) => (a.order || 0) - (b.order || 0));
-  }, [allOrganizations]);
-
-  const accessibleOrganizations = useMemo(() => {
-    if (!sortedOrganizations) return [];
-    if (userData?.role === 'Global Admin') return sortedOrganizations;
-    const userOrgIds = userData?.organizationIds || (userData?.organizationId ? [userData.organizationId] : []);
-    return sortedOrganizations.filter(org => userOrgIds.includes(org.id));
-  }, [sortedOrganizations, userData]);
+    if (!accessibleOrganizations) return [];
+    return [...accessibleOrganizations].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }, [accessibleOrganizations]);
 
   const currentOrganization = useMemo(() => {
-    if (!allOrganizations || !userData?.organizationId) return null;
-    return allOrganizations.find(org => org.id === userData.organizationId) || null;
-  }, [allOrganizations, userData?.organizationId]);
+    if (!accessibleOrganizations || !userData?.organizationId) return null;
+    return accessibleOrganizations.find(org => org.id === userData.organizationId) || sortedOrganizations[0] || null;
+  }, [accessibleOrganizations, userData?.organizationId, sortedOrganizations]);
 
   useEffect(() => {
-    if (accessibleOrganizations.length > 0 && !currentOrganization) {
-      handleOrgChange(accessibleOrganizations[0].id, true);
+    if (sortedOrganizations.length > 0 && !currentOrganization) {
+      handleOrgChange(sortedOrganizations[0].id, true);
     }
-  }, [accessibleOrganizations, currentOrganization]);
+  }, [sortedOrganizations, currentOrganization]);
 
 
   const handleLogout = async () => {
@@ -135,7 +103,7 @@ export default function AppSidebar() {
     updateDoc(userDocRef, { organizationId: orgId })
       .then(() => {
         if (silent) return;
-        const orgName = allOrganizations?.find((o) => o.id === orgId)?.name || 'Selected';
+        const orgName = sortedOrganizations?.find((o) => o.id === orgId)?.name || 'Selected';
         toast({ title: 'Organization Switched', description: `Switched to ${orgName}.` });
       })
       .catch((serverError) => {
@@ -248,7 +216,7 @@ export default function AppSidebar() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-[calc(var(--sidebar-width)_-_1.5rem)] ml-3">
-                {accessibleOrganizations.map((org) => (
+                {sortedOrganizations.map((org) => (
                   <DropdownMenuItem
                     key={org.id}
                     onSelect={() => handleOrgChange(org.id)}
@@ -374,7 +342,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v1.9.1 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v1.9.3 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

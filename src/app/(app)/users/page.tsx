@@ -56,8 +56,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+import { useIsGlobalAdmin } from '@/firebase/auth/use-is-global-admin';
 
 const memberFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -71,6 +70,7 @@ type MemberFormValues = z.infer<typeof memberFormSchema>;
 export default function UsersPage() {
   const { user, userData, loading: userLoading } = useUser();
   const { toast } = useToast();
+  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
@@ -91,9 +91,8 @@ export default function UsersPage() {
   }, [firestore, userData]);
   const { data: users, isLoading: usersLoading } = useCollection<UserProfile>(usersQuery);
 
-  const loading = userLoading || (!!user && !userData) || usersLoading;
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-  const canManageUsers = userData?.role === 'Admin';
+  const loading = userLoading || (!!user && !userData) || usersLoading || isLoadingGlobalAdmin;
+  const canManageUsers = userData?.role === 'Admin' || userData?.role === 'Global Admin';
 
   const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
 
@@ -211,12 +210,12 @@ export default function UsersPage() {
                         <TableCell><Avatar><AvatarImage src={u.avatarUrl} /><AvatarFallback><CircleUser /></AvatarFallback></Avatar></TableCell>
                         <TableCell className="font-medium">
                         {u.name}
-                        {u.email.toLowerCase() === GLOBAL_ADMIN_EMAIL && <Badge variant="outline" className="ml-2">Global Admin</Badge>}
+                        {u.role === 'Global Admin' && <Badge variant="outline" className="ml-2">Global Admin</Badge>}
                         </TableCell>
                         <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                        <TableCell><Badge variant={u.role === 'Admin' ? 'default' : 'secondary'}>{u.role}</Badge></TableCell>
+                        <TableCell><Badge variant={u.role === 'Admin' || u.role === 'Global Admin' ? 'default' : 'secondary'}>{u.role}</Badge></TableCell>
                         <TableCell>
-                        {u.email.toLowerCase() !== GLOBAL_ADMIN_EMAIL && (
+                        {u.role !== 'Global Admin' && (
                             <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">

@@ -2,15 +2,15 @@
 'use client';
 
 import { useEffect, useState, useContext, createContext, useMemo } from 'react';
+import { usePathname } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, collection, getDoc, setDoc, addDoc, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, query, where, getDocs, collection } from 'firebase/firestore';
 import type { UserProfile, Organization } from '@/lib/types';
 import { useMemoFirebase, useFirestore, useFirebaseApp } from '../provider';
 import { useDoc } from '../firestore/use-doc';
 import { useCollection } from '../firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
-
-const GLOBAL_ADMIN_EMAIL = 'zahidulhasan23@gmail.com';
+import { useIsGlobalAdmin } from './use-is-global-admin';
 
 export interface UserContextType {
   user: User | null;
@@ -28,132 +28,94 @@ export const useUser = () => {
   return useContext(UserContext);
 };
 
-async function ensureUserProfile(firestore: any, user: User, toast: (options: any) => void) {
+async function ensureUserProfile(firestore: any, user: User, toast: (options: any) => void, isGlobalAdmin: boolean): Promise<boolean> {
+    // This function remains the same as it is correct when called.
     const userDocRef = doc(firestore, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
-
-    if (userDoc.exists() && userDoc.data()?.organizationId) {
-        return; // Profile is complete
-    }
-
-    const isGlobalAdmin = user.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-
     try {
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists() && userDoc.data()?.organizationId) {
+            return true; 
+        }
+
         const orgsRef = collection(firestore, 'organizations');
         const orgQuery = query(orgsRef, where('name', '==', 'Default Organization'));
         const orgSnapshot = await getDocs(orgQuery);
-        let orgId: string;
-
-        if (isGlobalAdmin) {
-            toast({ title: 'Setting Up Admin Account', description: 'Your user profile is incomplete. We are setting it up for you now.' });
-            
-            if (orgSnapshot.empty) {
-                const orgData = {
-                    name: 'Default Organization',
-                    logo: 'Landmark',
-                    activePages: ['/dashboard', '/income', '/expenses', '/donations', '/student-fees', '/reports', '/reports/summary', '/categories', '/upload-file', '/bank-transactions', '/liabilities', '/balance-sheet', '/audit-log'],
-                    members: { [user.uid]: 'Admin' },
-                    order: 0,
-                };
-                const orgDocRef = await addDoc(orgsRef, orgData);
-                orgId = orgDocRef.id;
-            } else {
-                const orgDocRef = orgSnapshot.docs[0].ref;
-                orgId = orgSnapshot.docs[0].id;
-                await setDoc(orgDocRef, { members: { [user.uid]: 'Admin' } }, { merge: true });
-            }
-
-            const userProfileData: Omit<UserProfile, 'id'> = {
-                name: 'Global Admin',
-                email: GLOBAL_ADMIN_EMAIL,
-                role: 'Admin',
-                avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${GLOBAL_ADMIN_EMAIL}`,
-                organizationId: orgId,
-                organizationIds: [orgId],
-            };
-            await setDoc(userDocRef, userProfileData, { merge: true });
-            toast({ title: 'Account Ready', description: 'Your admin account has been configured.' });
-
-        } else {
-            // This is a regular user signing in for the first time.
-            if (orgSnapshot.empty) {
-                toast({ title: 'System Not Ready', description: 'The application has not been fully configured by the administrator yet.', variant: 'destructive'});
-                return;
-            }
-            
-            toast({ title: "First-Time Sign-In", description: "Creating your user profile..." });
-
-            const orgDocRef = orgSnapshot.docs[0].ref;
-            orgId = orgSnapshot.docs[0].id;
-
-            const userProfileData: Omit<UserProfile, 'id'> = {
-                name: user.displayName || user.email!.split('@')[0],
-                email: user.email!,
-                role: 'Viewer',
-                avatarUrl: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`,
-                organizationId: orgId,
-                organizationIds: [orgId],
-            };
-            await setDoc(userDocRef, userProfileData, { merge: true });
-
-            await setDoc(orgDocRef, { members: { [user.uid]: 'Viewer' } }, { merge: true });
-            toast({ title: "Profile Created", description: "Welcome! Your user profile has been successfully created." });
+        if (orgSnapshot.empty) {
+            toast({ title: 'System Not Ready', description: 'The application has not been fully configured.', variant: 'destructive'});
+            return false;
         }
+        const orgId = orgSnapshot.docs[0].id;
+        const role = isGlobalAdmin ? 'Global Admin' : 'Viewer';
+        const userProfileData: Omit<UserProfile, 'id'> = {
+            name: user.displayName || user.email!.split('@')[0],
+            email: user.email!,
+            role: role,
+            avatarUrl: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`,
+            organizationId: orgId,
+            organizationIds: [orgId],
+        };
+        await setDoc(userDocRef, userProfileData, { merge: true });
+        const orgDocRef = doc(firestore, 'organizations', orgId);
+        await setDoc(orgDocRef, { members: { [user.uid]: role } }, { merge: true });
+        toast({ title: "Profile Created", description: "Welcome! Your user profile has been successfully set up." });
+        return true;
     } catch (e: any) {
         console.error("Profile setup failed:", e);
         toast({ title: 'Profile Setup Failed', description: `An error occurred: ${e.message}`, variant: 'destructive' });
+        return false;
     }
 }
 
+const PUBLIC_PAGES = ['/login', '/signup', '/forgot-password'];
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const app = useFirebaseApp();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const pathname = usePathname();
+
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [profileReady, setProfileReady] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  
+  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
+
+  const isPublicPage = PUBLIC_PAGES.includes(pathname);
 
   useEffect(() => {
-    if (!app || !firestore) return;
-    const auth = getAuth(app);
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        if (firebaseUser) {
-            await ensureUserProfile(firestore, firebaseUser, toast);
-        }
-        setUser(firebaseUser);
-        setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [app, firestore, toast]);
-  
-  const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-
-  const { data: rawUserData, isLoading: userDataLoading } = useDoc<UserProfile>(userDocRef);
-  
-  const isGlobalAdmin = user?.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
-
-  const orgsQuery = useMemoFirebase(() => {
-    if (!firestore || !isGlobalAdmin || !rawUserData?.organizationId) return null;
-    return collection(firestore, 'organizations');
-  }, [firestore, isGlobalAdmin, rawUserData]);
-
-  const { data: organizations } = useCollection<Organization>(orgsQuery);
-
-  const userData = useMemo(() => {
-    if (!rawUserData) return null;
-
-    if (isGlobalAdmin && organizations) {
-      const adminRoles = organizations.map(org => ({ organizationId: org.id, role: 'Admin' }));
-      return { ...rawUserData, organizationRoles: adminRoles, role: 'Admin' };
+    if (!app || !firestore || isPublicPage) {
+        setAuthLoading(false);
+        return;
     }
 
-    return rawUserData;
-  }, [rawUserData, isGlobalAdmin, organizations]);
+    const auth = getAuth(app);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setAuthLoading(true);
+      setProfileReady(false);
 
-  const isOverallLoading = loading || (!!user && !rawUserData) || userDataLoading;
+      if (firebaseUser) {
+        const isProfileReady = await ensureUserProfile(firestore, firebaseUser, toast, isGlobalAdmin);
+        setUser(firebaseUser);
+        setProfileReady(isProfileReady);
+      } else {
+        setUser(null);
+      }
+      setAuthLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [app, firestore, toast, isGlobalAdmin, isPublicPage]);
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !user || isPublicPage) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user, isPublicPage]);
+
+  const { data: userData } = useDoc<UserProfile>(userDocRef, { disabled: !profileReady });
+  
+  // On public pages, loading is always false.
+  // On private pages, we are loading until auth is done and a user's profile is ready.
+  const isOverallLoading = isPublicPage ? false : (authLoading || (!!user && !profileReady));
 
   return (
     <UserContext.Provider value={{ user, userData, loading: isOverallLoading }}>

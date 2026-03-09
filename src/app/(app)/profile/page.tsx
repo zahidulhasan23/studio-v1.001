@@ -100,11 +100,6 @@ export default function ProfilePage() {
                 </CardDescription>
               </div>
               <div className="flex items-center space-x-2">
-                {isGlobalAdmin && (
-                  <Badge variant="destructive" className="px-3 py-1">
-                    Global Admin
-                  </Badge>
-                )}
                 <Badge variant="secondary" className="px-3 py-1">
                   Role: {userData?.role || 'User'}
                 </Badge>
@@ -179,7 +174,7 @@ export default function ProfilePage() {
                   Your role is currently set to <strong>{userData?.role}</strong>.
                 </p>
               </div>
-              <Badge variant={userData?.role === 'Admin' ? 'default' : 'outline'}>
+              <Badge variant={userData?.role === 'Global Admin' ? 'destructive' : (userData?.role === 'Admin' ? 'default' : 'outline')}>
                 {userData?.role}
               </Badge>
             </div>

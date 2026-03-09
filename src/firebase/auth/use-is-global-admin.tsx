@@ -27,6 +27,8 @@ export function useIsGlobalAdmin() {
         setIsLoadingGlobalAdmin(false);
         return;
       }
+      
+      console.log('Checking admin status for user:', auth.currentUser.email);
 
       // First, check the hardcoded email for a quick response.
       const isEmailAdmin = auth.currentUser.email?.toLowerCase() === GLOBAL_ADMIN_EMAIL;
