@@ -43,3 +43,51 @@ export const onOrganizationUpdated = functions.firestore
 
     await Promise.all(promises);
   });
+
+export const setUserRole = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'You must be authenticated to make this change.');
+  }
+
+  const { userId, role, organizationId } = data;
+  if (!userId || !role || !organizationId) {
+    throw new functions.https.HttpsError('invalid-argument', 'The function must be called with "userId", "role", and "organizationId".');
+  }
+
+  const callerUid = context.auth.uid;
+  const db = admin.firestore();
+
+  try {
+    const orgDoc = await db.collection('organizations').doc(organizationId).get();
+    if (!orgDoc.exists) {
+      throw new functions.https.HttpsError('not-found', 'Organization not found.');
+    }
+
+    const orgData = orgDoc.data();
+    if (!orgData) {
+      throw new functions.https.HttpsError('internal', 'Organization data is missing.');
+    }
+
+    const callerRole = orgData.members?.[callerUid];
+    if (callerRole !== 'Admin' && callerRole !== 'Global Admin') {
+      throw new functions.https.HttpsError('permission-denied', 'You do not have permission to change user roles.');
+    }
+
+    const userRef = db.collection('users').doc(userId);
+    const orgRef = db.collection('organizations').doc(organizationId);
+
+    // Using a batch to update both documents atomically
+    const batch = db.batch();
+    batch.update(userRef, { role: role });
+    batch.update(orgRef, { [`members.${userId}`]: role });
+    await batch.commit();
+
+    return { success: true };
+  } catch (error) {
+    console.error("Error in setUserRole:", error);
+    if (error instanceof functions.https.HttpsError) {
+      throw error;
+    }
+    throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
+  }
+});

@@ -9,8 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc, deleteDoc, setDoc } from 'firebase/firestore';
+import { useCollection, useFirestore, useUser, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { collection, doc, deleteDoc, setDoc } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +72,7 @@ export default function UsersPage() {
   const { user, userData, loading: userLoading } = useUser();
   const { toast } = useToast();
   const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
+  const app = useFirebaseApp();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
@@ -141,7 +143,7 @@ export default function UsersPage() {
       }
     } else if (selectedUser && firestore) {
         try {
-            const { password, ...dataToUpdate } = values;
+            const { password, role, name } = values;
             
             if (password) {
                 const passUpdateResult = await updateUserPassword(selectedUser.id, password);
@@ -152,7 +154,14 @@ export default function UsersPage() {
                 }
             }
             
-            await updateDoc(doc(firestore, 'users', selectedUser.id), dataToUpdate);
+            const functions = getFunctions(app);
+            const setUserRole = httpsCallable(functions, 'setUserRole');
+            await setUserRole({ userId: selectedUser.id, role: role, organizationId: userData.organizationId });
+
+            if (name !== selectedUser.name) {
+              await updateDoc(doc(firestore, 'users', selectedUser.id), { name });
+            }
+
             toast({ title: 'Profile updated' });
             window.location.reload();
         } catch (error: any) {

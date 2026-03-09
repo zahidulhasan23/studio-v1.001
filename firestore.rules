@@ -76,7 +76,7 @@ service cloud.firestore {
 
     // --- System Collections ---
 
-    match /trash/{docId} {
+    match /trashItems/{docId} {
       allow read, write: if isGlobalAdmin();
     }
 

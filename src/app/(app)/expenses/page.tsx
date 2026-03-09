@@ -388,7 +388,7 @@ export default function ExpensesPage() {
                 <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.filter(c => (c.status || 'Active') === 'Active').map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</_FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl></FormItem>
               )} />
               <DialogFooter><Button type="submit">Save</Button></DialogFooter>
             </form>
