@@ -43,7 +43,7 @@ const navItems = [
     { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
     { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
     { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
-    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', adminOnly: true, isDefault: false },
+    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', isDefault: true },
   ];
 
 export default function AppSidebar() {
@@ -130,7 +130,7 @@ export default function AppSidebar() {
       if (item.href === '/audit-log' && userRole !== 'Global Admin') {
         return false;
       }
-      if (item.adminOnly && !(userRole === 'Admin' || userRole === 'Global Admin')) {
+      if (item.href === '/backup' && userRole !== 'Global Admin') {
         return false;
       }
 
@@ -343,7 +343,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.0.1 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.0.2 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

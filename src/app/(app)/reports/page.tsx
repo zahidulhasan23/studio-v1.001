@@ -65,6 +65,11 @@ export default function ReportsPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`), orderBy('takenDate', 'desc'));
   }, [firestore, userData?.organizationId]);
 
+  const employeesQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/employees`));
+    }, [firestore, userData?.organizationId]);
+
   const categoryQuery = useMemoFirebase(() => {
       if (!firestore || !userData?.organizationId) return null;
       return query(collection(firestore, `organizations/${userData.organizationId}/categories`), orderBy('name', 'asc'));
@@ -79,6 +84,7 @@ export default function ReportsPage() {
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
   const { data: bankData, isLoading: bankLoading } = useCollection<BankTransaction>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
+  const { data: employeesData, isLoading: employeesLoading } = useCollection<any>(employeesQuery);
   const { data: allCategories, isLoading: categoriesLoading } = useCollection<Category>(categoryQuery);
   const { data: allOrgs, isLoading: orgsLoading } = useCollection<Organization>(orgRef);
 
@@ -168,7 +174,13 @@ export default function ReportsPage() {
       processedExpenses.filter(e => isWithin(e.date) && !e.isSalary && expenseMatchesCategory(e)).forEach(e => results.push({ ...e, reportType: 'Expense' }));
     }
     if (selectedTypes.includes('salary')) {
-      processedExpenses.filter(e => isWithin(e.date) && e.isSalary).forEach(e => results.push({ ...e, reportType: 'Monthly Salary', category: 'Monthly Salary' }));
+        processedExpenses.filter(e => isWithin(e.date) && e.isSalary).forEach(e => {
+            const employee = (employeesData || []).find(emp => emp.id === e.employeeId);
+            const date = e.date?.toDate ? e.date.toDate() : new Date(e.date);
+            const monthYear = `(${date.toLocaleString('default', { month: 'short' })}-${date.getFullYear()})`;
+            const description = employee ? `${employee.name} ${monthYear}` : `Monthly Salary ${monthYear}`;
+            results.push({ ...e, reportType: 'Monthly Salary', category: 'Monthly Salary', description });
+        });
     }
     if (selectedTypes.includes('bank')) {
         (bankData || []).filter(b => isWithin(b.date)).forEach(b => results.push({ ...b, reportType: 'Bank Tx', category: b.type }));
@@ -186,7 +198,7 @@ export default function ReportsPage() {
       const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date);
       return dateB - dateA;
     });
-  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes, selectedIncomeCategories, selectedExpenseCategories]);
+  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes, selectedIncomeCategories, selectedExpenseCategories, employeesData]);
 
   const reportSummary = useMemo(() => {
     const summary: Record<string, number> = {};
@@ -277,7 +289,7 @@ export default function ReportsPage() {
     doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
   };
 
-  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading;
+  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading || employeesLoading;
   
   const isEndDateBeforeStartDate = useMemo(() => {
     if (startDate && endDate) {

@@ -10,17 +10,23 @@ import { useUser, useFirestore } from '@/firebase';
 import { collection, writeBatch, getDocs, doc } from 'firebase/firestore';
 import { Download, Upload, Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useIsGlobalAdmin } from '@/firebase/auth/use-is-global-admin';
 
 const collectionsToBackup = [
   'income',
   'expenses',
-  'bankAccounts',
-  'bankTransactions',
-  'liabilities',
   'donations',
-  'students',
+  'donors',
+  'salary',
+  'employees',
   'studentFees',
-  'feeStructure',
+  'students',
+  'bankTransactions',
+  'bankAccounts',
+  'liabilities',
+  'liabilityPayments',
+  'ledger',
+  'categories',
 ];
 
 export default function BackupRestorePage() {
@@ -31,6 +37,7 @@ export default function BackupRestorePage() {
   const [isRestoring, setIsRestoring] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [fileToRestore, setFileToRestore] = useState<File | null>(null);
+  const isGlobalAdmin = useIsGlobalAdmin();
 
   const handleBackup = async () => {
     if (!firestore || !userData?.organizationId) {
@@ -125,6 +132,14 @@ export default function BackupRestorePage() {
     reader.readAsText(fileToRestore);
   };
 
+  if (!isGlobalAdmin) {
+    return (
+      <PageHeader
+        title="Access Denied"
+        description="You do not have permission to view this page."
+      />
+    );
+  }
 
   return (
     <>
