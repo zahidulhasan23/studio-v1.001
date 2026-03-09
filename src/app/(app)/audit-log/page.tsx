@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -123,7 +122,7 @@ export default function AuditLogPage() {
           firestore,
           path,
           'AuditLog',
-          log,
+          { ...log, name: log.details },
           user.uid,
           userData.name || user.email || 'Global Admin'
         );
