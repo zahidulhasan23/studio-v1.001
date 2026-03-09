@@ -78,39 +78,41 @@ export default function BalanceSheetPage() {
     defaultValues: { amount: '' },
   });
 
+  const organizationId = userData?.organizationId;
+
   // Organization Data
   const orgRef = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return doc(firestore, 'organizations', userData.organizationId);
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return doc(firestore, 'organizations', organizationId);
+  }, [firestore, organizationId]);
 
   const { data: currentOrganization, isLoading: orgLoading } = useDoc<Organization>(orgRef);
 
   // Fetch Data
   const bankQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`));
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return query(collection(firestore, `organizations/${organizationId}/bankAccounts`));
+  }, [firestore, organizationId]);
 
   const liabilityQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/liabilities`));
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return query(collection(firestore, `organizations/${organizationId}/liabilities`));
+  }, [firestore, organizationId]);
 
   const incomeQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/income`));
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return query(collection(firestore, `organizations/${organizationId}/income`));
+  }, [firestore, organizationId]);
 
   const expenseQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return query(collection(firestore, `organizations/${organizationId}/expenses`));
+  }, [firestore, organizationId]);
 
   const bankTxQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/bankTransactions`));
-  }, [firestore, userData.organizationId]);
+    if (!firestore || !organizationId) return null;
+    return query(collection(firestore, `organizations/${organizationId}/bankTransactions`));
+  }, [firestore, organizationId]);
 
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
@@ -210,7 +212,8 @@ export default function BalanceSheetPage() {
     const feesByYear: Record<number, number> = {};
 
     validIncome.forEach(i => {
-        let cat = i.category || 'Other';
+        if (!i.category) return;
+        let cat = i.category;
         if (cat !== 'Student Fees' && i.donorId) {
             cat = 'Monthly Donation';
         }
@@ -272,17 +275,17 @@ export default function BalanceSheetPage() {
       toast({ variant: 'destructive', title: 'Permission Denied', description: 'You do not have permission to perform this action.' });
       return;
     }
-    if (!firestore || !userData?.organizationId) return;
+    if (!firestore || !organizationId) return;
     
     setIsSubmitting(true);
     
     try {
       if (stats.cashAcc) {
-        const docRef = doc(firestore, `organizations/${userData.organizationId}/bankAccounts`, stats.cashAcc.id);
+        const docRef = doc(firestore, `organizations/${organizationId}/bankAccounts`, stats.cashAcc.id);
         await updateDoc(docRef, { currentBalance: Number(values.amount) });
       } else {
-        await addDoc(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`), {
-          organizationId: userData.organizationId,
+        await addDoc(collection(firestore, `organizations/${organizationId}/bankAccounts`), {
+          organizationId: organizationId,
           accountName: 'Cash in Hand',
           bankName: 'Physical Cash',
           lastFourDigits: '0000',
