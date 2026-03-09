@@ -15,7 +15,7 @@ import {
 import { Loader2, Eye, ShieldAlert } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student } from '@/lib/types';
+import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -44,6 +44,8 @@ const toDate = (timestamp: any): Date | null => {
   // If all else fails
   return null;
 };
+
+const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
 
 const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc' | 'desc' = 'desc') => {
   const { userData } = useUser();
@@ -83,6 +85,11 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/donors`));
   }, [firestore, userData?.organizationId]);
+  
+  const employeesQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/employees`));
+  }, [firestore, userData?.organizationId]);
 
   const { data: incomeData, isLoading: incomeLoading } = useCollection<Income>(incomeQuery);
   const { data: expenseData, isLoading: expenseLoading } = useCollection<Expense>(expenseQuery);
@@ -91,10 +98,11 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
   const { data: liabilitiesData, isLoading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
   const { data: liabilityPaymentsData, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(liabilityPaymentsQuery);
   const { data: donorsData, isLoading: donorsLoading } = useCollection<Student>(donorsQuery);
+  const { data: employeesData, isLoading: employeesLoading } = useCollection<Employee>(employeesQuery);
 
   const ledgerData = useMemo(() => {
-    const isLoading = incomeLoading || expenseLoading || bankTxLoading || bankLoading || liabilitiesLoading || paymentsLoading || donorsLoading;
-    if (isLoading || !bankData || !incomeData || !expenseData || !bankTxData || !liabilitiesData || !liabilityPaymentsData || !donorsData) {
+    const isLoading = incomeLoading || expenseLoading || bankTxLoading || bankLoading || liabilitiesLoading || paymentsLoading || donorsLoading || employeesLoading;
+    if (isLoading || !bankData || !incomeData || !expenseData || !bankTxData || !liabilitiesData || !liabilityPaymentsData || !donorsData || !employeesData) {
       return { transactions: [], isLoading: true };
     }
 
@@ -104,7 +112,9 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
     const filteredLiabilities = liabilitiesData.filter(t => !t.isTrashed);
     const filteredLiabilityPayments = liabilityPaymentsData.filter(t => !t.isTrashed);
     const filteredDonors = donorsData.filter(d => !d.isTrashed);
+    const filteredEmployees = employeesData.filter(e => !e.isTrashed);
     const donorMap = new Map(filteredDonors.map(d => [d.id, d]));
+    const employeeMap = new Map(filteredEmployees.map(e => [e.id, e]));
 
     const cashAcc = bankData.find(b => b.accountName.toLowerCase().includes('cash') || b.bankName.toLowerCase().includes('physical'));
     const liabilitiesById = new Map(filteredLiabilities.map(l => [l.id, l]));
@@ -143,8 +153,18 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
         if (!date) return null;
 
         let category = t.category || 'Other';
+        let description = t.description;
         if (t.employeeId) {
           category = 'Monthly Salary';
+          const employee = employeeMap.get(t.employeeId);
+          const monthMatch = t.description.match(monthYearRegex);
+          
+          if (employee) {
+            description = employee.name;
+            if (monthMatch) {
+                description += ` (${monthMatch[1]}-${monthMatch[2].slice(-2)})`;
+            }
+          }
         }
 
         return { 
@@ -152,6 +172,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
           transactionType: 'Expense' as const, 
           date, 
           category, 
+          description, 
           link: `/expenses?txId=${t.id}` 
         };
       }),
@@ -253,7 +274,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 
     return { transactions: finalTransactions, isLoading: false };
 
-  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, donorsData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, donorsLoading, startDate, endDate, sortOrder]);
+  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, donorsData, employeesData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, donorsLoading, employeesLoading, startDate, endDate, sortOrder]);
 
   return ledgerData;
 };

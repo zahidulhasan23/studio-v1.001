@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, useMemo, useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
@@ -94,7 +94,7 @@ const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d
 
 const employeeFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
-  fatherName: z.string().optional(),
+  position: z.string().optional(),
   phone: z.string().optional(),
   monthlySalary: z.string().refine((val) => !isNaN(Number(val)) && numberRegex.test(val), {
     message: 'Amount must be a whole number.',
@@ -106,9 +106,8 @@ const employeeFormSchema = z.object({
 type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 
 const paymentFormSchema = z.object({
-  amount: z.string().refine((val) => !isNaN(Number(val)) &&  numberRegex.test(val) && Number(val) > 0, {
-    message: 'Amount must be a positive whole number.',
-  }),
+  amount: z.string(),
+  bonus: z.string().optional(),
   date: z.string(),
   proofUrl: z.string().url('Invalid URL format.').optional().or(z.literal('')),
   description: z.string(),
@@ -120,6 +119,59 @@ const months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
+
+function PaymentForm({ form, onSubmit, isLoading }: { form: any, onSubmit: (values: PaymentFormValues) => void, isLoading: boolean }) {
+  const bonusValue = useWatch({ control: form.control, name: 'bonus' });
+  const monthlySalary = form.getValues('amount');
+
+  const totalAmount = useMemo(() => {
+    const salary = Number(monthlySalary) || 0;
+    const bonus = Number(bonusValue) || 0;
+    return salary + bonus;
+  }, [monthlySalary, bonusValue]);
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+            <FormField control={form.control} name="amount" render={({ field }) => (
+                <FormItem>
+                <FormLabel>Monthly Salary</FormLabel>
+                <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">BDT</span>
+                    <FormControl><Input type="number" readOnly className="bg-muted/50 pl-12" placeholder="0" {...field} /></FormControl>
+                </div>
+                <FormMessage />
+                </FormItem>
+            )} />
+            <FormField control={form.control} name="bonus" render={({ field }) => (
+                <FormItem>
+                <FormLabel>Bonus</FormLabel>
+                 <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">BDT</span>
+                    <FormControl><Input type="number" step="1" className="pl-12" placeholder="0" {...field} /></FormControl>
+                </div>
+                <FormMessage />
+                </FormItem>
+            )} />
+        </div>
+
+        <div className="font-bold text-lg text-right">Total: <span className="text-primary">{formatCurrency(totalAmount)}</span></div>
+
+        <FormField control={form.control} name="date" render={({ field }) => (
+            <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Monthly salary" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="proofUrl" render={({ field }) => (
+          <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <DialogFooter><Button type="submit" disabled={isLoading}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Save Monthly Salary'}</Button></DialogFooter>
+      </form>
+    </Form>
+  );
+}
 
 export default function MonthlySalariesPage() {
   const { userData, user, loading: isUserLoading } = useUser();
@@ -149,6 +201,7 @@ export default function MonthlySalariesPage() {
   const [monthFilter, setMonthFilter] = useState('All');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const userRole = userData?.role;
   const canAddEmployee = userRole === 'Admin' || userRole === 'Global Admin';
@@ -162,7 +215,7 @@ export default function MonthlySalariesPage() {
     resolver: zodResolver(employeeFormSchema),
     defaultValues: {
       name: '',
-      fatherName: '',
+      position: '',
       phone: '',
       monthlySalary: '',
       note: '',
@@ -174,6 +227,7 @@ export default function MonthlySalariesPage() {
     resolver: zodResolver(paymentFormSchema),
     defaultValues: {
       amount: '',
+      bonus: '0',
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
       description: '',
@@ -203,14 +257,14 @@ export default function MonthlySalariesPage() {
     if (!allEmployees) return [];
 
     const activeEmployeeKeys = new Set(
-      activeEmployees.map(d => `${d.name}|${d.fatherName || ''}`)
+      activeEmployees.map(d => `${d.name}|${d.position || ''}`)
     );
 
     const latestEmployeeRecords = new Map<string, Employee>();
     allEmployees
       .filter(d => d.type === 'Employee' && !d.isTrashed)
       .forEach(employee => {
-        const key = `${employee.name}|${employee.fatherName || ''}`;
+        const key = `${employee.name}|${employee.position || ''}`;
         const existing = latestEmployeeRecords.get(key);
         if (!existing || Math.max(...(employee.activeYears || [0])) > Math.max(...(existing.activeYears || [0]))) {
           latestEmployeeRecords.set(key, employee);
@@ -219,7 +273,7 @@ export default function MonthlySalariesPage() {
 
     const importable = [];
     for (const employee of latestEmployeeRecords.values()) {
-        const key = `${employee.name}|${employee.fatherName || ''}`;
+        const key = `${employee.name}|${employee.position || ''}`;
         if (!activeEmployeeKeys.has(key)) {
             importable.push(employee);
         }
@@ -291,7 +345,7 @@ export default function MonthlySalariesPage() {
   const handleOpenAddEmployee = () => {
     setDialogMode('add');
     setSelectedEmployee(null);
-    employeeForm.reset({ name: '', fatherName: '', phone: '', monthlySalary: '', note: '', status: 'Active' });
+    employeeForm.reset({ name: '', position: '', phone: '', monthlySalary: '', note: '', status: 'Active' });
     setIsEmployeeDialogOpen(true);
   };
 
@@ -300,7 +354,7 @@ export default function MonthlySalariesPage() {
     setSelectedEmployee(employee);
     employeeForm.reset({
       name: employee.name,
-      fatherName: employee.fatherName || '',
+      position: employee.position || '',
       phone: employee.phone || '',
       monthlySalary: Math.floor(employee.monthlySalary).toString(),
       note: employee.note || '',
@@ -485,6 +539,7 @@ export default function MonthlySalariesPage() {
     setSelectedMonthIndex(monthIndex);
     paymentForm.reset({
       amount: Math.floor(employee.monthlySalary || 0).toString(),
+      bonus: '0',
       date: new Date().toISOString().split('T')[0],
       proofUrl: '',
       description: '',
@@ -493,14 +548,18 @@ export default function MonthlySalariesPage() {
   };
 
   const openEditPayment = () => {
-    if (!viewingPayment) return;
+    if (!viewingPayment || !selectedEmployee) return;
     setPaymentDialogMode('edit');
     const dateStr = (viewingPayment.date as any).toDate
       ? (viewingPayment.date as any).toDate().toISOString().split('T')[0]
       : new Date(viewingPayment.date).toISOString().split('T')[0];
 
+    const salary = selectedEmployee.monthlySalary;
+    const bonus = viewingPayment.amount - salary;
+
     paymentForm.reset({
-      amount: Math.floor(viewingPayment.amount).toString(),
+      amount: Math.floor(salary).toString(),
+      bonus: Math.floor(bonus).toString(),
       date: dateStr,
       proofUrl: viewingPayment.proofUrl || '',
       description: viewingPayment.description,
@@ -509,7 +568,7 @@ export default function MonthlySalariesPage() {
     setIsPaymentDialogOpen(true);
   };
 
-  const onPaymentSubmit = (values: PaymentFormValues) => {
+  const onPaymentSubmit = async (values: PaymentFormValues) => {
     if (!firestore || !userData?.organizationId || !user || !selectedEmployee || selectedMonthIndex === null) return;
     if (paymentDialogMode === 'add' && !canAddPayment) {
         toast({ title: 'Unauthorized', description: "You don't have permission to add payments.", variant: 'destructive' });
@@ -519,9 +578,13 @@ export default function MonthlySalariesPage() {
         toast({ title: 'Unauthorized', description: "You don't have permission to edit payments.", variant: 'destructive' });
         return;
     }
+    
+    setIsSubmitting(true);
 
     const cashAccount = bankAccounts?.find(a => a.accountName.toLowerCase().includes('cash'));
-    const amountNum = Number(values.amount) || 0;
+    const salary = Number(values.amount) || 0;
+    const bonus = Number(values.bonus) || 0;
+    const totalAmount = salary + bonus;
 
     const monthYearStr = `(${months[selectedMonthIndex]} ${selectedYear})`;
     let description = values.description.trim();
@@ -534,7 +597,7 @@ export default function MonthlySalariesPage() {
     }
 
     const expenseData: any = {
-      amount: amountNum,
+      amount: totalAmount,
       date: Timestamp.fromDate(new Date(values.date)),
       description,
       category: 'Monthly Salary',
@@ -545,34 +608,36 @@ export default function MonthlySalariesPage() {
       proofUrl: values.proofUrl || '',
     };
 
-    if (paymentDialogMode === 'add') {
-      addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData)
-        .then((docRef) => {
-          recordAuditLog(firestore, userData.organizationId, {
+    try {
+        if (paymentDialogMode === 'add') {
+        const docRef = await addDoc(collection(firestore, `organizations/${userData.organizationId}/expenses`), expenseData);
+        await recordAuditLog(firestore, userData.organizationId, {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Create',
             entityType: 'Expense',
             entityId: docRef.id,
-            details: `Recorded monthly salary payment from ${selectedEmployee.name}: ${description} (${formatCurrency(amountNum)})`
-          });
-          toast({ title: 'Monthly salary recorded' });
-          setIsPaymentDialogOpen(false);
+            details: `Recorded monthly salary payment for ${selectedEmployee.name}: ${description} (${formatCurrency(totalAmount)})`
         });
-    } else if (viewingPayment) {
-      updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingPayment.id), expenseData)
-        .then(() => {
-          recordAuditLog(firestore, userData.organizationId, {
+        toast({ title: 'Monthly salary recorded' });
+        } else if (viewingPayment) {
+        await updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, viewingPayment.id), expenseData);
+        await recordAuditLog(firestore, userData.organizationId, {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Update',
             entityType: 'Expense',
             entityId: viewingPayment.id,
             details: `Updated monthly salary payment for ${selectedEmployee.name}: ${description}`
-          });
-          toast({ title: 'Monthly salary updated' });
-          setIsPaymentDialogOpen(false);
         });
+        toast({ title: 'Monthly salary updated' });
+        }
+        setIsPaymentDialogOpen(false);
+    } catch (err) {
+        console.error(err);
+        toast({ title: 'An error occurred', description: 'Could not save the payment.', variant: 'destructive' });
+    } finally {
+        setIsSubmitting(false);
     }
   };
   
@@ -673,6 +738,7 @@ export default function MonthlySalariesPage() {
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
                     <TableHead className="max-w-[100px]">Status</TableHead>
+                    <TableHead className="max-w-[150px]">Position</TableHead>
                     <TableHead className="max-w-[150px]">Phone</TableHead>
                     <TableHead className="text-right max-w-[100px]">Pledge</TableHead>
                     {months.map((m) => (
@@ -695,6 +761,7 @@ export default function MonthlySalariesPage() {
                           {row.employee.status}
                         </span>
                       </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">{row.employee.position || '-'}</TableCell>
                       <TableCell className="text-muted-foreground whitespace-nowrap">{row.employee.phone || '-'}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatCurrency(row.employee.monthlySalary)}</TableCell>
                       {row.months.map((payment: Expense | null, idx: number) => (
@@ -737,7 +804,7 @@ export default function MonthlySalariesPage() {
                   ))}
                   {salaryMatrix.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={17} className="text-center py-20 text-muted-foreground">
+                      <TableCell colSpan={18} className="text-center py-20 text-muted-foreground">
                         No {statusFilter.toLowerCase()} monthly employees found for {selectedYear}.
                       </TableCell>
                     </TableRow>
@@ -787,7 +854,7 @@ export default function MonthlySalariesPage() {
             {selectedEmployee && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
                     <div><strong>Status:</strong> <span className={`px-2 py-1 rounded-full text-xs font-semibold ${selectedEmployee.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>{selectedEmployee.status}</span></div>
-                    <div><strong>Father's Name:</strong> {selectedEmployee.fatherName || '-'}</div>
+                    <div><strong>Position:</strong> {selectedEmployee.position || '-'}</div>
                     <div><strong>Phone:</strong> {selectedEmployee.phone || '-'}</div>
                     <div><strong>Monthly Pledge:</strong> {formatCurrency(selectedEmployee.monthlySalary)}</div>
                     <div className="md:col-span-2"><strong>Note:</strong> {selectedEmployee.note || '-'}</div>
@@ -815,27 +882,7 @@ export default function MonthlySalariesPage() {
             <DialogTitle>{paymentDialogMode === 'add' ? 'Record' : 'Edit'} Monthly Salary</DialogTitle>
             <DialogDescription>{selectedEmployee?.name} - {months[selectedMonthIndex ?? 0]} {selectedYear}</DialogDescription>
           </DialogHeader>
-          <Form {...paymentForm}>
-            <form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4">
-                <FormField control={paymentForm.control} name="amount" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Amount</FormLabel>
-                    <FormControl><Input type="number" step="1" readOnly className="bg-muted/50" placeholder="0" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              <FormField control={paymentForm.control} name="date" render={({ field }) => (
-                  <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-              <FormField control={paymentForm.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Memo</FormLabel><FormControl><Input placeholder="e.g., Monthly salary" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={paymentForm.control} name="proofUrl" render={({ field }) => (
-                <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <DialogFooter><Button type="submit">Save Monthly Salary</Button></DialogFooter>
-            </form>
-          </Form>
+          <PaymentForm form={paymentForm} onSubmit={onPaymentSubmit} isLoading={isSubmitting} />
         </DialogContent>
       </Dialog>
 
@@ -851,8 +898,8 @@ export default function MonthlySalariesPage() {
                 <FormField control={employeeForm.control} name="name" render={({ field }) => (
                   <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                 <FormField control={employeeForm.control} name="fatherName" render={({ field }) => (
-                  <FormItem><FormLabel>Father's Name</FormLabel><FormControl><Input placeholder="e.g. Richard Roe" {...field} /></FormControl><FormMessage /></FormItem>
+                 <FormField control={employeeForm.control} name="position" render={({ field }) => (
+                  <FormItem><FormLabel>Position</FormLabel><FormControl><Input placeholder="e.g. Manager" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -907,7 +954,7 @@ export default function MonthlySalariesPage() {
             {availableToImport.map(employee => (
               <div key={employee.id} className="flex items-center space-x-3 p-2 rounded-md border text-sm">
                 <Checkbox id={employee.id} checked={selectedImportIds.includes(employee.id)} onCheckedChange={(checked) => setSelectedImportIds(prev => checked ? [...prev, employee.id] : prev.filter(id => id !== employee.id))} />
-                <label htmlFor={employee.id} className="flex-1 cursor-pointer"><strong>{employee.name}</strong><span className="text-muted-foreground text-xs ml-2">({employee.fatherName || 'N/A'})</span></label>
+                <label htmlFor={employee.id} className="flex-1 cursor-pointer"><strong>{employee.name}</strong><span className="text-muted-foreground text-xs ml-2">({employee.position || 'N/A'})</span></label>
               </div>
             ))}
             {availableToImport.length === 0 && (
