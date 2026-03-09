@@ -1,3 +1,4 @@
+export * from './app-context';
 export * from './client-provider';
 export * from './config';
 export * from './error-emitter';
@@ -11,3 +12,4 @@ export * from './auth/use-user';
 export * from './auth/use-is-global-admin';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
+export * from './use-firebase-app';

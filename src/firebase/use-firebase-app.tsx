@@ -1,12 +1,5 @@
 'use client';
 
-import { useContext } from 'react';
-import { FirebaseContext } from './provider';
+import { useApp } from './app-context';
 
-export const useFirebaseApp = () => {
-  const context = useContext(FirebaseContext);
-  if (context === undefined) {
-    throw new Error('useFirebaseApp must be used within a FirebaseProvider');
-  }
-  return context?.firebaseApp;
-};
+export const useFirebaseApp = useApp;

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useMemo, type ReactNode } from 'react';
-import { FirebaseProvider } from '@/firebase/provider';
-import { initializeFirebase } from '@/firebase';
+import { FirebaseAppProvider } from './app-context';
+import { initializeFirebase } from './initialize';
 
 interface FirebaseClientProviderProps {
   children: ReactNode;
@@ -15,12 +15,8 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   }, []); // Empty dependency array ensures this runs only once on mount
 
   return (
-    <FirebaseProvider
-      firebaseApp={firebaseServices.app}
-      auth={firebaseServices.auth}
-      firestore={firebaseServices.firestore}
-    >
+    <FirebaseAppProvider app={firebaseServices.app}>
       {children}
-    </FirebaseProvider>
+    </FirebaseAppProvider>
   );
 }

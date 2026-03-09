@@ -99,6 +99,8 @@ import {
     SelectTrigger,
     SelectValue,
   } from '@/components/ui/select';
+import { setUserRole } from '@/app/actions';
+import { ManageGlobalAdmins } from '@/components/manage-global-admins';
 
 const orgFormSchema = z.object({
   name: z.string().min(2, 'Organization name must be at least 2 characters.'),
@@ -433,15 +435,15 @@ export default function OrganizationManagementPage() {
   }, [userLoading, canAccess, router]);
 
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canAccess) return null;
     return collection(firestore, 'users');
-  }, [firestore]);
+  }, [firestore, canAccess]);
   const { data: users, isLoading: loadingUsers } = useCollection<UserProfile>(usersQuery);
 
   const orgsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canAccess) return null;
     return collection(firestore, 'organizations');
-  }, [firestore]);
+  }, [firestore, canAccess]);
   const { data: organizations, isLoading: loadingOrgs } = useCollection<Organization>(orgsQuery);
 
   const sortedOrganizations = useMemo(() => {
@@ -455,6 +457,7 @@ export default function OrganizationManagementPage() {
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
   const [pagesDialogOpen, setPagesDialogOpen] = useState(false);
   const [pagesDialogOrg, setPagesDialogOrg] = useState<Organization | null>(null);
+  const [isGlobalAdminsDialogOpen, setIsGlobalAdminsDialogOpen] = useState(false);
   
   const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
   const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
@@ -556,28 +559,12 @@ export default function OrganizationManagementPage() {
   };
 
   const handleRoleChange = async (userId: string, orgId: string, role: string) => {
-    if (!firestore) return;
-    const userRef = doc(firestore, 'users', userId);
-    const newRole = { organizationId: orgId, role: role };
-
-    const user = users?.find(u => u.id === userId);
-    if (!user) return;
-
-    let updatedRoles = user.organizationRoles ? [...user.organizationRoles] : [];
-    const existingRoleIndex = updatedRoles.findIndex(r => r.organizationId === orgI d);
-
-    if (existingRoleIndex > -1) {
-      if (role === 'none') {
-        updatedRoles.splice(existingRoleIndex, 1);
-      } else {
-        updatedRoles[existingRoleIndex] = newRole;
-      }
-    } else if (role !== 'none') {
-      updatedRoles.push(newRole);
+    const result = await setUserRole(userId, orgId, role);
+    if (result.success) {
+      toast({ title: 'Permissions Granted', description: 'User role has been successfully updated. Please refresh the page.' });
+    } else {
+      toast({ title: 'Error', description: result.error, variant: 'destructive' });
     }
-    
-    await updateDoc(userRef, { organizationRoles: updatedRoles });
-    toast({ title: 'User role updated successfully' });
   };
 
   const isLoading = userLoading || loadingUsers || loadingOrgs;
@@ -592,8 +579,17 @@ export default function OrganizationManagementPage() {
       <div className="space-y-6">
         <Card>
         <CardHeader>
-            <CardTitle>User Role Management</CardTitle>
-            <CardDescription>Assign and manage user roles for each organization.</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>User Role Management</CardTitle>
+              <CardDescription>Assign and manage user roles for each organization.</CardDescription>
+            </div>
+            {isGlobalAdmin && (
+              <Button onClick={() => setIsGlobalAdminsDialogOpen(true)} variant="outline">
+                Manage Global Admins
+              </Button>
+            )}
+          </div>
         </CardHeader>
           <CardContent className="pt-6">
             <Table>
@@ -746,6 +742,7 @@ export default function OrganizationManagementPage() {
 
       <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
       <ManageHeadingDialog isOpen={headingDialogOpen} onOpenChange={setHeadingDialogOpen} organization={headingDialogOrg} />
+      <ManageGlobalAdmins isOpen={isGlobalAdminsDialogOpen} onOpenChange={setIsGlobalAdminsDialogOpen} />
     </>
   );
 }
