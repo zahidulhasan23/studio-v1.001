@@ -66,6 +66,8 @@ export interface BankAccount {
   initialBalance: number;
   currentBalance: number;
   organizationId: string;
+  isTrashed?: boolean;
+  date?: Timestamp | Date | string;
 }
 
 export interface Income {
@@ -107,6 +109,7 @@ export interface Donor {
   type: 'Donor' | 'Student';
   activeYears?: number[];
   status?: 'Active' | 'Inactive';
+  isTrashed?: boolean;
 }
 
 export interface Employee {
@@ -120,6 +123,7 @@ export interface Employee {
     type: 'Employee';
     activeYears?: number[];
     status?: 'Active' | 'Inactive';
+    isTrashed?: boolean;
   }
 
 export interface Student extends Donor {
@@ -204,4 +208,5 @@ export interface Category {
   icon: string;
   organizationId: string;
   status?: 'Active' | 'Inactive';
+  isTrashed?: boolean;
 }

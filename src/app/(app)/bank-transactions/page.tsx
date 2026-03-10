@@ -394,9 +394,9 @@ export default function BankTransactionsPage() {
   const handleOpenEditTx = (tx: BankTransaction) => {
     setTxDialogMode('edit');
     setSelectedTx(tx);
-    const dateStr = (tx.date as any).toDate
+    const dateStr = (tx.date as any)?.toDate
       ? (tx.date as any).toDate().toISOString().split('T')[0]
-      : new Date(tx.date).toISOString().split('T')[0];
+      : new Date(tx.date as string | Date).toISOString().split('T')[0];
 
     txForm.reset({
       amount: tx.amount.toString(),
@@ -438,7 +438,7 @@ export default function BankTransactionsPage() {
                   <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
                   <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
                   {canManageAccounts && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any)?.toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as string | Date).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
                   )}
                 </div>
               </div>
@@ -460,7 +460,7 @@ export default function BankTransactionsPage() {
                 <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Account</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Proof</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {filteredTransactions.map(t => {
-                    const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+                    const dateObj = (t.date as any)?.toDate ? (t.date as any).toDate() : new Date(t.date as string | Date);
                     const acc = accounts?.find(a => a.id === t.bankAccountId);
                     return (
                       <TableRow key={t.id} className="text-sm">

@@ -47,7 +47,7 @@ const navItems = [
   ];
 
 export default function AppSidebar() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const router = useRouter();
   const { user, userData, loading: isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -343,7 +343,7 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.0.5 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.0.6 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
