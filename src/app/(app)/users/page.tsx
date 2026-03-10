@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCollection, useFirestore, useUser, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
@@ -128,7 +128,7 @@ export default function UsersPage() {
                 name: values.name,
                 email: values.email,
                 role: values.role,
-                avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${values.email}`,
+                avatarUrl: 'https://assets.dev.symmath.app/images/symbol.png',
                 organizationId: userData.organizationId,
                 organizationIds: [userData.organizationId],
             };
@@ -216,7 +216,7 @@ export default function UsersPage() {
                 <TableBody>
                     {users.map((u) => (
                     <TableRow key={u.id}>
-                        <TableCell><Avatar><AvatarImage src={u.avatarUrl} /><AvatarFallback><CircleUser /></AvatarFallback></Avatar></TableCell>
+                        <TableCell><Avatar><AvatarImage src="https://assets.dev.symmath.app/images/symbol.png" /><AvatarFallback><CircleUser /></AvatarFallback></Avatar></TableCell>
                         <TableCell className="font-medium">
                         {u.name}
                         {u.role === 'Global Admin' && <Badge variant="outline" className="ml-2">Global Admin</Badge>}
@@ -261,7 +261,7 @@ export default function UsersPage() {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input {...field} placeholder="e.g. John Doe" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -274,7 +274,7 @@ export default function UsersPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input type="email" {...field} disabled={dialogMode === 'edit'} />
+                      <Input type="email" {...field} disabled={dialogMode === 'edit'} placeholder="e.g. name@example.com" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -287,7 +287,7 @@ export default function UsersPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} placeholder={dialogMode === 'edit' ? 'Leave blank to keep current password' : ''} />
+                      <Input type="password" {...field} placeholder={dialogMode === 'edit' ? 'Leave blank to keep current password' : 'Required'} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -302,7 +302,7 @@ export default function UsersPage() {
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Select a role" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
