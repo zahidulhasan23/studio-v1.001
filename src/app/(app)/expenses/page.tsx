@@ -167,7 +167,8 @@ export default function ExpensesPage() {
 
   const filteredAndSortedExpenses = useMemo(() => {
     if (!expenses) return [];
-    let result = [...expenses];
+    const salaryRegex = /^(monthly\s)?salary$/i;
+    let result = expenses.filter(expense => !salaryRegex.test(expense.category.trim()));
     if (searchTerm) {
       const lowerSearch = searchTerm.toLowerCase();
       result = result.filter(t => t.description.toLowerCase().includes(lowerSearch) || t.category.toLowerCase().includes(lowerSearch));
@@ -385,7 +386,7 @@ export default function ExpensesPage() {
                 <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="category" render={({ field }) => (
-                <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.filter(c => (c.status || 'Active') === 'Active').map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
+                <FormItem><FormLabel>Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{categories?.filter(c => (c.status || 'Active') === 'Active' && c.name.trim().toLowerCase() !== 'monthly salary' && c.name.trim().toLowerCase() !== 'salary').map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></FormItem>
               )} />
               <FormField control={form.control} name="proofUrl" render={({ field }) => (
                 <FormItem><FormLabel>Proof URL</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl></FormItem>
