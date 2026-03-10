@@ -4,8 +4,6 @@ service cloud.firestore {
 
     // --- Helper Functions ---
 
-    // This function checks the separate, dedicated `globalAdmins` collection.
-    // This breaks the recursive loop that was causing the error.
     function isGlobalAdmin() {
       return request.auth != null && (
         request.auth.token.email == 'zahidulhasan23@gmail.com' ||
@@ -13,49 +11,43 @@ service cloud.firestore {
       );
     }
 
-    // A user is a member if they are a global admin or if their UID is in the org's members map.
-    function isMember(orgId) {
-      return request.auth != null && (
-        isGlobalAdmin() || (request.auth.uid in get(/databases/$(database)/documents/organizations/$(orgId)).data.members)
-      );
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Get a user's role for a specific org from the org's members map.
-    function getOrgRole(orgId) {
-        return get(/databases/$(database)/documents/organizations/$(orgId)).data.members[request.auth.uid];
+    function isMember(orgId) {
+      return request.auth != null && (isGlobalAdmin() || getUserData().organizationId == orgId);
+    }
+    
+    function getRole() {
+      return getUserData().role;
     }
 
     function isViewer(orgId) {
-      return getOrgRole(orgId) == 'Viewer';
+      return isMember(orgId) && (getRole() == 'Viewer' || getRole() == 'Contributor' || getRole() == 'Admin');
     }
 
     function isContributor(orgId) {
-      let role = getOrgRole(orgId);
-      return role == 'Contributor' || role == 'Admin';
+      return isMember(orgId) && (getRole() == 'Contributor' || getRole() == 'Admin');
     }
 
     function isAdmin(orgId) {
-      return getOrgRole(orgId) == 'Admin' || isGlobalAdmin();
+      return isMember(orgId) && (getRole() == 'Admin' || isGlobalAdmin());
     }
 
     // --- Collection Rules ---
 
-    // Users can manage their own profile. Global Admins can manage any profile.
     match /users/{userId} {
       allow read, write: if request.auth != null && (request.auth.uid == userId || isGlobalAdmin());
     }
 
-    // This collection determines who is a Global Admin.
-    // A user can check their own status, but only other admins can modify the list.
     match /globalAdmins/{userId} {
       allow get: if request.auth != null && request.auth.uid == userId;
       allow list, write: if isGlobalAdmin();
     }
 
     match /organizations/{orgId} {
-        // A user can read an organization's main document if they are a member.
         allow get: if isMember(orgId);
-        // Any authenticated user can list orgs to find the default one, which is required for new user sign-up.
         allow list: if request.auth != null;
         allow create: if isGlobalAdmin();
         allow update: if isAdmin(orgId);
