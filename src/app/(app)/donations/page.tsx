@@ -473,7 +473,7 @@ export default function MonthlyDonationsPage() {
     setPaymentDialogMode('edit');
     const dateStr = (viewingPayment.date as any).toDate
       ? (viewingPayment.date as any).toDate().toISOString().split('T')[0]
-      : new Date(viewingPayment.date).toISOString().split('T')[0];
+      : new Date(viewingPayment.date as string | Date).toISOString().split('T')[0];
 
     paymentForm.reset({
       amount: Math.floor(viewingPayment.amount).toString(),
@@ -729,7 +729,7 @@ export default function MonthlyDonationsPage() {
               <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Amount</span><span className="font-bold text-primary">{formatCurrency(viewingPayment.amount)}</span></div>
               <div className="flex justify-between border-b pb-2">
                 <span className="text-muted-foreground">Paid On</span>
-                <span className="font-medium">{formatDate((viewingPayment.date as any).toDate ? (viewingPayment.date as any).toDate() : new Date(viewingPayment.date))}</span>
+                <span className="font-medium">{formatDate((viewingPayment.date as any).toDate ? (viewingPayment.date as any).toDate() : new Date(viewingPayment.date as string | Date))}</span>
               </div>
               <div className="space-y-1"><span className="text-muted-foreground text-xs uppercase font-semibold">Memo</span><p className="bg-muted/50 p-2 rounded-md">{viewingPayment.description}</p></div>
               {viewingPayment.proofUrl && (

@@ -181,7 +181,7 @@ export interface AuditLog {
   userId: string;
   userName: string;
   action: 'Create' | 'Update' | 'Delete' | 'Restore';
-  entityType: 'Income' | 'Expense' | 'Donor' | 'Student' | 'BankTransaction' | 'BankAccount' | 'Liability' | 'LiabilityPayment';
+  entityType: 'Income' | 'Expense' | 'Donor' | 'Student' | 'BankTransaction' | 'BankAccount' | 'Liability' | 'LiabilityPayment' | 'Monthly Donor' | 'Monthly Donation';
   entityId: string;
   details: string;
   timestamp: Timestamp | Date | string;
