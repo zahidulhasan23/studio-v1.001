@@ -27,6 +27,7 @@ import {
   Paintbrush,
   X,
   ShieldAlert,
+  Edit,
 } from 'lucide-react';
 import {
   Dialog,
@@ -61,6 +62,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const customPaletteFormSchema = z.object({
+  id: z.string().optional(),
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   background: z.string().startsWith('#', 'Must be a hex color'),
   card: z.string().startsWith('#', 'Must be a hex color'),
@@ -133,6 +135,8 @@ export default function SettingsPage() {
   const { toast } = useToast();
 
   const [customPaletteDialogOpen, setCustomPaletteDialogOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
   const paletteForm = useForm<CustomPaletteFormValues>({
     resolver: zodResolver(customPaletteFormSchema),
     defaultValues: { name: '', background: '#ffffff', card: '#ffffff', primary: '#1a4d2e' },
@@ -189,25 +193,33 @@ export default function SettingsPage() {
     });
   };
 
-  const handleAddCustomPalette = (values: CustomPaletteFormValues) => {
+  const handleSaveCustomPalette = (values: CustomPaletteFormValues) => {
     if (!firestore || !user) return;
     const userRef = doc(firestore, 'users', user.uid);
-    const newPalette: CustomPalette = {
-      id: `custom-${Date.now()}`,
-      ...values,
-    };
-    
     const existingPalettes = userData?.appearance?.customPalettes || [];
+    
+    let newPalettes;
+    let newPaletteId = values.id;
+
+    if (isEditing) {
+      // Update existing palette
+      newPalettes = existingPalettes.map(p => p.id === values.id ? { ...p, ...values } : p);
+    } else {
+      // Add new palette
+      newPaletteId = `custom-${Date.now()}`;
+      const newPalette: CustomPalette = { ...values, id: newPaletteId };
+      newPalettes = [...existingPalettes, newPalette];
+    }
+
     const newAppearance = {
       ...userData?.appearance,
-      customPalettes: [...existingPalettes, newPalette],
-      color: newPalette.id,
+      customPalettes: newPalettes,
+      color: newPaletteId, // Automatically switch to the new/edited palette
     };
 
     updateDoc(userRef, { appearance: newAppearance }).then(() => {
-      toast({ title: 'Palette Created' });
+      toast({ title: isEditing ? 'Palette Updated' : 'Palette Created' });
       setCustomPaletteDialogOpen(false);
-      paletteForm.reset();
     });
   };
 
@@ -225,6 +237,18 @@ export default function SettingsPage() {
     }).then(() => {
       toast({ title: 'Palette Removed' });
     });
+  };
+
+  const openCreatePaletteDialog = () => {
+    setIsEditing(false);
+    paletteForm.reset({ name: '', background: '#ffffff', card: '#f8f8f8', primary: '#1a4d2e' });
+    setCustomPaletteDialogOpen(true);
+  };
+
+  const openEditPaletteDialog = (palette: CustomPalette) => {
+    setIsEditing(true);
+    paletteForm.reset(palette);
+    setCustomPaletteDialogOpen(true);
   };
 
   const onPdfFontSubmit = (data: PdfFontFormValues) => {
@@ -369,7 +393,7 @@ export default function SettingsPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Paintbrush className="h-4 w-4" /> Your Custom Palettes</div>
-                <Button variant="outline" size="sm" onClick={() => setCustomPaletteDialogOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Create New</Button>
+                <Button variant="outline" size="sm" onClick={openCreatePaletteDialog}><PlusCircle className="mr-2 h-4 w-4" /> Create New</Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {userData?.appearance?.customPalettes?.map((p) => (
@@ -391,14 +415,25 @@ export default function SettingsPage() {
                       </div>
                       {userData?.appearance?.color === p.id && <Check className="absolute top-2 right-2 h-4 w-4 text-primary" />}
                     </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteCustomPalette(p.id); }}
-                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-md hover:scale-110"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                    <div className="absolute -top-2 -right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                            onClick={(e) => { e.stopPropagation(); openEditPaletteDialog(p); }}
+                            className="h-6 w-6 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-md hover:scale-110"
+                        >
+                            <Edit className="h-3 w-3" />
+                        </button>
+                        <button
+                            onClick={(e) => { e.stopPropagation(); handleDeleteCustomPalette(p.id); }}
+                            className="h-6 w-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-md hover:scale-110"
+                        >
+                            <X className="h-3 w-3" />
+                        </button>
+                    </div>
                   </div>
                 ))}
+                 {userData?.appearance?.customPalettes?.length === 0 && (
+                    <p className="text-sm text-muted-foreground italic col-span-full">You haven&apos;t created any custom palettes yet.</p>
+                )}
               </div>
             </div>
           </CardContent>
@@ -468,11 +503,11 @@ export default function SettingsPage() {
       <Dialog open={customPaletteDialogOpen} onOpenChange={setCustomPaletteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Custom Palette</DialogTitle>
-            <DialogDescription>Define your own 3-color environment.</DialogDescription>
+            <DialogTitle>{isEditing ? 'Edit Custom Palette' : 'Create Custom Palette'}</DialogTitle>
+            <DialogDescription>{isEditing ? 'Modify your personalized color scheme.' : 'Define your own 3-color environment.'}</DialogDescription>
           </DialogHeader>
           <Form {...paletteForm}>
-            <form onSubmit={paletteForm.handleSubmit(handleAddCustomPalette)} className="space-y-4">
+            <form onSubmit={paletteForm.handleSubmit(handleSaveCustomPalette)} className="space-y-4">
               <FormField control={paletteForm.control} name="name" render={({ field }) => (
                 <FormItem><FormLabel>Palette Name</FormLabel><FormControl><Input placeholder="e.g. My Brand Colors" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
@@ -487,7 +522,7 @@ export default function SettingsPage() {
                   <FormItem><FormLabel>Primary</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="color" className="w-12 h-10 p-1 cursor-pointer" {...field} /><Input className="flex-1 font-mono text-xs uppercase" maxLength={7} {...field} /></div></FormControl></FormItem>
                 )} />
               </div>
-              <DialogFooter><Button type="submit">Create Palette</Button></DialogFooter>
+              <DialogFooter><Button type="submit">{isEditing ? 'Save Changes' : 'Create Palette'}</Button></DialogFooter>
             </form>
           </Form>
         </DialogContent>

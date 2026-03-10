@@ -9,9 +9,11 @@ type Palette = {
   card: string;
   primary: string;
   primaryForeground: string;
+  foreground: string;
+  mutedForeground: string;
 };
 
-const presetPalettes: Record<string, Palette> = {
+const presetPalettes: Record<string, Omit<Palette, 'foreground' | 'mutedForeground'> & { foreground?: string, mutedForeground?: string }> = {
   green: { background: '145 23% 94%', card: '0 0% 100%', primary: '145 52% 25%', primaryForeground: '145 25% 95%' },
   blue: { background: '210 40% 96%', card: '0 0% 100%', primary: '221 83% 53%', primaryForeground: '210 40% 98%' },
   purple: { background: '262 30% 96%', card: '0 0% 100%', primary: '262 83% 58%', primaryForeground: '262 30% 98%' },
@@ -63,56 +65,106 @@ const fontMap: Record<string, string> = {
   lora: "'Lora', serif",
 };
 
+// This function generates full palettes with foreground colors based on background lightness.
+const finalPalettes: Record<string, Palette> = Object.entries(presetPalettes).reduce((acc, [name, palette]) => {
+  const bgParts = palette.background.split(' ');
+  const hue = bgParts[0];
+  const lightness = parseInt(bgParts[2]);
+
+  if (lightness > 50) { // Light theme
+    acc[name] = {
+      ...palette,
+      foreground: `224 71% 4%`,
+      mutedForeground: `145 15% 55%`,
+    };
+  } else { // Dark theme
+    acc[name] = {
+      ...palette,
+      foreground: `210 40% 98%`,
+      mutedForeground: `215 20% 65%`,
+    };
+  }
+  return acc;
+}, {} as Record<string, Palette>);
+
+
 export function ThemeManager() {
   const { userData } = useUser();
 
-  const activePalette = useMemo(() => {
+  const activePalette = useMemo((): Palette | null => {
     if (!userData?.appearance?.color) return null;
+    
     const colorId = userData.appearance.color;
     const custom = userData.appearance.customPalettes?.find(p => p.id === colorId);
+
     if (custom) {
+      const backgroundHsl = hexToHslString(custom.background);
+      const bgParts = backgroundHsl.split(' ');
+      const lightness = parseInt(bgParts[2]);
+
+      let foreground: string;
+      let mutedForeground: string;
+
+      if (lightness > 50) { // Light theme
+        foreground = `224 71% 4%`;
+        mutedForeground = `145 15% 55%`;
+      } else { // Dark theme
+        foreground = `210 40% 98%`;
+        mutedForeground = `215 20% 65%`;
+      }
+
       return {
-        background: hexToHslString(custom.background),
+        background: backgroundHsl,
         card: hexToHslString(custom.card),
         primary: hexToHslString(custom.primary),
-        primaryForeground: getContrastColorHsl(custom.primary)
+        primaryForeground: getContrastColorHsl(custom.primary),
+        foreground,
+        mutedForeground,
       };
     }
-    return presetPalettes[colorId] || null;
+    
+    return finalPalettes[colorId] || null;
   }, [userData?.appearance?.color, userData?.appearance?.customPalettes]);
 
   useEffect(() => {
     if (!userData?.appearance) return;
+
     const { font } = userData.appearance;
     const root = document.documentElement;
+
     if (font && fontMap[font]) {
       root.style.setProperty('--font-body', fontMap[font]);
       root.style.setProperty('--font-headline', fontMap[font]);
     }
+
     if (activePalette) {
       root.style.setProperty('--background', activePalette.background);
       root.style.setProperty('--card', activePalette.card);
       root.style.setProperty('--popover', activePalette.card);
       root.style.setProperty('--primary', activePalette.primary);
       root.style.setProperty('--ring', activePalette.primary);
-      root.style.setProperty('--chart-1', activePalette.primary);
+
+      // Apply dynamic foreground colors
+      root.style.setProperty('--foreground', activePalette.foreground);
+      root.style.setProperty('--card-foreground', activePalette.foreground);
+      root.style.setProperty('--popover-foreground', activePalette.foreground);
+      root.style.setProperty('--muted-foreground', activePalette.mutedForeground);
+      
+      // Sidebar colors
       root.style.setProperty('--sidebar-background', activePalette.primary);
       root.style.setProperty('--sidebar-foreground', activePalette.primaryForeground);
       root.style.setProperty('--sidebar-primary', activePalette.primaryForeground);
       root.style.setProperty('--sidebar-primary-foreground', activePalette.primary);
       root.style.setProperty('--sidebar-ring', activePalette.primaryForeground);
-      const parts = activePalette.background.split(' ');
-      const lightness = parseInt(parts[2].replace('%', ''));
-      if (lightness < 50) {
-        root.style.setProperty('--foreground', '210 40% 98%');
-        root.style.setProperty('--card-foreground', '210 40% 98%');
-        root.style.setProperty('--muted-foreground', '215 20% 65%');
+
+      // Derive border and input from background
+      const bgParts = activePalette.background.split(' ');
+      const lightness = parseInt(bgParts[2]);
+
+      if (lightness < 50) { // Dark mode
         root.style.setProperty('--border', '217 32% 17%');
         root.style.setProperty('--input', '217 32% 17%');
-      } else {
-        root.style.setProperty('--foreground', '224 71% 4%');
-        root.style.setProperty('--card-foreground', '224 71% 4%');
-        root.style.setProperty('--muted-foreground', '145 15% 55%');
+      } else { // Light mode
         root.style.setProperty('--border', '145 20% 80%');
         root.style.setProperty('--input', '145 20% 86%');
       }
