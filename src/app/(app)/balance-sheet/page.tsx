@@ -219,7 +219,7 @@ export default function BalanceSheetPage() {
         }
         incomeByCat[cat] = (incomeByCat[cat] || 0) + i.amount;
 
-        const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date);
+        const date = (i.date as any)?.toDate ? (i.date as any).toDate() : new Date(i.date as string | Date);
         const year = date.getFullYear();
 
         if (cat === 'Monthly Donation') {

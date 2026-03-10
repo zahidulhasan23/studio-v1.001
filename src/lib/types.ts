@@ -79,6 +79,7 @@ export interface Income {
   donorId?: string;
   bankAccountId: string;
   proofUrl?: string;
+  isTrashed?: boolean;
 }
 
 export interface Expense {
@@ -92,6 +93,7 @@ export interface Expense {
   employeeId?: string;
   bankAccountId: string;
   proofUrl?: string;
+  isTrashed?: boolean;
 }
 
 export interface Donor {
@@ -138,6 +140,7 @@ export interface Liability {
   organizationId: string;
   userId: string;
   proofUrl?: string;
+  isTrashed?: boolean;
 }
 
 export interface LiabilityPayment {
@@ -153,6 +156,7 @@ export interface LiabilityPayment {
   bankAccountId?: string; // Made optional
   proofUrl?: string;
   userId: string;
+  isTrashed?: boolean;
 }
 
 export interface BankTransaction {
@@ -165,6 +169,7 @@ export interface BankTransaction {
   organizationId: string;
   userId: string;
   proofUrl?: string;
+  isTrashed?: boolean;
 }
 
 export interface AuditLog {
