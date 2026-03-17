@@ -56,13 +56,13 @@ service cloud.firestore {
 
     match /organizations/{orgId}/{collection}/{docId} {
       allow read: if isMember(orgId);
-      allow create: if isContributor(orgId);
+      allow create: if isContributor(orgId) || isAdmin(orgId);
       allow update, delete: if isAdmin(orgId);
     }
 
     match /organizations/{orgId}/liabilities/{liabilityId}/payments/{paymentId} {
         allow read: if isMember(orgId);
-        allow create: if isContributor(orgId);
+        allow create: if isContributor(orgId) || isAdmin(orgId);
         allow update, delete: if isAdmin(orgId);
     }
 
