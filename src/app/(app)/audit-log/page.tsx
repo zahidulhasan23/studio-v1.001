@@ -177,12 +177,12 @@ export default function AuditLogPage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto border-t">
+            <div className="relative h-[calc(100vh-19rem-5px)] overflow-auto border-t">
               {loading ? (
                 <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
               ) : (
                 <Table className="text-xs">
-                  <TableHeader>
+                  <TableHeader className="sticky top-0 bg-background">
                     <TableRow className="bg-muted/30">
                       <TableHead className="w-[50px] px-4">
                         <Checkbox 
