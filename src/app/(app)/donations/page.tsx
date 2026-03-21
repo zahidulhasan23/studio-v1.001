@@ -101,6 +101,8 @@ const donorFormSchema = z.object({
   }),
   note: z.string().optional(),
   status: z.enum(['Active', 'Inactive']),
+  isCommitteeMember: z.boolean().default(false),
+  committeePosition: z.string().optional(),
 });
 
 type DonorFormValues = z.infer<typeof donorFormSchema>;
@@ -164,6 +166,8 @@ export default function MonthlyDonationsPage() {
       monthlyAmount: '',
       note: '',
       status: 'Active',
+      isCommitteeMember: false,
+      committeePosition: '',
     },
   });
 
@@ -288,7 +292,7 @@ export default function MonthlyDonationsPage() {
   const handleOpenAddDonor = () => {
     setDialogMode('add');
     setSelectedDonor(null);
-    donorForm.reset({ name: '', fatherName: '', phone: '', monthlyAmount: '', note: '', status: 'Active' });
+    donorForm.reset({ name: '', fatherName: '', phone: '', monthlyAmount: '', note: '', status: 'Active', isCommitteeMember: false, committeePosition: '' });
     setIsDonorDialogOpen(true);
   };
 
@@ -302,6 +306,8 @@ export default function MonthlyDonationsPage() {
       monthlyAmount: Math.floor(donor.monthlyAmount).toString(),
       note: donor.note || '',
       status: donor.status || 'Active',
+      isCommitteeMember: donor.isCommitteeMember || false,
+      committeePosition: donor.committeePosition || '',
     });
     setIsDonorDetailsOpen(false);
     setIsDonorDialogOpen(true);
@@ -554,6 +560,8 @@ export default function MonthlyDonationsPage() {
 
   const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
+  const isCommitteeMember = donorForm.watch('isCommitteeMember');
+
   return (
     <div className="flex flex-col gap-4 w-full min-w-0">
       <PageHeader title="Monthly Donations" description="Track recurring donations by year.">
@@ -656,6 +664,11 @@ export default function MonthlyDonationsPage() {
                       <TableCell className="font-semibold py-3 whitespace-nowrap">
                         <button onClick={() => {setSelectedDonor(row.donor); setIsDonorDetailsOpen(true);}} className="hover:underline text-left">
                           {row.donor.name}
+                          {row.donor.isCommitteeMember && (
+                            <span className="ml-1 text-xs text-muted-foreground">
+                              ({row.donor.committeePosition})
+                            </span>
+                          )}
                         </button>
                       </TableCell>
                       <TableCell>
@@ -831,6 +844,19 @@ export default function MonthlyDonationsPage() {
                   <FormItem><FormLabel>Monthly Pledge</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
+              <FormField control={donorForm.control} name="isCommitteeMember" render={({ field }) => (
+                <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4 shadow">
+                  <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>Committee Member</FormLabel>
+                  </div>
+                </FormItem>
+              )} />
+              {isCommitteeMember && (
+                <FormField control={donorForm.control} name="committeePosition" render={({ field }) => (
+                  <FormItem><FormLabel>Position</FormLabel><FormControl><Input placeholder="e.g. President" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+              )}
                <FormField
                 control={donorForm.control}
                 name="status"
