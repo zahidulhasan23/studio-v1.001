@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -25,9 +24,8 @@ import type { Organization } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { UploadFileDialog } from '@/components/UploadFileDialog';
 
-const navItems = [
+const navItems: ({href: string, icon: any, label: string, isDefault: boolean, mobileOnly?: boolean})[] = [
     { href: '/dashboard', icon: Home, label: 'Dashboard', isDefault: true },
     { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
     { href: '/expenses', icon: TrendingDown, label: 'Expenses', isDefault: false },
@@ -44,9 +42,9 @@ const navItems = [
     { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
     { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
     { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', isDefault: true },
-  ];
+];
 
-export default function AppSidebar() {
+export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: boolean) => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, userData, loading: isUserLoading } = useUser();
@@ -54,21 +52,16 @@ export default function AppSidebar() {
   const { toast } = useToast();
   const { toggleSidebar, state } = useSidebar();
   const isCollapsed = state === 'collapsed';
-
   const [mounted, setMounted] = useState(false);
-  const [isUploadOpen, setUploadOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // CORRECTED AND SECURE: This query is now always constrained.
   const organizationsQuery = useMemoFirebase(() => {
     if (isUserLoading || !firestore || !userData || !userData.organizationIds || userData.organizationIds.length === 0) {
-      return null; // Do not query if user data or org IDs are not available.
+      return null;
     }
-    // Always use a constrained query. This is secure and efficient.
-    // Firestore validates this against the `get` rule for each document ID.
     return query(collection(firestore, 'organizations'), where(documentId(), 'in', userData.organizationIds));
   }, [firestore, userData, isUserLoading]);
 
@@ -107,7 +100,7 @@ export default function AppSidebar() {
         const orgName = sortedOrganizations?.find((o) => o.id === orgId)?.name || 'Selected';
         toast({ title: 'Organization Switched', description: `Switched to ${orgName}.` });
       })
-      .catch((serverError) => {
+      .catch(() => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: userDocRef.path,
           operation: 'update',
@@ -123,7 +116,6 @@ export default function AppSidebar() {
     const userRole = userData.role;
 
     return navItems.filter(item => {
-      // Role-based filtering
       if (item.href === '/upload-file' && userRole === 'Viewer') {
         return false;
       }
@@ -134,7 +126,6 @@ export default function AppSidebar() {
         return false;
       }
 
-      // Page activity filtering
       if (item.isDefault) {
         return true;
       }
@@ -185,7 +176,6 @@ export default function AppSidebar() {
   }, [pathname, filteredNavItems, userData]);
 
   return (
-    <>
     <Sidebar collapsible="icon" className="border-r">
       <Button
         variant="ghost"
@@ -242,7 +232,7 @@ export default function AppSidebar() {
                 filteredNavItems.map((item) => {
                   if (item.href === '/upload-file') {
                     return (
-                      <SidebarMenuItem key={item.label}>
+                      <SidebarMenuItem key={item.label} className="lg:hidden">
                         <SidebarMenuButton onClick={() => setUploadOpen(true)} tooltip={item.label}>
                           <item.icon className="h-4 w-4" />
                           <span className="group-data-[state=collapsed]:hidden font-medium">{item.label}</span>
@@ -343,11 +333,9 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.1.7 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.1.8 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
-    <UploadFileDialog open={isUploadOpen} onOpenChange={setUploadOpen} />
-    </>
   );
 }
