@@ -41,7 +41,6 @@ const navItems: ({href: string, icon: any, label: string, isDefault: boolean, mo
     { href: '/categories', icon: Shapes, label: 'Categories', isDefault: true },
     { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
     { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
-    { href: '/backup', icon: DatabaseBackup, label: 'Backup/Restore', isDefault: true },
 ];
 
 export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: boolean) => void }) {
@@ -120,9 +119,6 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
         return false;
       }
       if (item.href === '/audit-log' && userRole !== 'Global Admin') {
-        return false;
-      }
-      if (item.href === '/backup' && userRole !== 'Global Admin') {
         return false;
       }
 
@@ -333,7 +329,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.2.4 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.2.5 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

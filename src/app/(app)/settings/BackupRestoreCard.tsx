@@ -1,16 +1,16 @@
+
 'use client';
 
 import { useState } from 'react';
-import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useUser, useFirestore } from '@/firebase';
 import { collection, writeBatch, getDocs, doc } from 'firebase/firestore';
 import { Download, Upload, Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useIsGlobalAdmin } from '@/firebase/auth/use-is-global-admin';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const collectionsToBackup = [
   'income',
@@ -29,7 +29,7 @@ const collectionsToBackup = [
   'categories',
 ];
 
-export default function BackupRestorePage() {
+export function BackupRestoreCard() {
   const { userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -99,7 +99,7 @@ export default function BackupRestorePage() {
 
         for (const collectionName of collectionsToBackup) {
           const orgCollectionRef = collection(firestore, `organizations/${userData.organizationId}/${collectionName}`);
-          const querySnapshot = await getDocs(orgCollectionRef);
+          const querySnapshot = await getDocs(orgCollectionEef);
           querySnapshot.forEach(doc => {
             batch.delete(doc.ref);
           });
@@ -131,85 +131,76 @@ export default function BackupRestorePage() {
 
     reader.readAsText(fileToRestore);
   };
-
+  
   if (!isGlobalAdmin) {
-    return (
-      <PageHeader
-        title="Access Denied"
-        description="You do not have permission to view this page."
-      />
-    );
+    return null;
   }
 
   return (
-    <>
-      <PageHeader title="Backup & Restore" description="Download all your data for safekeeping or restore it from a backup file." />
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Create a Backup</CardTitle>
-            <CardDescription>Download a JSON file containing all your financial data.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-              This will download a single JSON file with all records from income, expenses, donations, bank accounts, and more.
-              Keep this file in a safe place.
-            </p>
-            <Button onClick={handleBackup} disabled={isLoading}>
-              {isLoading ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</>
-              ) : (
-                <><Download className="mr-2 h-4 w-4" /> Download Backup</>
-              )}
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Restore from Backup</CardTitle>
-            <CardDescription>Upload a JSON backup file to restore your data.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center p-4 mb-4 bg-destructive/10 border border-destructive/30 rounded-lg">
-                <AlertTriangle className="h-6 w-6 mr-3 text-destructive" />
-                <p className="text-sm text-destructive">
-                  <strong>Warning:</strong> Restoring from a backup will first <strong>delete all existing data</strong> and replace it with the data from the file. This action cannot be undone.
-                </p>
-            </div>
-
-            {!isConfirming ? (
-              <Label htmlFor="restore-file-input" className="w-full">
-                  <Button asChild className="w-full cursor-pointer">
-                    <span>
-                      <Upload className="mr-2 h-4 w-4" />
-                      Choose Backup File
-                    </span>
-                  </Button>
-                  <Input id="restore-file-input" type="file" accept=".json" onChange={handleFileChange} className="hidden" />
-              </Label>
+    <div className="grid gap-6 md:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Create a Backup</CardTitle>
+          <CardDescription>Download a JSON file containing all your financial data.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-4">
+            This will download a single JSON file with all records from income, expenses, donations, bank accounts, and more.
+            Keep this file in a safe place.
+          </p>
+          <Button onClick={handleBackup} disabled={isLoading}>
+            {isLoading ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</>
             ) : (
-              <div className="space-y-4">
-                <p className="text-sm font-medium">
-                  You are about to restore from: <span className="font-bold text-primary">{fileToRestore?.name}</span>
-                </p>
-                <p className="text-sm">Are you absolutely sure you want to proceed? All current data will be overwritten.</p>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => { setIsConfirming(false); setFileToRestore(null); }}>Cancel</Button>
-                  <Button variant="destructive" onClick={handleRestore} disabled={isRestoring}>
-                    {isRestoring ? (
-                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Restoring...</>
-                    ) : (
-                      'Yes, Overwrite and Restore'
-                    )}
-                  </Button>
-                </div>
-              </div>
+              <><Download className="mr-2 h-4 w-4" /> Download Backup</>
             )}
-          </CardContent>
-        </Card>
-      </div>
-    </>
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-destructive">
+        <CardHeader>
+          <CardTitle className="text-destructive">Restore from Backup</CardTitle>
+          <CardDescription>Upload a JSON backup file to restore your data.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center p-4 mb-4 bg-destructive/10 border border-destructive/30 rounded-lg">
+              <AlertTriangle className="h-6 w-6 mr-3 text-destructive" />
+              <p className="text-sm text-destructive">
+                <strong>Warning:</strong> Restoring from a backup will first <strong>delete all existing data</strong> and replace it with the data from the file. This action cannot be undone.
+              </p>
+          </div>
+
+          {!isConfirming ? (
+            <Label htmlFor="restore-file-input" className="w-full">
+                <Button asChild className="w-full cursor-pointer">
+                  <span>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Choose Backup File
+                  </span>
+                </Button>
+                <Input id="restore-file-input" type="file" accept=".json" onChange={handleFileChange} className="hidden" />
+            </Label>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm font-medium">
+                You are about to restore from: <span className="font-bold text-primary">{fileToRestore?.name}</span>
+              </p>
+              <p className="text-sm">Are you absolutely sure you want to proceed? All current data will be overwritten.</p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => { setIsConfirming(false); setFileToRestore(null); }}>Cancel</Button>
+                <Button variant="destructive" onClick={handleRestore} disabled={isRestoring}>
+                  {isRestoring ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Restoring...</>
+                  ) : (
+                    'Yes, Overwrite and Restore'
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

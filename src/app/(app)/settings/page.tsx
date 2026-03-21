@@ -60,6 +60,7 @@ import {
 import type { Organization, CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { BackupRestoreCard } from './BackupRestoreCard';
 
 const customPaletteFormSchema = z.object({
   id: z.string().optional(),
@@ -469,6 +470,8 @@ export default function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        <BackupRestoreCard />
 
         {isGlobalAdmin && (
           <div className="pt-10 border-t">
