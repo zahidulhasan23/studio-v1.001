@@ -137,7 +137,7 @@ export default function AuditLogPage() {
   };
 
   return (
-    <>
+    <div className="flex flex-col h-full">
       <PageHeader
         title="Audit Log"
         description="Chronological record of all system activities and modifications."
@@ -152,123 +152,121 @@ export default function AuditLogPage() {
         )}
       </PageHeader>
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader className="pb-4">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <History className="h-5 w-5 text-primary" />
-                  System Activity
-                </CardTitle>
-                <CardDescription>Track who changed what and when.</CardDescription>
-              </div>
-              <AuditLogFilters
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-                actionFilter={actionFilter}
-                setActionFilter={setActionFilter}
-                entityFilter={entityFilter}
-                setEntityFilter={setEntityFilter}
-                userFilter={userFilter}
-                setUserFilter={setUserFilter}
-                uniqueUsers={uniqueUsers}
-              />
+      <Card className="flex-1 flex flex-col mt-6">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <History className="h-5 w-5 text-primary" />
+                System Activity
+              </CardTitle>
+              <CardDescription>Track who changed what and when.</CardDescription>
             </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="relative h-[calc(100vh-19rem-5px)] overflow-auto border-t">
-              {loading ? (
-                <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-              ) : (
-                <Table className="text-xs">
-                  <TableHeader className="sticky top-0 bg-background">
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="w-[50px] px-4">
+            <AuditLogFilters
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              actionFilter={actionFilter}
+              setActionFilter={setActionFilter}
+              entityFilter={entityFilter}
+              setEntityFilter={setEntityFilter}
+              userFilter={userFilter}
+              setUserFilter={setUserFilter}
+              uniqueUsers={uniqueUsers}
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="flex-1 p-0">
+          <div className="relative h-full overflow-auto border-t">
+            {loading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
+            ) : (
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 bg-background">
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="w-[50px] px-4">
+                      <Checkbox 
+                        checked={searchedLogs.length > 0 && selectedIds.length === searchedLogs.length}
+                        onCheckedChange={handleSelectAll}
+                      />
+                    </TableHead>
+                    <TableHead className="w-[180px]">Timestamp</TableHead>
+                    <TableHead className="w-[150px]">User</TableHead>
+                    <TableHead className="w-[100px]">Action</TableHead>
+                    <TableHead className="w-[120px]">Entity</TableHead>
+                    <TableHead>Details</TableHead>
+                    <TableHead className="w-[50px] text-right px-4"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {searchedLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="px-4">
                         <Checkbox 
-                          checked={searchedLogs.length > 0 && selectedIds.length === searchedLogs.length}
-                          onCheckedChange={handleSelectAll}
+                          checked={selectedIds.includes(log.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedIds(prev => checked === true ? [...prev, log.id] : prev.filter(id => id !== log.id));
+                          }}
                         />
-                      </TableHead>
-                      <TableHead className="w-[180px]">Timestamp</TableHead>
-                      <TableHead className="w-[150px]">User</TableHead>
-                      <TableHead className="w-[100px]">Action</TableHead>
-                      <TableHead className="w-[120px]">Entity</TableHead>
-                      <TableHead>Details</TableHead>
-                      <TableHead className="w-[50px] text-right px-4"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {searchedLogs.map((log) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="px-4">
-                          <Checkbox 
-                            checked={selectedIds.includes(log.id)}
-                            onCheckedChange={(checked) => {
-                              setSelectedIds(prev => checked === true ? [...prev, log.id] : prev.filter(id => id !== log.id));
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell className="text-muted-foreground whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <CalendarClock className="h-3.5 w-3.5" />
-                            {formatDate(log.timestamp instanceof Timestamp ? log.timestamp.toDate() : new Date(log.timestamp))}
-                            <span className="text-[10px] ml-1 opacity-50">
-                              {(log.timestamp instanceof Timestamp ? log.timestamp.toDate() : new Date(log.timestamp)).toLocaleTimeString()}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-semibold">
-                          <div className="flex items-center gap-2">
-                            <UserCircle className="h-3.5 w-3.5 text-muted-foreground" />
-                            {log.userName}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ${
-                            log.action === 'Create' ? 'bg-green-100 text-green-700' :
-                            log.action === 'Update' ? 'bg-blue-100 text-blue-700' :
-                            log.action === 'Delete' ? 'bg-red-100 text-red-700' :
-                            'bg-orange-100 text-orange-700'
-                          }`}>
-                            {log.action}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {formatDate(log.timestamp instanceof Timestamp ? log.timestamp.toDate() : new Date(log.timestamp))}
+                          <span className="text-[10px] ml-1 opacity-50">
+                            {(log.timestamp instanceof Timestamp ? log.timestamp.toDate() : new Date(log.timestamp)).toLocaleTimeString()}
                           </span>
-                        </TableCell>
-                        <TableCell className="font-medium text-muted-foreground">
-                          {log.entityType}
-                        </TableCell>
-                        <TableCell className="max-w-[400px]">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="truncate">{log.details}</span>
-                            <span className="text-[9px] font-mono text-muted-foreground opacity-50">ID: {log.entityId}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right px-4">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-7 w-7 text-destructive"
-                              onClick={() => { setSelectedIds([log.id]); setIsDeleteDialogOpen(true); }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {searchedLogs.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-20 text-muted-foreground italic">
-                          No audit logs found matching your criteria.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-semibold">
+                        <div className="flex items-center gap-2">
+                          <UserCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                          {log.userName}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ${
+                          log.action === 'Create' ? 'bg-green-100 text-green-700' :
+                          log.action === 'Update' ? 'bg-blue-100 text-blue-700' :
+                          log.action === 'Delete' ? 'bg-red-100 text-red-700' :
+                          'bg-orange-100 text-orange-700'
+                        }`}>
+                          {log.action}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-medium text-muted-foreground">
+                        {log.entityType}
+                      </TableCell>
+                      <TableCell className="max-w-[400px]">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="truncate">{log.details}</span>
+                          <span className="text-[9px] font-mono text-muted-foreground opacity-50">ID: {log.entityId}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right px-4">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 text-destructive"
+                            onClick={() => { setSelectedIds([log.id]); setIsDeleteDialogOpen(true); }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {searchedLogs.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-20 text-muted-foreground italic">
+                        No audit logs found matching your criteria.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
@@ -284,6 +282,6 @@ export default function AuditLogPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }
