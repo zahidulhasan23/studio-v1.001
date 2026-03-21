@@ -45,6 +45,21 @@ import {
   X,
   ArrowUp,
   ArrowDown,
+  Trash2,
+  Pencil,
+  Leaf,
+  Briefcase,
+  HeartHandshake,
+  Book,
+  GraduationCap,
+  Utensils,
+  Car,
+  Shirt,
+  Gamepad,
+  Film,
+  Plane,
+  Gift,
+  ShoppingCart,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -83,8 +98,9 @@ import {
   deleteDoc, 
   doc, 
   writeBatch,
+  query,
 } from 'firebase/firestore';
-import type { Organization, UserProfile } from '@/lib/types';
+import type { Organization, UserProfile, Category } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -117,15 +133,22 @@ const headingFormSchema = z.object({
   lines: z.array(headingLineSchema),
 });
 
+const categoryFormSchema = z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters.'),
+    type: z.enum(['Income', 'Expense']),
+    icon: z.string().min(1, 'Please select an icon.'),
+    status: z.enum(['Active', 'Inactive']),
+  });
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
+type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
 const defaultPages = [
     { id: '/dashboard', label: 'Dashboard', icon: Home },
     { id: '/balance-sheet', label: 'Balance Sheet', icon: Sheet },
     { id: '/reports', label: 'Reports', icon: FileText },
     { id: '/reports/summary', label: 'Summary Report', icon: PieChart },
-    { id: '/categories', label: 'Categories', icon: Shapes },
     { id: '/upload-file', label: 'Upload File', icon: UploadCloud },
     { id: '/audit-log', label: 'Audit Log', icon: Shield },
 ];
@@ -140,6 +163,196 @@ const availablePages = [
     { id: '/liabilities', label: 'Liabilities', icon: ScrollText },
 ];
 
+const iconList = [
+    { name: 'Leaf', icon: Leaf },
+    { name: 'Briefcase', icon: Briefcase },
+    { name: 'HeartHandshake', icon: HeartHandshake },
+    { name: 'Book', icon: Book },
+    { name: 'GraduationCap', icon: GraduationCap },
+    { name: 'Utensils', icon: Utensils },
+    { name: 'Home', icon: Home },
+    { name: 'Car', icon: Car },
+    { name: 'Shirt', icon: Shirt },
+    { name: 'Gamepad', icon: Gamepad },
+    { name: 'Film', icon: Film },
+    { name: 'Plane', icon: Plane },
+    { name: 'Gift', icon: Gift },
+    { name: 'ShoppingCart', icon: ShoppingCart },
+  ];
+  
+  const iconMap: { [key: string]: React.ComponentType<{ className?: string }> } = {
+    Leaf, Briefcase, HeartHandshake, Book, GraduationCap, Utensils, Home, Car, Shirt, Gamepad, Film, Plane, Gift, ShoppingCart
+  };
+
+function ManageCategoriesDialog({
+  isOpen,
+  onOpenChange,
+  organization,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  organization: Organization | null;
+}) {
+    const { userData } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+  
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
+    const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  
+    const userRole = userData?.role;
+    const canAdd = userRole === 'Admin' || userRole === 'Global Admin';
+    const canEdit = userRole === 'Global Admin';
+    const canDelete = userRole === 'Global Admin';
+  
+    const form = useForm<CategoryFormValues>({
+      resolver: zodResolver(categoryFormSchema),
+      defaultValues: { name: '', type: 'Expense', icon: 'Leaf', status: 'Active' },
+    });
+  
+    const categoriesQuery = useMemoFirebase(() => {
+      if (!firestore || !organization) return null;
+      return query(collection(firestore, `organizations/${organization.id}/categories`));
+    }, [firestore, organization]);
+  
+    const { data: categories, isLoading: loading } = useCollection<Category>(categoriesQuery);
+  
+    const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
+    const handleDelete = async () => {
+      if (!canDelete) {
+          toast({ title: 'Permission Denied', description: 'You are not authorized to delete categories.', variant: 'destructive' });
+          return;
+      }
+      if (!firestore || !organization || !deleteTargetId) return;
+      const docRef = doc(firestore, `organizations/${organization.id}/categories`, deleteTargetId);
+      await deleteDoc(docRef);
+      toast({ title: 'Category deleted' });
+      setIsDeleteDialogOpen(false);
+    };
+  
+    const toggleStatus = async (category: Category) => {
+      if (!canEdit) {
+          toast({ title: 'Permission Denied', description: 'You are not authorized to edit categories.', variant: 'destructive' });
+          return;
+      }
+      if (!firestore || !organization) return;
+      const newStatus = (category.status || 'Active') === 'Active' ? 'Inactive' : 'Active';
+      const docRef = doc(firestore, `organizations/${organization.id}/categories`, category.id);
+      await updateDoc(docRef, { status: newStatus });
+      toast({ title: `Category status updated to ${newStatus}` });
+    };
+  
+    const onSubmit = async (values: CategoryFormValues) => {
+      if (!firestore || !organization) return;
+  
+      if (dialogMode === 'add' && !canAdd) {
+          toast({ title: 'Permission Denied', description: 'You are not authorized to add categories.', variant: 'destructive' });
+          return;
+      }
+      if (dialogMode === 'edit' && !canEdit) {
+          toast({ title: 'Permission Denied', description: 'You are not authorized to edit categories.', variant: 'destructive' });
+          return;
+      }
+  
+      const categoryData = { ...values, organizationId: organization.id };
+      if (dialogMode === 'add') {
+        await addDoc(collection(firestore, `organizations/${organization.id}/categories`), categoryData);
+        toast({ title: 'Category added' });
+      } else if (selectedCategory) {
+        await updateDoc(doc(firestore, `organizations/${organization.id}/categories`, selectedCategory.id), categoryData);
+        toast({ title: 'Category updated' });
+      }
+      setIsDialogOpen(false);
+    };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-4xl" hideCloseButton={true}>
+        <DialogHeader>
+            <div className="flex items-center justify-between">
+                <div>
+                    <DialogTitle>Manage Categories for {organization?.name}</DialogTitle>
+                    <DialogDescription>Organize your transactions.</DialogDescription>
+                </div>
+                {canAdd && <Button onClick={() => { setDialogMode('add'); setSelectedCategory(null); form.reset({ name: '', type: 'Expense', icon: 'Leaf', status: 'Active' }); setIsDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Category</Button>}
+            </div>
+        </DialogHeader>
+        {loading ? <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin h-8 w-8 text-primary"/></div> : 
+        <div className="grid gap-6 md:grid-cols-2 text-sm">
+            {['Income', 'Expense'].map(type => (
+            <Card key={type}>
+                <CardHeader><CardTitle>{type} Categories</CardTitle></CardHeader>
+                <CardContent>
+                <Table>
+                    <TableHeader><TableRow><TableHead>Icon</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow></TableHeader>
+                    <TableBody>
+                    {categories?.filter(c => c.type === type).map(c => {
+                        const Icon = iconMap[c.icon] || Leaf;
+                        const status = c.status || 'Active';
+                        return (
+                        <TableRow key={c.id}>
+                            <TableCell><div className="bg-accent p-2 rounded-md w-fit"><Icon className="h-4 w-4 text-primary" /></div></TableCell>
+                            <TableCell className="font-medium">{c.name}</TableCell>
+                            <TableCell><Badge variant={status === 'Active' ? 'default' : 'secondary'}>{status}</Badge></TableCell>
+                            <TableCell className="text-right">
+                            {(canEdit || canDelete) && <DropdownMenu>
+                                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                {canEdit && <DropdownMenuItem onClick={() => { setDialogMode('edit'); setSelectedCategory(c); form.reset({ name: c.name, type: c.type, icon: c.icon, status: c.status || 'Active' }); setIsDialogOpen(true); }}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                                {canEdit && <DropdownMenuItem onClick={() => toggleStatus(c)}>{status === 'Active' ? 'Set as Inactive' : 'Set as Active'}</DropdownMenuItem>}
+                                {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(c.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                                </DropdownMenuContent>
+                            </DropdownMenu>}
+                            </TableCell>
+                        </TableRow>
+                        );
+                    })}
+                    </TableBody>
+                </Table>
+                </CardContent>
+            </Card>
+            ))}
+        </div>}
+
+        {(canAdd || canEdit) && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{dialogMode === 'add' ? 'Add' : 'Edit'} Category</DialogTitle>
+                <DialogDescription>
+                {dialogMode === 'add'
+                    ? 'Add a new transaction category.'
+                    : 'Edit an existing transaction category.'}
+                </DialogDescription>
+            </DialogHeader>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="type" render={({ field }) => ( <FormItem><FormLabel>Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Income">Income</SelectItem><SelectItem value="Expense">Expense</SelectItem></SelectContent></Select></FormItem> )} />
+                <FormField control={form.control} name="status" render={({ field }) => ( <FormItem><FormLabel>Status</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Active">Active</SelectItem><SelectItem value="Inactive">Inactive</SelectItem></SelectContent></Select></FormItem> )} />
+                <FormField control={form.control} name="icon" render={({ field }) => ( <FormItem><FormLabel>Icon</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><div className="grid grid-cols-5 gap-2 p-2">{iconList.map(i => <SelectItem key={i.name} value={i.name}><i.icon className="h-4 w-4" /></SelectItem>)}</div></SelectContent></Select></FormItem> )} />
+                <DialogFooter><Button type="submit">Save</Button></DialogFooter>
+                </form>
+            </Form>
+            </DialogContent>
+        </Dialog>}
+
+        {canDelete && <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+            <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Confirm Deletion</AlertDialogTitle><AlertDialogDescription>Existing transactions using this category will remain, but the category itself will be removed.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction></AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>}
+        
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function ManageHeadingDialog({
   isOpen,
@@ -460,6 +673,9 @@ export default function OrganizationManagementPage() {
   const [headingDialogOpen, setHeadingDialogOpen] = useState(false);
   const [headingDialogOrg, setHeadingDialogOrg] = useState<Organization | null>(null);
 
+  const [categoriesDialogOpen, setCategoriesDialogOpen] = useState(false);
+  const [categoriesDialogOrg, setCategoriesDialogOrg] = useState<Organization | null>(null);
+
   const form = useForm<OrgFormValues>({
     resolver: zodResolver(orgFormSchema),
     defaultValues: { name: '' },
@@ -478,6 +694,7 @@ export default function OrganizationManagementPage() {
   const handleDeleteConfirm = (org: Organization) => { setCurrentOrganization(org); setDeleteDialogOpen(true); };
   const handleManagePages = (org: Organization) => { setPagesDialogOrg(org); setPagesDialogOpen(true); };
   const handleManageHeading = (org: Organization) => { setHeadingDialogOrg(org); setHeadingDialogOpen(true); };
+  const handleManageCategories = (org: Organization) => { setCategoriesDialogOrg(org); setCategoriesDialogOpen(true); };
 
   const handleReorder = async (orgId: string, direction: 'up' | 'down') => {
     if (!firestore || !organizations) return;
@@ -681,7 +898,10 @@ export default function OrganizationManagementPage() {
                       <TableCell className="font-semibold">{org.name}</TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
+                           <Button variant="outline" size="sm" onClick={() => handleManageCategories(org)}>
+                            <Shapes className="mr-2 h-3 w-3" /> Manage Categories
+                          </Button>
+						  <Button variant="outline" size="sm" onClick={() => handleManageHeading(org)}>
                             <Settings2 className="mr-2 h-3 w-3" /> Manage Heading
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => handleManagePages(org)}>Manage Pages</Button>
@@ -747,6 +967,7 @@ export default function OrganizationManagementPage() {
 
       <ManagePagesDialog isOpen={pagesDialogOpen} onOpenChange={setPagesDialogOpen} organization={pagesDialogOrg} />
       <ManageHeadingDialog isOpen={headingDialogOpen} onOpenChange={setHeadingDialogOpen} organization={headingDialogOrg} />
+      <ManageCategoriesDialog isOpen={categoriesDialogOpen} onOpenChange={setCategoriesDialogOpen} organization={categoriesDialogOrg} />
     </>
   );
 }

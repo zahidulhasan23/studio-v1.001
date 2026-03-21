@@ -154,8 +154,10 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 
         let category = t.category || 'Other';
         let description = t.description;
+        let link = `/expenses?txId=${t.id}`;
         if (t.employeeId) {
           category = 'Monthly Salary';
+          link = '/salary';
           const employee = employeeMap.get(t.employeeId);
           const monthMatch = t.description.match(monthYearRegex);
           
@@ -173,7 +175,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
           date, 
           category, 
           description, 
-          link: `/expenses?txId=${t.id}` 
+          link: link 
         };
       }),
       ...filteredBankTxs.map(t => {
