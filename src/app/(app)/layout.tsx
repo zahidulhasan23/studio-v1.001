@@ -1,6 +1,5 @@
 "use client";
 import { DraggableUploadButton } from "@/components/DraggableUploadButton";
-import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { UploadFileDialog } from "@/components/UploadFileDialog";
 import AppHeader from "@/components/layout/app-header";
 import AppSidebar from "@/components/layout/app-sidebar";
@@ -29,7 +28,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         <main className="flex-1 p-4 md:p-6 lg:p-10 relative w-full">
           {children}
         </main>
-        <ScrollToTopButton />
         <DraggableUploadButton setUploadOpen={setUploadOpen} />
         <UploadFileDialog open={isUploadOpen} onOpenChange={setUploadOpen} />
       </SidebarInset>

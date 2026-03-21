@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -88,6 +88,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { recordAuditLog } from '@/lib/audit-utils';
 import { moveToTrash } from '@/lib/trash-utils';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const numberRegex = /^-?\d+$/;
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
@@ -127,6 +128,7 @@ export default function MonthlyDonationsPage() {
   const { userData, user, loading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [isDonorDialogOpen, setIsDonorDialogOpen] = useState(false);
@@ -563,7 +565,7 @@ export default function MonthlyDonationsPage() {
   const isCommitteeMember = donorForm.watch('isCommitteeMember');
 
   return (
-    <div className="flex flex-col gap-4 w-full min-w-0">
+    <div className="flex flex-col h-full gap-4 w-full min-w-0">
       <PageHeader title="Monthly Donations" description="Track recurring donations by year.">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
@@ -580,7 +582,7 @@ export default function MonthlyDonationsPage() {
         </div>
       </PageHeader>
 
-      <Card className="w-full max-w-full overflow-hidden">
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -639,13 +641,13 @@ export default function MonthlyDonationsPage() {
             </div>
           )}
         </CardHeader>
-        <CardContent className="p-0 overflow-hidden">
-          <div className="overflow-x-auto w-full border-t">
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+           <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
             {allDonorsLoading || donationsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10">
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
                     <TableHead className="max-w-[100px]">Status</TableHead>
@@ -727,6 +729,7 @@ export default function MonthlyDonationsPage() {
               </Table>
             )}
           </div>
+          <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 
