@@ -1,4 +1,4 @@
-"use client";
+'use client';
 import { DraggableUploadButton } from "@/components/DraggableUploadButton";
 import { UploadFileDialog } from "@/components/UploadFileDialog";
 import AppHeader from "@/components/layout/app-header";
@@ -10,11 +10,20 @@ import {
 import { useIsGlobalAdmin } from "@/firebase/auth/use-is-global-admin";
 import { UserProvider, useUser } from "@/firebase/auth/use-user";
 import { useState } from "react";
+import Loader from '@/components/loader';
 
 function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const [isUploadOpen, setUploadOpen] = useState(false);
-  const user = useUser();
+  const {user, loading} = useUser();
   const isGlobalAdmin = useIsGlobalAdmin();
+
+  if (loading) {
+    return (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+            <Loader />
+        </div>
+    );
+  }
 
   if (!user) {
     return null;
