@@ -6,7 +6,7 @@ import {
   Landmark, Home, TrendingUp, TrendingDown, FileText, Shapes, Settings, DollarSign, 
   ScrollText, Sheet, CircleUser, LogOut, Users, ChevronDown, UploadCloud, PieChart, 
   GraduationCap, PanelLeftClose, PanelRightClose, Trash2, Copyright, ShieldCheck, 
-  DatabaseBackup, Building
+  DatabaseBackup, Building, CreditCard
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -30,7 +30,7 @@ const navItems: ({href: string, icon: any, label: string, isDefault: boolean, mo
     { href: '/income', icon: TrendingUp, label: 'Income', isDefault: false },
     { href: '/expenses', icon: TrendingDown, label: 'Expenses', isDefault: false },
     { href: '/donations', icon: DollarSign, label: 'Monthly Donations', isDefault: false },
-    { href: '/salary', icon: DollarSign, label: 'Monthly Salaries', isDefault: false },
+    { href: '/salary', icon: CreditCard, label: 'Monthly Salaries', isDefault: false },
     { href: '/student-fees', icon: GraduationCap, label: 'Student Fees', isDefault: false },
     { href: '/bank-transactions', icon: Landmark, label: 'Bank Transactions', isDefault: false },
     { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
@@ -333,7 +333,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.2.2 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.2.3 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
