@@ -3,7 +3,7 @@
 import { useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { 
   Table,
   TableBody,
@@ -12,13 +12,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2, Eye, ShieldAlert } from 'lucide-react';
+import { Loader2, Eye, ShieldAlert, Filter, Search } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 import { ScrollButtons } from '@/components/ScrollButtons';
 
 // Robust date parsing function
@@ -48,7 +49,7 @@ const toDate = (timestamp: any): Date | null => {
 
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
 
-const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc' | 'desc' = 'desc') => {
+const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc' | 'desc' = 'desc', searchTerm: string = '') => {
   const { userData } = useUser();
   const firestore = useFirestore();
 
@@ -244,9 +245,16 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
         } 
     }
 
-    const filteredTransactions = allTransactionsWithBalances.filter(tx => {
+    let filteredTransactions = allTransactionsWithBalances.filter(tx => {
         if (normalizedStartDate && tx.date < normalizedStartDate) return false;
         if (normalizedEndDate && tx.date > normalizedEndDate) return false;
+        if (searchTerm) {
+          const s = searchTerm.toLowerCase();
+          const desc = (tx.description || '').toLowerCase();
+          const cat = (tx.category || '').toLowerCase();
+          const amt = tx.amount.toString();
+          return desc.includes(s) || cat.includes(s) || amt.includes(s);
+        }
         return true;
     });
 
@@ -277,7 +285,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 
     return { transactions: finalTransactions, isLoading: false };
 
-  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, donorsData, employeesData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, donorsLoading, employeesLoading, startDate, endDate, sortOrder]);
+  }, [incomeData, expenseData, bankTxData, bankData, liabilitiesData, liabilityPaymentsData, donorsData, employeesData, incomeLoading, expenseLoading, bankTxLoading, bankLoading, liabilitiesLoading, paymentsLoading, donorsLoading, employeesLoading, startDate, endDate, sortOrder, searchTerm]);
 
   return ledgerData;
 };
@@ -287,7 +295,9 @@ export default function LedgerPage() {
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [endDate, setEndDate] = useState<Date | undefined>();
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-    const { transactions, isLoading } = useLedgerTransactions(startDate, endDate, sortOrder);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
+    const { transactions, isLoading } = useLedgerTransactions(startDate, endDate, sortOrder, searchTerm);
     const scrollableRef = useRef<HTMLDivElement>(null);
 
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -340,41 +350,58 @@ export default function LedgerPage() {
       />
       <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
         <div className="sticky top-0 z-20 bg-background">
-          <CardHeader>
-            <CardTitle>All Transactions</CardTitle>
-            <div className="flex flex-wrap gap-4 pt-4">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
-                  <label className='text-sm font-medium'>Start Date</label>
-                  <Input 
-                      type="date" 
-                      className="w-full" 
-                      value={formatDateForInput(startDate)}
-                      onChange={handleStartDateChange} 
-                  />
+                  <CardTitle>All Transactions</CardTitle>
+                  <CardDescription>A chronological record of all financial transactions with running balances.</CardDescription>
               </div>
-              <div>
-                  <label className='text-sm font-medium'>End Date</label>
-                  <Input 
-                      type="date" 
-                      className="w-full" 
-                      value={formatDateForInput(endDate)}
-                      min={formatDateForInput(startDate)}
-                      onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
-                  />
-              </div>
-              <div>
-                  <label className='text-sm font-medium'>Sort Order</label>
-                  <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
-                      <SelectTrigger className="w-[180px]">
-                          <SelectValue placeholder="Sort by" />
-                      </SelectTrigger>
-                      <SelectContent>
-                          <SelectItem value="desc">Latest to Oldest</SelectItem>
-                          <SelectItem value="asc">Oldest to Latest</SelectItem>
-                      </SelectContent>
-                  </Select>
+              <div className="flex items-center gap-2">
+                  <div className="relative w-full md:w-[300px]">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input placeholder="Search by description, category, amount..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                  </div>
+                  <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                      <Filter className="mr-2 h-4 w-4" />
+                      Filter
+                  </Button>
               </div>
             </div>
+            {showFilters && (
+                <div className="flex flex-wrap gap-4 pt-4">
+                    <div>
+                        <label className='text-sm font-medium'>Start Date</label>
+                        <Input 
+                            type="date" 
+                            className="w-full" 
+                            value={formatDateForInput(startDate)}
+                            onChange={handleStartDateChange} 
+                        />
+                    </div>
+                    <div>
+                        <label className='text-sm font-medium'>End Date</label>
+                        <Input 
+                            type="date" 
+                            className="w-full" 
+                            value={formatDateForInput(endDate)}
+                            min={formatDateForInput(startDate)}
+                            onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
+                        />
+                    </div>
+                    <div>
+                        <label className='text-sm font-medium'>Sort Order</label>
+                        <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
+                            <SelectTrigger className="w-full md:w-[180px]">
+                                <SelectValue placeholder="Sort by" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="desc">Latest to Oldest</SelectItem>
+                                <SelectItem value="asc">Oldest to Latest</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+            )}
           </CardHeader>
         </div>
         <CardContent className="flex-1 p-0 overflow-hidden relative">
@@ -429,7 +456,7 @@ export default function LedgerPage() {
                 {transactions.length <= 1 && (
                   <TableRow>
                     <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
-                      No transactions recorded in this period.
+                      No transactions found for the selected criteria.
                     </TableCell>
                   </TableRow>
                 )}

@@ -6,9 +6,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard, Filter, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -64,6 +64,8 @@ export default function LiabilitiesPage() {
   const [filter, setFilter] = useState('all'); // 'all', 'paid', 'unpaid'
   const [sortBy, setSortBy] = useState('takenDate'); // 'takenDate', 'dueDate'
   const [sortOrder, setSortOrder] = useState('asc'); // 'asc', 'desc'
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const userRole = userData?.role;
   const canManageLiabilities = userRole === 'Admin' || userRole === 'Global Admin';
@@ -134,6 +136,14 @@ export default function LiabilitiesPage() {
       processed = processed.filter(l => (filter === 'paid' ? l.isPaid : !l.isPaid));
     }
 
+    if (searchTerm) {
+        processed = processed.filter(l => 
+            l.lenderName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (l.description && l.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
+            l.amount.toString().includes(searchTerm)
+        );
+    }
+
     processed.sort((a, b) => {
         if (filter === 'all') {
             if (a.isPaid && !b.isPaid) return 1;
@@ -152,7 +162,7 @@ export default function LiabilitiesPage() {
     });
 
     return processed;
-  }, [liabilitiesWithPayments, filter, sortBy, sortOrder]);
+  }, [liabilitiesWithPayments, filter, sortBy, sortOrder, searchTerm]);
 
   const netLiabilities = useMemo(() => {
     return liabilitiesWithPayments.reduce((acc, liability) => acc + liability.remainingAmount, 0);
@@ -241,14 +251,14 @@ export default function LiabilitiesPage() {
   const handleDelete = async () => {
     if (!firestore || !selectedLiability || !user) return;
 
-    const { organizationId, id, lenderName, amount } = selectedLiability;
+    const { organizationId, id, lenderName, amount, paidAmount, remainingAmount, isPaid, lastPaidDate, ...rest } = selectedLiability;
 
     try {
       await moveToTrash(
         firestore,
         `organizations/${organizationId}/liabilities/${id}`,
         'Liability',
-        selectedLiability,
+        rest,
         user.uid,
         userData?.name || user.email || 'Admin'
       );
@@ -288,34 +298,49 @@ export default function LiabilitiesPage() {
       
       <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
         <div className="sticky top-0 z-20 bg-background">
-            <CardHeader>
-                <div className="flex flex-col md:flex-row gap-4 justify-between items-end">
-                    <CardTitle>All Liabilities</CardTitle>
-                    <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-                    <Select value={filter} onValueChange={setFilter}>
-                        <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
-                        <SelectContent>
-                        <SelectItem value="all">All</SelectItem>
-                        <SelectItem value="paid">Paid</SelectItem>
-                        <SelectItem value="unpaid">Unpaid</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select value={sortBy} onValueChange={(v:any) => setSortBy(v)}>
-                        <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
-                        <SelectContent>
-                        <SelectItem value="dueDate">Due Date</SelectItem>
-                        <SelectItem value="takenDate">Taken Date</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select value={sortOrder} onValueChange={(v:any) => setSortOrder(v)}>
-                        <SelectTrigger className="h-9 w-full md:w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
-                        <SelectContent>
-                        <SelectItem value="asc">Ascending</SelectItem>
-                        <SelectItem value="desc">Descending</SelectItem>
-                        </SelectContent>
-                    </Select>
+            <CardHeader className="pb-4">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <CardTitle>All Liabilities</CardTitle>
+                        <CardDescription>Track and manage your outstanding debts and liabilities.</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="relative w-full md:w-[300px]">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Search by lender, description, amount..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        </div>
+                        <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                            <Filter className="mr-2 h-4 w-4" />
+                            Filter
+                        </Button>
                     </div>
                 </div>
+                {showFilters && (
+                    <div className="flex flex-col md:flex-row gap-2 w-full pt-4">
+                        <Select value={filter} onValueChange={setFilter}>
+                            <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="all">All</SelectItem>
+                            <SelectItem value="paid">Paid</SelectItem>
+                            <SelectItem value="unpaid">Unpaid</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={sortBy} onValueChange={(v:any) => setSortBy(v)}>
+                            <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="dueDate">Due Date</SelectItem>
+                            <SelectItem value="takenDate">Taken Date</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={sortOrder} onValueChange={(v:any) => setSortOrder(v)}>
+                            <SelectTrigger className="h-9 w-full md:w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="asc">Ascending</SelectItem>
+                            <SelectItem value="desc">Descending</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
             </CardHeader>
         </div>
         <CardContent className="flex-1 p-0 overflow-hidden relative">
