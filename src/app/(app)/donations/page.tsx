@@ -152,6 +152,7 @@ export default function MonthlyDonationsPage() {
   const [statusFilter, setStatusFilter] = useState('Active');
   const [monthFilter, setMonthFilter] = useState('All');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
+  const [isCommitteeMemberFilter, setIsCommitteeMemberFilter] = useState(false);
   const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
   const userRole = userData?.role;
@@ -199,8 +200,11 @@ export default function MonthlyDonationsPage() {
     if (statusFilter !== 'All') {
       filtered = filtered.filter(d => (d.status || 'Active') === statusFilter);
     }
+    if (isCommitteeMemberFilter) {
+      filtered = filtered.filter(d => d.isCommitteeMember);
+    }
     return filtered;
-  }, [allDonors, selectedYear, statusFilter]);
+  }, [allDonors, selectedYear, statusFilter, isCommitteeMemberFilter]);
   
   const availableToImport = useMemo(() => {
     if (!allDonors) return [];
@@ -602,7 +606,7 @@ export default function MonthlyDonationsPage() {
               </div>
             </div>
             {showFilters && (
-              <div className="flex items-center gap-2 pt-4">
+              <div className="flex items-center gap-4 pt-4 flex-wrap">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-[120px] h-9">
                     <SelectValue placeholder="Status" />
@@ -639,6 +643,15 @@ export default function MonthlyDonationsPage() {
                     <SelectItem value="Unpaid">Unpaid</SelectItem>
                   </SelectContent>
                 </Select>
+                <div className="flex items-center space-x-2">
+                    <Checkbox id="committee-member-filter" checked={isCommitteeMemberFilter} onCheckedChange={(checked) => setIsCommitteeMemberFilter(checked as boolean)} />
+                    <label
+                        htmlFor="committee-member-filter"
+                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                        Committee Members Only
+                    </label>
+                </div>
               </div>
             )}
           </CardHeader>
@@ -776,6 +789,9 @@ export default function MonthlyDonationsPage() {
                     <div><strong>Father's Name:</strong> {selectedDonor.fatherName || '-'}</div>
                     <div><strong>Phone:</strong> {selectedDonor.phone || '-'}</div>
                     <div><strong>Monthly Pledge:</strong> {formatCurrency(selectedDonor.monthlyAmount)}</div>
+                    {selectedDonor.isCommitteeMember && (
+                        <div><strong>Position:</strong> {selectedDonor.committeePosition || '-'}</div>
+                    )}
                     <div className="md:col-span-2"><strong>Note:</strong> {selectedDonor.note || '-'}</div>
                 </div>
             )}
