@@ -36,7 +36,7 @@ const navItems: ({href: string, icon: any, label: string, isDefault: boolean, mo
     { href: '/liabilities', icon: ScrollText, label: 'Liabilities', isDefault: false },
     { href: '/balance-sheet', icon: Sheet, label: 'Balance Sheet', isDefault: true },
     { href: '/ledger', icon: ScrollText, label: 'Ledger', isDefault: true },
-    { href: '/reports', icon: FileText, label: 'Reports', isDefault: true },
+    { href: '/custom-report', icon: FileText, label: 'Custom Report', isDefault: true },
     { href: '/reports/summary', icon: PieChart, label: 'Summary Report', isDefault: true },
     { href: '/upload-file', icon: UploadCloud, label: 'Upload File', isDefault: true },
     { href: '/audit-log', icon: ShieldCheck, label: 'Audit Log', isDefault: true },
@@ -328,7 +328,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.3.1 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.3.2 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
