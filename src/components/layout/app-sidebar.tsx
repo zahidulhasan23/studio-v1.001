@@ -177,7 +177,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
       <Button
         variant="ghost"
         size="icon"
-        className="hidden lg:flex absolute top-4 right-0 translate-x-1/2 rounded-full z-20 bg-background border text-foreground hover:bg-accent h-6 w-6"
+        className="hidden lg:flex absolute top-4 right-0 translate-x-1/2 rounded-full z-20 bg-background border text-foreground hover:bg-sidebar-accent h-6 w-6"
         onClick={toggleSidebar}
       >
         {isCollapsed ? <PanelRightClose size={14} /> : <PanelLeftClose size={14} />}
@@ -189,7 +189,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
             <Landmark className="h-5 w-5" />
           </div>
           <div className="flex flex-col leading-tight group-data-[state=collapsed]:hidden">
-            <span className="font-bold text-base truncate">GreenByte</span>
+            <span className="font-bold text-lg truncate">GreenByte</span>
             <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Financials</span>
           </div>
         </div>
@@ -198,7 +198,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           {mounted && !isUserLoading && userData ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-full justify-between items-center text-xs h-8 bg-muted/50 border-none hover:bg-muted">
+                <Button className="w-full justify-between items-center text-sm font-bold h-8 bg-muted/50 border-none hover:bg-muted/50">
                   <span className="truncate pr-2">{currentOrganization?.name ?? 'Select Organization'}</span>
                   <ChevronDown className="h-3 w-3 opacity-50 shrink-0" />
                 </Button>
@@ -330,7 +330,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.3.4 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.3.5 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>
