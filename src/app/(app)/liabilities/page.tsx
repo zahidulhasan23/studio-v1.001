@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,6 +26,7 @@ import Link from 'next/link';
 import { recordAuditLog } from '@/lib/audit-utils';
 import { moveToTrash } from '@/lib/trash-utils';
 import { useCollection } from '@/firebase/firestore/use-collection';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const liabilityFormSchema = z.object({
   lenderName: z.string().min(2, 'Lender name must be at least 2 characters.'),
@@ -52,6 +52,7 @@ export default function LiabilitiesPage() {
   const { userData, user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [liabilitiesWithPayments, setLiabilitiesWithPayments] = useState<LiabilityWithDetails[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -271,12 +272,12 @@ export default function LiabilitiesPage() {
   };
 
   return (
-    <>
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities.">
         {canManageLiabilities && <Button onClick={handleOpenAdd}><PlusCircle className="mr-2 h-4 w-4" /> Add Liability</Button>}
       </PageHeader>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Net Liabilities</CardTitle>
@@ -285,55 +286,57 @@ export default function LiabilitiesPage() {
         </Card>
       </div>
       
-      <Card>
-        <CardHeader>
-            <div className="flex flex-col md:flex-row gap-4 justify-between items-end">
-                <CardTitle>All Liabilities</CardTitle>
-                <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-                <Select value={filter} onValueChange={setFilter}>
-                    <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
-                    <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="unpaid">Unpaid</SelectItem>
-                    </SelectContent>
-                </Select>
-                <Select value={sortBy} onValueChange={(v:any) => setSortBy(v)}>
-                    <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
-                    <SelectContent>
-                    <SelectItem value="dueDate">Due Date</SelectItem>
-                    <SelectItem value="takenDate">Taken Date</SelectItem>
-                    </SelectContent>
-                </Select>
-                <Select value={sortOrder} onValueChange={(v:any) => setSortOrder(v)}>
-                    <SelectTrigger className="h-9 w-full md:w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
-                    <SelectContent>
-                    <SelectItem value="asc">Ascending</SelectItem>
-                    <SelectItem value="desc">Descending</SelectItem>
-                    </SelectContent>
-                </Select>
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <div className="sticky top-0 z-20 bg-background">
+            <CardHeader>
+                <div className="flex flex-col md:flex-row gap-4 justify-between items-end">
+                    <CardTitle>All Liabilities</CardTitle>
+                    <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+                    <Select value={filter} onValueChange={setFilter}>
+                        <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
+                        <SelectContent>
+                        <SelectItem value="all">All</SelectItem>
+                        <SelectItem value="paid">Paid</SelectItem>
+                        <SelectItem value="unpaid">Unpaid</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Select value={sortBy} onValueChange={(v:any) => setSortBy(v)}>
+                        <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                        <SelectContent>
+                        <SelectItem value="dueDate">Due Date</SelectItem>
+                        <SelectItem value="takenDate">Taken Date</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Select value={sortOrder} onValueChange={(v:any) => setSortOrder(v)}>
+                        <SelectTrigger className="h-9 w-full md:w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
+                        <SelectContent>
+                        <SelectItem value="asc">Ascending</SelectItem>
+                        <SelectItem value="desc">Descending</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    </div>
                 </div>
-            </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto w-full border-t">
+            </CardHeader>
+        </div>
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
             {liabilitiesLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
                   <TableRow className="bg-muted/30">
-                    <TableHead className="max-w-[200px]">Lender</TableHead>
-                    <TableHead className="max-w-[200px]">Description</TableHead>
-                    <TableHead className="max-w-[200px]">Taken Date</TableHead>
-                    <TableHead className="max-w-[200px]">Due Date</TableHead>
-                    <TableHead className="max-w-[200px]">Last Paid Date</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right">Paid Amount</TableHead>
-                    <TableHead className="text-right">Remaining Amount</TableHead>
-                    <TableHead className="text-center">Proof</TableHead>
-                    <TableHead className="max-w-[100px] text-center">Payment</TableHead>
-                    <TableHead className="max-w-[50px] text-center">Actions</TableHead>
+                    <TableHead className="max-w-[200px] bg-background">Lender</TableHead>
+                    <TableHead className="max-w-[200px] bg-background">Description</TableHead>
+                    <TableHead className="max-w-[200px] bg-background">Taken Date</TableHead>
+                    <TableHead className="max-w-[200px] bg-background">Due Date</TableHead>
+                    <TableHead className="max-w-[200px] bg-background">Last Paid Date</TableHead>
+                    <TableHead className="text-right bg-background">Amount</TableHead>
+                    <TableHead className="text-right bg-background">Paid Amount</TableHead>
+                    <TableHead className="text-right bg-background">Remaining Amount</TableHead>
+                    <TableHead className="text-center bg-background">Proof</TableHead>
+                    <TableHead className="max-w-[100px] text-center bg-background">Payment</TableHead>
+                    <TableHead className="max-w-[50px] text-center bg-background">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -378,6 +381,7 @@ export default function LiabilitiesPage() {
               </Table>
             )}
           </div>
+          <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 
@@ -423,6 +427,6 @@ export default function LiabilitiesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>}
-    </>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -87,6 +87,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { moveToTrash } from '@/lib/trash-utils';
 import { recordAuditLog } from '@/lib/audit-utils';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const incomeFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && Number(val) > 0, {
@@ -104,6 +105,7 @@ export default function IncomePage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit'>('add');
@@ -306,7 +308,7 @@ export default function IncomePage() {
   };
 
   return (
-    <>
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader title="Income" description="Manage your organization's income. Monthly donations are managed in the Donations page.">
         {canAdd && (
           <Button onClick={handleOpenAdd}>
@@ -315,69 +317,83 @@ export default function IncomePage() {
         )}
       </PageHeader>
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
-            <CardTitle>Income Log</CardTitle>
-            <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
-              <div className="relative w-full md:w-[250px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-              </div>
-              <div className="flex gap-2">
-                <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="date">Date</SelectItem>
-                    <SelectItem value="category">Category</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
-                  <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="desc">Desc</SelectItem>
-                    <SelectItem value="asc">Asc</SelectItem>
-                  </SelectContent>
-                </Select>
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <div className="sticky top-0 z-20 bg-background">
+          <CardHeader>
+            <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
+              <CardTitle>Income Log</CardTitle>
+              <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
+                <div className="relative w-full md:w-[250px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                </div>
+                <div className="flex gap-2">
+                  <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                    <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="date">Date</SelectItem>
+                      <SelectItem value="category">Category</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
+                    <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Order" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="desc">Desc</SelectItem>
+                      <SelectItem value="asc">Asc</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
+          </CardHeader>
+        </div>
+        <CardContent className="flex-1 p-0 overflow-hidden relative text-sm">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
+            {incomeLoading ? (
+              <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
+            ) : (
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
+                  <TableRow>
+                    <TableHead className="w-[120px] bg-background">Date</TableHead>
+                    <TableHead className="w-[130px] bg-background">Category</TableHead>
+                    <TableHead className="bg-background">Description</TableHead>
+                    <TableHead className="text-right w-[120px] bg-background">Amount</TableHead>
+                    <TableHead className="text-center w-[80px] bg-background">Proof</TableHead>
+                    <TableHead className="w-[60px] bg-background"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredAndSortedIncome.map((t) => {
+                    const dateObj = getDate(t.date);
+                    return (
+                      <TableRow key={t.id}>
+                        <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                        <TableCell className="text-muted-foreground">{t.category}</TableCell>
+                        <TableCell className="font-medium">{t.description}</TableCell>
+                        <TableCell className="text-right text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
+                        <TableCell className="text-center">
+                          {t.proofUrl && <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { setViewingIncome(t); setIsProofViewOpen(true); }}><Eye className="h-4 w-4" /></Button>}
+                        </TableCell>
+                        <TableCell>
+                          {(canEdit || canDelete) && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+                                {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
           </div>
-        </CardHeader>
-        <CardContent className="text-sm">
-          {incomeLoading ? (
-            <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
-          ) : (
-            <Table>
-              <TableHeader><TableRow><TableHead className="w-[120px]">Date</TableHead><TableHead className="w-[130px]">Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right w-[120px]">Amount</TableHead><TableHead className="text-center w-[80px]">Proof</TableHead><TableHead className="w-[60px]"></TableHead></TableRow></TableHeader>
-              <TableBody>
-                {filteredAndSortedIncome.map((t) => {
-                  const dateObj = getDate(t.date);
-                  return (
-                    <TableRow key={t.id}>
-                      <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
-                      <TableCell className="text-muted-foreground">{t.category}</TableCell>
-                      <TableCell className="font-medium">{t.description}</TableCell>
-                      <TableCell className="text-right text-primary font-semibold">{formatCurrency(t.amount)}</TableCell>
-                      <TableCell className="text-center">
-                        {t.proofUrl && <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { setViewingIncome(t); setIsProofViewOpen(true); }}><Eye className="h-4 w-4" /></Button>}
-                      </TableCell>
-                      <TableCell>
-                        {(canEdit || canDelete) && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {canEdit && <DropdownMenuItem onClick={() => handleOpenEdit(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-                              {canDelete && <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(t)}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
+          <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 
@@ -442,6 +458,6 @@ export default function IncomePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -88,6 +88,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { recordAuditLog } from '@/lib/audit-utils';
 import { moveToTrash } from '@/lib/trash-utils';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const numberRegex = /^-?\d+$/;
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
@@ -177,6 +178,7 @@ export default function MonthlySalariesPage() {
   const { userData, user, loading: isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [isEmployeeDialogOpen, setIsEmployeeDialogOpen] = useState(false);
@@ -652,7 +654,7 @@ export default function MonthlySalariesPage() {
   const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
   return (
-    <div className="flex flex-col gap-4 w-full min-w-0">
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader title="Monthly Salaries" description="Track recurring salaries by year.">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-2 bg-muted/50 p-1 rounded-lg border">
@@ -669,83 +671,85 @@ export default function MonthlySalariesPage() {
         </div>
       </PageHeader>
 
-      <Card className="w-full max-w-full overflow-hidden">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-              <CardTitle className="text-lg">Monthly Salary Matrix - {selectedYear}</CardTitle>
-              <CardDescription>Visual tracker for monthly salaries.</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative w-full md:w-[300px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search by name or phone..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <div className="sticky top-0 z-20 bg-background">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div>
+                <CardTitle className="text-lg">Monthly Salary Matrix - {selectedYear}</CardTitle>
+                <CardDescription>Visual tracker for monthly salaries.</CardDescription>
               </div>
-              <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
-                <Filter className="mr-2 h-4 w-4" />
-                Filter
-              </Button>
+              <div className="flex items-center gap-2">
+                <div className="relative w-full md:w-[300px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Search by name or phone..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                </div>
+                <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                  <Filter className="mr-2 h-4 w-4" />
+                  Filter
+                </Button>
+              </div>
             </div>
-          </div>
-          {showFilters && (
-            <div className="flex items-center gap-2 pt-4">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[120px] h-9">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Active">Active</SelectItem>
-                  <SelectItem value="Inactive">Inactive</SelectItem>
-                  <SelectItem value="All">All</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={monthFilter} onValueChange={(value) => {
-                setMonthFilter(value);
-                if (value === 'All') {
-                  setPaymentStatusFilter('All');
-                }
-              }}>
-                <SelectTrigger className="w-[140px] h-9">
-                  <SelectValue placeholder="Filter by Month" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="All">All Months</SelectItem>
-                  {months.map((m, idx) => (
-                    <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
-                <SelectTrigger className="w-[140px] h-9">
-                  <SelectValue placeholder="Payment Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="All">All Statuses</SelectItem>
-                  <SelectItem value="Paid">Paid</SelectItem>
-                  <SelectItem value="Unpaid">Unpaid</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        </CardHeader>
-        <CardContent className="p-0 overflow-hidden">
-          <div className="overflow-x-auto w-full border-t">
+            {showFilters && (
+              <div className="flex items-center gap-2 pt-4">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[120px] h-9">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Inactive">Inactive</SelectItem>
+                    <SelectItem value="All">All</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={monthFilter} onValueChange={(value) => {
+                  setMonthFilter(value);
+                  if (value === 'All') {
+                    setPaymentStatusFilter('All');
+                  }
+                }}>
+                  <SelectTrigger className="w-[140px] h-9">
+                    <SelectValue placeholder="Filter by Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Months</SelectItem>
+                    {months.map((m, idx) => (
+                      <SelectItem key={idx} value={idx.toString()}>{m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter} disabled={monthFilter === 'All'}>
+                  <SelectTrigger className="w-[140px] h-9">
+                    <SelectValue placeholder="Payment Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Statuses</SelectItem>
+                    <SelectItem value="Paid">Paid</SelectItem>
+                    <SelectItem value="Unpaid">Unpaid</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </CardHeader>
+        </div>
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
             {allEmployeesLoading || salariesLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-auto whitespace-nowrap px-4">Name</TableHead>
-                    <TableHead className="max-w-[100px]">Status</TableHead>
-                    <TableHead className="max-w-[150px]">Position</TableHead>
-                    <TableHead className="max-w-[150px]">Phone</TableHead>
-                    <TableHead className="text-right max-w-[100px]">Pledge</TableHead>
+                    <TableHead className="w-auto whitespace-nowrap px-4 bg-background">Name</TableHead>
+                    <TableHead className="max-w-[100px] bg-background">Status</TableHead>
+                    <TableHead className="max-w-[150px] bg-background">Position</TableHead>
+                    <TableHead className="max-w-[150px] bg-background">Phone</TableHead>
+                    <TableHead className="text-right max-w-[100px] bg-background">Pledge</TableHead>
                     {months.map((m) => (
-                      <TableHead key={m} className="text-center w-auto px-4">{m}</TableHead>
+                      <TableHead key={m} className="text-center w-auto px-4 bg-background">{m}</TableHead>
                     ))}
-                    <TableHead className="text-right font-bold w-[110px] pr-4">Total</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
+                    <TableHead className="text-right font-bold w-[110px] pr-4 bg-background">Total</TableHead>
+                    <TableHead className="w-[50px] bg-background"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -813,6 +817,7 @@ export default function MonthlySalariesPage() {
               </Table>
             )}
           </div>
+          <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 

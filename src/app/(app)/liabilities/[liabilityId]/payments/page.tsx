@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo, use } from 'react';
+import { useState, useMemo, use, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -25,6 +24,7 @@ import { ProofViewerDialog } from '@/components/proof-viewer';
 import Link from 'next/link';
 import { recordAuditLog } from '@/lib/audit-utils';
 import { moveToTrash } from '@/lib/trash-utils';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const paymentFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)) && parseFloat(val) > 0, {
@@ -42,6 +42,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   const { userData, user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -238,7 +239,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
   }
 
   return (
-    <>
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader 
         title={liability?.lenderName || 'Liability Payments'}
         description={`Track payments for the liability of ${formatCurrency(liability?.amount || 0)}`}
@@ -251,26 +252,26 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
         </div>
       </PageHeader>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Amount</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(liability?.amount || 0)}</div></CardContent></Card>
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Paid</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(totalPaid)}</div></CardContent></Card>
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Remaining Balance</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(balance)}</div></CardContent></Card>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto w-full border-t">
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full">
             {paymentsLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="min-w-max text-sm">
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
                     <TableRow className="bg-muted/30">
-                        <TableHead>Payment Date</TableHead>
-                        <TableHead>Notes</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                        <TableHead className="text-center">Proof</TableHead>
-                        <TableHead className="w-[50px]"></TableHead>
+                        <TableHead className="bg-background">Payment Date</TableHead>
+                        <TableHead className="bg-background">Notes</TableHead>
+                        <TableHead className="text-right bg-background">Amount</TableHead>
+                        <TableHead className="text-center bg-background">Proof</TableHead>
+                        <TableHead className="w-[50px] bg-background"></TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -306,6 +307,7 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
               </Table>
             )}
           </div>
+           <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 
@@ -348,6 +350,6 @@ export default function LiabilityPaymentsPage({ params }: { params: { liabilityI
         </AlertDialogContent>
     </AlertDialog>}
 
-    </>
+    </div>
   );
 }

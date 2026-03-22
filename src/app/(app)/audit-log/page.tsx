@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,11 +38,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from "@/components/ui/checkbox";
 import { AuditLogFilters } from './components/audit-log-filters';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 export default function AuditLogPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState('All');
@@ -137,7 +139,7 @@ export default function AuditLogPage() {
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader
         title="Audit Log"
         description="Chronological record of all system activities and modifications."
@@ -152,49 +154,51 @@ export default function AuditLogPage() {
         )}
       </PageHeader>
 
-      <Card className="flex-1 flex flex-col mt-6">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <History className="h-5 w-5 text-primary" />
-                System Activity
-              </CardTitle>
-              <CardDescription>Track who changed what and when.</CardDescription>
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <div className="sticky top-0 z-20 bg-background">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <History className="h-5 w-5 text-primary" />
+                  System Activity
+                </CardTitle>
+                <CardDescription>Track who changed what and when.</CardDescription>
+              </div>
+              <AuditLogFilters
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+                actionFilter={actionFilter}
+                setActionFilter={setActionFilter}
+                entityFilter={entityFilter}
+                setEntityFilter={setEntityFilter}
+                userFilter={userFilter}
+                setUserFilter={setUserFilter}
+                uniqueUsers={uniqueUsers}
+              />
             </div>
-            <AuditLogFilters
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              actionFilter={actionFilter}
-              setActionFilter={setActionFilter}
-              entityFilter={entityFilter}
-              setEntityFilter={setEntityFilter}
-              userFilter={userFilter}
-              setUserFilter={setUserFilter}
-              uniqueUsers={uniqueUsers}
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1 p-0">
-          <div className="relative h-full overflow-auto border-t">
+          </CardHeader>
+        </div>
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
             {loading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
             ) : (
               <Table className="text-xs">
-                <TableHeader className="sticky top-0 bg-background">
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[50px] px-4">
+                    <TableHead className="w-[50px] px-4 bg-background">
                       <Checkbox 
                         checked={searchedLogs.length > 0 && selectedIds.length === searchedLogs.length}
                         onCheckedChange={handleSelectAll}
                       />
                     </TableHead>
-                    <TableHead className="w-[180px]">Timestamp</TableHead>
-                    <TableHead className="w-[150px]">User</TableHead>
-                    <TableHead className="w-[100px]">Action</TableHead>
-                    <TableHead className="w-[120px]">Entity</TableHead>
-                    <TableHead>Details</TableHead>
-                    <TableHead className="w-[50px] text-right px-4"></TableHead>
+                    <TableHead className="w-[180px] bg-background">Timestamp</TableHead>
+                    <TableHead className="w-[150px] bg-background">User</TableHead>
+                    <TableHead className="w-[100px] bg-background">Action</TableHead>
+                    <TableHead className="w-[120px] bg-background">Entity</TableHead>
+                    <TableHead className="bg-background">Details</TableHead>
+                    <TableHead className="w-[50px] text-right px-4 bg-background"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -265,6 +269,7 @@ export default function AuditLogPage() {
               </Table>
             )}
           </div>
+          <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
 

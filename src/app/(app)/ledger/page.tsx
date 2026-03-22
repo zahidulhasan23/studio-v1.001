@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import type { Income, Expense, BankTransaction, BankAccount, Liability, Liabilit
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 // Robust date parsing function
 const toDate = (timestamp: any): Date | null => {
@@ -287,6 +288,7 @@ export default function LedgerPage() {
     const [endDate, setEndDate] = useState<Date | undefined>();
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const { transactions, isLoading } = useLedgerTransactions(startDate, endDate, sortOrder);
+    const scrollableRef = useRef<HTMLDivElement>(null);
 
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newStartDate = e.target.value ? new Date(e.target.value) : undefined;
@@ -331,62 +333,64 @@ export default function LedgerPage() {
   }
 
   return (
-    <>
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader 
         title="General Ledger"
         description="A chronological record of all financial transactions with running balances."
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>All Transactions</CardTitle>
-          <div className="flex flex-wrap gap-4 pt-4">
-            <div>
-                <label className='text-sm font-medium'>Start Date</label>
-                <Input 
-                    type="date" 
-                    className="w-full" 
-                    value={formatDateForInput(startDate)}
-                    onChange={handleStartDateChange} 
-                />
+      <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
+        <div className="sticky top-0 z-20 bg-background">
+          <CardHeader>
+            <CardTitle>All Transactions</CardTitle>
+            <div className="flex flex-wrap gap-4 pt-4">
+              <div>
+                  <label className='text-sm font-medium'>Start Date</label>
+                  <Input 
+                      type="date" 
+                      className="w-full" 
+                      value={formatDateForInput(startDate)}
+                      onChange={handleStartDateChange} 
+                  />
+              </div>
+              <div>
+                  <label className='text-sm font-medium'>End Date</label>
+                  <Input 
+                      type="date" 
+                      className="w-full" 
+                      value={formatDateForInput(endDate)}
+                      min={formatDateForInput(startDate)}
+                      onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
+                  />
+              </div>
+              <div>
+                  <label className='text-sm font-medium'>Sort Order</label>
+                  <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
+                      <SelectTrigger className="w-[180px]">
+                          <SelectValue placeholder="Sort by" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="desc">Latest to Oldest</SelectItem>
+                          <SelectItem value="asc">Oldest to Latest</SelectItem>
+                      </SelectContent>
+                  </Select>
+              </div>
             </div>
-            <div>
-                <label className='text-sm font-medium'>End Date</label>
-                <Input 
-                    type="date" 
-                    className="w-full" 
-                    value={formatDateForInput(endDate)}
-                    min={formatDateForInput(startDate)}
-                    onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
-                />
-            </div>
-            <div>
-                <label className='text-sm font-medium'>Sort Order</label>
-                <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
-                    <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Sort by" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="desc">Latest to Oldest</SelectItem>
-                        <SelectItem value="asc">Oldest to Latest</SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
+          </CardHeader>
+        </div>
+        <CardContent className="flex-1 p-0 overflow-hidden relative">
+          <div ref={scrollableRef} className="overflow-auto w-full h-full border-t">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-background shadow-sm">
                 <TableRow>
-                  <TableHead className="whitespace-nowrap">Date</TableHead>
-                  <TableHead className="whitespace-nowrap">Type</TableHead>
-                  <TableHead className="whitespace-nowrap">Category</TableHead>
-                  <TableHead className="whitespace-nowrap">Description</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Amount</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Cash Balance</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Bank Balance</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Total Balance</TableHead>
-                  <TableHead className="text-center whitespace-nowrap">Action</TableHead>
+                  <TableHead className="whitespace-nowrap bg-background">Date</TableHead>
+                  <TableHead className="whitespace-nowrap bg-background">Type</TableHead>
+                  <TableHead className="whitespace-nowrap bg-background">Category</TableHead>
+                  <TableHead className="whitespace-nowrap bg-background">Description</TableHead>
+                  <TableHead className="text-right whitespace-nowrap bg-background">Amount</TableHead>
+                  <TableHead className="text-right whitespace-nowrap bg-background">Cash Balance</TableHead>
+                  <TableHead className="text-right whitespace-nowrap bg-background">Bank Balance</TableHead>
+                  <TableHead className="text-right whitespace-nowrap bg-background">Total Balance</TableHead>
+                  <TableHead className="text-center whitespace-nowrap bg-background">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -432,8 +436,9 @@ export default function LedgerPage() {
               </TableBody>
             </Table>
           </div>
+           <ScrollButtons scrollableRef={scrollableRef} />
         </CardContent>
       </Card>
-    </>
+    </div>
   );
 }

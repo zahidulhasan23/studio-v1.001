@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -87,6 +86,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { ProofViewerDialog } from '@/components/proof-viewer';
 import { recordAuditLog } from '@/lib/audit-utils';
 import { moveToTrash } from '@/lib/trash-utils';
+import { ScrollButtons } from '@/components/ScrollButtons';
 
 const accountFormSchema = z.object({
   accountName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -119,6 +119,7 @@ export default function BankTransactionsPage() {
   const { user, userData } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const scrollableRef = useRef<HTMLDivElement>(null);
 
   const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false);
   const [accountDialogMode, setAccountDialogMode] = useState<'add' | 'edit'>('add');
@@ -410,7 +411,7 @@ export default function BankTransactionsPage() {
   };
 
   return (
-    <>
+    <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader title="Bank Transactions" description="Manage deposits, withdrawals, and bank accounts.">
         {canManageAccounts && (
           <Button variant="outline" onClick={() => { setAccountDialogMode('add'); setSelectedAccount(null); accountForm.reset({ accountName: '', accountType: 'Savings', bankName: '', bankBranch: '', accountNumber: '', initialBalance: '', date: new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}>
@@ -424,80 +425,87 @@ export default function BankTransactionsPage() {
         )}
       </PageHeader>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card className="md:col-span-1">
-          <CardHeader><CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Accounts Portfolio</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            {accountsLoading ? <Loader2 className="animate-spin h-5 w-5" /> : filteredAccounts.map(acc => (
-              <div key={acc.id} className="flex items-center justify-between p-3 rounded-lg border bg-accent/5">
-                <div className="min-w-0">
-                  <p className="font-bold truncate text-sm">{acc.accountName}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{(acc.accountNumber || '').slice(-4)}</p>
-                </div>
-                <div className="text-right flex flex-col items-end">
-                  <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
-                  <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
-                  {canManageAccounts && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {!accountsLoading && filteredAccounts.length === 0 && <p className="text-xs text-muted-foreground italic text-center py-4">No bank accounts linked.</p>}
-          </CardContent>
-        </Card>
+      <div className="flex flex-1 gap-6 min-h-0">
+        <div className="w-[380px] flex-shrink-0">
+            <Card>
+              <CardHeader><CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Accounts Portfolio</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                {accountsLoading ? <Loader2 className="animate-spin h-5 w-5" /> : filteredAccounts.map(acc => (
+                  <div key={acc.id} className="flex items-center justify-between p-3 rounded-lg border bg-accent/5">
+                    <div className="min-w-0">
+                      <p className="font-bold truncate text-sm">{acc.accountName}</p>
+                      <p className="text-[10px] text-muted-foreground uppercase">{acc.bankName} ••••{(acc.accountNumber || '').slice(-4)}</p>
+                    </div>
+                    <div className="text-right flex flex-col items-end">
+                      <p className="font-bold text-sm">{formatCurrency(acc.currentBalance)}</p>
+                      <p className="text-[9px] text-muted-foreground">Initial: {formatCurrency(acc.initialBalance || 0)}</p>
+                      {canManageAccounts && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 mt-1" onClick={() => { setAccountDialogMode('edit'); setSelectedAccount(acc); accountForm.reset({ accountName: acc.accountName, accountType: acc.accountType, bankName: acc.bankName, bankBranch: acc.bankBranch, accountNumber: acc.accountNumber, initialBalance: (acc.initialBalance || acc.currentBalance).toString(), date: acc.date ? ((acc.date as any).toDate ? (acc.date as any).toDate().toISOString().split('T')[0] : new Date(acc.date as any).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0] }); setIsAccountDialogOpen(true); }}><Pencil className="h-3 w-3" /></Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {!accountsLoading && filteredAccounts.length === 0 && <p className="text-xs text-muted-foreground italic text-center py-4">No bank accounts linked.</p>}
+              </CardContent>
+            </Card>
+        </div>
 
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <CardTitle>Transaction History</CardTitle>
-              <div className="relative w-full md:w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search records..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+        <Card className="flex-1 flex flex-col min-w-0">
+            <div className="sticky top-0 z-20 bg-background">
+              <CardHeader>
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                  <CardTitle>Transaction History</CardTitle>
+                  <div className="relative w-full md:w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search records..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+                </div>
+              </CardHeader>
             </div>
-          </CardHeader>
-          <CardContent>
-            {txLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
-              <Table>
-                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Account</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Proof</TableHead><TableHead className="w-[50px]"></TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {filteredTransactions.map(t => {
-                    const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
-                    const acc = accounts?.find(a => a.id === t.bankAccountId);
-                    return (
-                      <TableRow key={t.id} className="text-sm">
-                        <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
-                            {t.type === 'Deposit' && <ArrowDownLeft className="h-3 w-3 text-primary" />}
-                            {t.type === 'Withdraw' && <ArrowUpRight className="h-3 w-3 text-destructive" />}
-                            {t.type === 'Charges' && <Banknote className="h-3 w-3 text-orange-500" />}
-                            {t.type === 'Profit' && <PiggyBank className="h-3 w-3 text-green-600" />}
-                            <span className="font-bold">{t.type}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-[100px] truncate">{acc?.accountName || 'Unknown'}</TableCell>
-                        <TableCell className="max-w-[150px] truncate italic text-muted-foreground">{t.description}</TableCell>
-                        <TableCell className={`text-right font-bold ${['Withdraw', 'Charges'].includes(t.type) ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(t.amount)}</TableCell>
-                        <TableCell>
-                          {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
-                        </TableCell>
-                        <TableCell>
-                          {canManageTransactions && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                  {filteredTransactions.length === 0 && <TableRow><TableCell colSpan={7} className="text-center py-10 text-muted-foreground italic">No bank records found.</TableCell></TableRow>}
-                </TableBody>
-              </Table>
-            )}
+          <CardContent className="flex-1 p-0 overflow-hidden relative">
+            <div ref={scrollableRef} className="overflow-auto w-full h-full">
+                {txLoading ? <div className="flex justify-center py-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div> : (
+                  <Table>
+                    <TableHeader className="sticky top-0 z-10 bg-background shadow-sm"><TableRow><TableHead className="bg-background">Date</TableHead><TableHead className="bg-background">Type</TableHead><TableHead className="bg-background">Account</TableHead><TableHead className="bg-background">Description</TableHead><TableHead className="text-right bg-background">Amount</TableHead><TableHead className="bg-background">Proof</TableHead><TableHead className="w-[50px] bg-background"></TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {filteredTransactions.map(t => {
+                        const dateObj = (t.date as any).toDate ? (t.date as any).toDate() : new Date(t.date);
+                        const acc = accounts?.find(a => a.id === t.bankAccountId);
+                        return (
+                          <TableRow key={t.id} className="text-sm">
+                            <TableCell className="whitespace-nowrap">{formatDate(dateObj)}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1.5">
+                                {t.type === 'Deposit' && <ArrowDownLeft className="h-3 w-3 text-primary" />}
+                                {t.type === 'Withdraw' && <ArrowUpRight className="h-3 w-3 text-destructive" />}
+                                {t.type === 'Charges' && <Banknote className="h-3 w-3 text-orange-500" />}
+                                {t.type === 'Profit' && <PiggyBank className="h-3 w-3 text-green-600" />}
+                                <span className="font-bold">{t.type}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="max-w-[100px] truncate">{acc?.accountName || 'Unknown'}</TableCell>
+                            <TableCell className="max-w-[150px] truncate italic text-muted-foreground">{t.description}</TableCell>
+                            <TableCell className={`text-right font-bold ${['Withdraw', 'Charges'].includes(t.type) ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(t.amount)}</TableCell>
+                            <TableCell>
+                              {t.proofUrl && <Button variant="outline" size="sm" onClick={() => { setSelectedTx(t); setIsProofViewOpen(true); }}><Eye className="mr-1 h-3 w-3" /> View</Button>}
+                            </TableCell>
+                            <TableCell>
+                              {canManageTransactions && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => handleOpenEditTx(t)}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                    <DropdownMenuItem className="text-destructive" onClick={() => { setDeleteTarget({ type: 'tx', id: t.id, amount: t.amount, accId: t.bankAccountId, txType: t.type, description: t.description }); setIsDeleteDialogOpen(true); }}><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                      {filteredTransactions.length === 0 && <TableRow><TableCell colSpan={7} className="text-center py-10 text-muted-foreground italic">No bank records found.</TableCell></TableRow>}
+                    </TableBody>
+                  </Table>
+                )}
+            </div>
+            <ScrollButtons scrollableRef={scrollableRef} />
           </CardContent>
         </Card>
       </div>
@@ -624,6 +632,6 @@ export default function BankTransactionsPage() {
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </>
+    </div>
   );
 }
