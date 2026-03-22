@@ -67,6 +67,20 @@ export default function ReportsPage() {
               </Button>
             </CardContent>
           </Card>
+           <Card className="hover:shadow-lg transition-shadow duration-300">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-lg font-medium">Monthly Report</CardTitle>
+              <FileText className="h-6 w-6 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-muted-foreground mb-4">
+                Generate a monthly report of income and expenses.
+              </p>
+              <Button asChild className="w-full">
+                <Link href="/monthly-report">View Report</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>
