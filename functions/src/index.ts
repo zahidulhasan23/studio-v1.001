@@ -11,25 +11,21 @@ export const onOrganizationUpdated = functions.firestore
     const beforeData = change.before.data();
     const afterData = change.after.data();
 
-    // Get all members from before and after data
     const beforeMembers = beforeData.members || {};
     const afterMembers = afterData.members || {};
 
-    // Combine all unique member IDs
     const allMemberIds = [...new Set([...Object.keys(beforeMembers), ...Object.keys(afterMembers)])];
 
     const promises = allMemberIds.map(async (uid) => {
       const beforeRole = beforeMembers[uid];
       const afterRole = afterMembers[uid];
 
-      // If the role has changed, update the custom claims
       if (beforeRole !== afterRole) {
         try {
           const user = await admin.auth().getUser(uid);
           const currentClaims = user.customClaims || {};
           const newRoles = { ...(currentClaims.roles || {}), [orgId]: afterRole };
 
-          // If the new role is null or undefined, remove the role from the claims
           if (afterRole === null || afterRole === undefined) {
             delete newRoles[orgId];
           }
@@ -77,7 +73,6 @@ export const setUserRole = functions.https.onCall(async (data, context) => {
     const userRef = db.collection('users').doc(userId);
     const orgRef = db.collection('organizations').doc(organizationId);
 
-    // Using a batch to update both documents atomically
     const batch = db.batch();
     batch.update(userRef, { role: role });
     batch.update(orgRef, { [`members.${userId}`]: role });
@@ -122,10 +117,15 @@ export const deleteUser = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError('permission-denied', 'You do not have permission to delete users.');
       }
   
-      // Delete user from Firebase Authentication
-      await admin.auth().deleteUser(userId);
+      try {
+        await admin.auth().deleteUser(userId);
+      } catch (error: any) {
+        if (error.code !== 'auth/user-not-found') {
+          throw error;
+        }
+        console.log(`User ${userId} not found in auth, proceeding with Firestore deletion.`);
+      }
   
-      // Delete user from Firestore
       const userRef = db.collection('users').doc(userId);
       const orgRef = db.collection('organizations').doc(organizationId);
   
@@ -142,4 +142,4 @@ export const deleteUser = functions.https.onCall(async (data, context) => {
       }
       throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
     }
-  });
+});
