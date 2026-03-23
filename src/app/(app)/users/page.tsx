@@ -99,9 +99,12 @@ export default function UsersPage() {
   const confirmDelete = (id: string) => { setDeleteTargetId(id); setIsDeleteDialogOpen(true); };
 
   const handleDelete = async () => {
-    if (!firestore || !deleteTargetId) return;
+    if (!deleteTargetId || !userData?.organizationId) return;
     try {
-        await deleteDoc(doc(firestore, 'users', deleteTargetId));
+        const functions = getFunctions(app);
+        const deleteUser = httpsCallable(functions, 'deleteUser');
+        await deleteUser({ userId: deleteTargetId, organizationId: userData.organizationId });
+
         toast({ title: 'User removed' });
         window.location.reload();
     } catch (error: any) {

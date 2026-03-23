@@ -1,3 +1,4 @@
+
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 
@@ -91,3 +92,54 @@ export const setUserRole = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
   }
 });
+
+export const deleteUser = functions.https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError('unauthenticated', 'You must be authenticated to make this change.');
+    }
+  
+    const { userId, organizationId } = data;
+    if (!userId || !organizationId) {
+      throw new functions.https.HttpsError('invalid-argument', 'The function must be called with "userId" and "organizationId".');
+    }
+  
+    const callerUid = context.auth.uid;
+    const db = admin.firestore();
+  
+    try {
+      const orgDoc = await db.collection('organizations').doc(organizationId).get();
+      if (!orgDoc.exists) {
+        throw new functions.https.HttpsError('not-found', 'Organization not found.');
+      }
+  
+      const orgData = orgDoc.data();
+      if (!orgData) {
+        throw new functions.https.HttpsError('internal', 'Organization data is missing.');
+      }
+  
+      const callerRole = orgData.members?.[callerUid];
+      if (callerRole !== 'Admin' && callerRole !== 'Global Admin') {
+        throw new functions.https.HttpsError('permission-denied', 'You do not have permission to delete users.');
+      }
+  
+      // Delete user from Firebase Authentication
+      await admin.auth().deleteUser(userId);
+  
+      // Delete user from Firestore
+      const userRef = db.collection('users').doc(userId);
+      const orgRef = db.collection('organizations').doc(organizationId);
+  
+      const batch = db.batch();
+      batch.delete(userRef);
+      batch.update(orgRef, { [`members.${userId}`]: admin.firestore.FieldValue.delete() });
+      await batch.commit();
+  
+      return { success: true };
+    } catch (error) {
+      console.error("Error in deleteUser:", error);
+      if (error instanceof functions.https.HttpsError) {
+        throw error;
+      }
+      throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
+    }
+  });
