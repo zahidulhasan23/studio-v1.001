@@ -216,7 +216,10 @@ export default function TrashPage() {
                           />
                         </TableCell>
                         <TableCell>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest bg-accent text-accent-foreground">
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest text-black"
+                            style={{ backgroundColor: 'hsl(145 20% 80%)' }}
+                          >
                             {item.entityType}
                           </span>
                         </TableCell>
