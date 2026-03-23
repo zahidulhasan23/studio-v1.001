@@ -121,7 +121,7 @@ export default function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
 
   const userRole = userData?.role;
-  const canAdd = userRole === 'Contributor' || userRole === 'Global Admin';
+  const canAdd = userRole === 'Admin' || userRole === 'Contributor' || userRole === 'Global Admin';
   const canEdit = userRole === 'Admin' || userRole === 'Global Admin';
   const canDelete = userRole === 'Admin' || userRole === 'Global Admin';
 
@@ -279,6 +279,10 @@ export default function ExpensesPage() {
         });
         toast({ title: 'Expense added' }); 
         setIsDialogOpen(false); 
+      })
+      .catch((error) => {
+        console.error('Error adding expense:', error);
+        toast({ variant: 'destructive', title: 'Error adding expense', description: error.message });
       });
     } else if (selectedExpense) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/expenses`, selectedExpense.id), expenseData).then(() => {
@@ -292,6 +296,10 @@ export default function ExpensesPage() {
         });
         toast({ title: 'Expense updated' }); 
         setIsDialogOpen(false); 
+      })
+      .catch((error) => {
+        console.error('Error updating expense:', error);
+        toast({ variant: 'destructive', title: 'Error updating expense', description: error.message });
       });
     }
   };

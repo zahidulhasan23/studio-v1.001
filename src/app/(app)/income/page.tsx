@@ -121,7 +121,7 @@ export default function IncomePage() {
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
 
   const userRole = userData?.role;
-  const canAdd = userRole === 'Contributor' || userRole === 'Global Admin';
+  const canAdd = userRole === 'Admin' || userRole === 'Contributor' || userRole === 'Global Admin';
   const canEdit = userRole === 'Admin' || userRole === 'Global Admin';
   const canDelete = userRole === 'Admin' || userRole === 'Global Admin';
 
@@ -289,6 +289,10 @@ export default function IncomePage() {
           });
           toast({ title: 'Income added' });
           setIsDialogOpen(false);
+        })
+        .catch((error) => {
+          console.error('Error adding income:', error);
+          toast({ variant: 'destructive', title: 'Error adding income', description: error.message });
         });
     } else if (selectedIncome) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, selectedIncome.id), incomeData)
@@ -303,6 +307,10 @@ export default function IncomePage() {
           });
           toast({ title: 'Income updated' });
           setIsDialogOpen(false);
+        })
+        .catch((error) => {
+          console.error('Error updating income:', error);
+          toast({ variant: 'destructive', title: 'Error updating income', description: error.message });
         });
     }
   };

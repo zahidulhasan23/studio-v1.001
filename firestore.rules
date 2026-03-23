@@ -7,6 +7,8 @@ service cloud.firestore {
     function isGlobalAdmin() {
       return request.auth != null && (
         request.auth.token.email == 'zahidulhasan23@gmail.com' ||
+        request.auth.token.email == 'hrobinpb@gmail.com' ||
+        request.auth.token.email == 'hrobinpb1@gmail.com' ||
         exists(/databases/$(database)/documents/globalAdmins/$(request.auth.uid))
       );
     }

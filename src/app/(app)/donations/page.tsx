@@ -157,7 +157,7 @@ export default function MonthlyDonationsPage() {
 
   const userRole = userData?.role;
   const canManageDonors = userRole === 'Admin' || userRole === 'Global Admin';
-  const canRecordPayment = userRole === 'Admin' || userRole === 'Global Admin' || userRole === 'Contributor';
+  const canRecordPayment = userRole === 'Admin' || userRole === 'Contributor' || userRole === 'Global Admin';
   const canManagePayments = userRole === 'Admin' || userRole === 'Global Admin';
 
   const donorForm = useForm<DonorFormValues>({
@@ -538,6 +538,10 @@ export default function MonthlyDonationsPage() {
           });
           toast({ title: 'Monthly donation recorded' });
           setIsPaymentDialogOpen(false);
+        })
+        .catch((error) => {
+            console.error('Error recording donation:', error);
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
         });
     } else if (viewingPayment) {
       updateDoc(doc(firestore, `organizations/${userData.organizationId}/income`, viewingPayment.id), incomeData)
@@ -552,6 +556,10 @@ export default function MonthlyDonationsPage() {
           });
           toast({ title: 'Monthly donation updated' });
           setIsPaymentDialogOpen(false);
+        })
+        .catch((error) => {
+            console.error('Error updating donation:', error);
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
         });
     }
   };
