@@ -66,7 +66,7 @@ async function ensureUserProfile(firestore: any, user: User, toast: (options: an
     }
 }
 
-const PUBLIC_PAGES = ['/login', '/signup', '/forgot-password'];
+const PUBLIC_PAGES = ['/', '/login', '/signup', '/forgot-password'];
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const app = useFirebaseApp();
