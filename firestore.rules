@@ -23,16 +23,31 @@ service cloud.firestore {
       return getUserData().role;
     }
 
-    function isViewer(orgId) {
-      return isMember(orgId) && (getRole() == 'Viewer' || getRole() == 'Contributor' || getRole() == 'Admin');
-    }
-
     function isContributor(orgId) {
       return isMember(orgId) && (getRole() == 'Contributor' || getRole() == 'Admin');
     }
 
     function isAdmin(orgId) {
       return isMember(orgId) && (getRole() == 'Admin' || isGlobalAdmin());
+    }
+
+    function membersDiff() {
+      return request.resource.data.members.diff(
+        ('members' in resource.data) ? resource.data.members : {}
+      );
+    }
+
+    function affectedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys;
+    }
+
+    function isAddingSelfToOrg() {
+      return request.method == 'update' &&
+             affectedKeys().hasOnly(['members']) &&
+             membersDiff().removedKeys.size() == 0 &&
+             membersDiff().changedKeys.size() == 0 &&
+             membersDiff().addedKeys.size() == 1 &&
+             membersDiff().addedKeys.hasAny([request.auth.uid]);
     }
 
     // --- Collection Rules ---
@@ -48,9 +63,9 @@ service cloud.firestore {
 
     match /organizations/{orgId} {
         allow get: if isMember(orgId);
-        allow list: if request.auth != null;
+        allow list: if true;
         allow create: if isGlobalAdmin();
-        allow update: if isAdmin(orgId);
+        allow update: if isAdmin(orgId) || isAddingSelfToOrg();
         allow delete: if isGlobalAdmin();
     }
 

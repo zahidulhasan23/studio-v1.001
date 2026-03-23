@@ -16,7 +16,7 @@ import type { UserProfile } from '@/lib/types';
 import { PlusCircle, CircleUser, Loader2, Pencil, MoreHorizontal, Trash2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { createUser, updateUserPassword } from '@/app/actions/add-user';
+import { createUser, updateUserPassword, deleteUser } from '@/app/actions/add-user';
 import {
   Dialog,
   DialogContent,
@@ -101,6 +101,13 @@ export default function UsersPage() {
   const handleDelete = async () => {
     if (!firestore || !deleteTargetId) return;
     try {
+        const result = await deleteUser(deleteTargetId);
+        if (!result.success) {
+            toast({ title: 'Error removing user from Auth', description: result.error, variant: 'destructive' });
+            setIsDeleteDialogOpen(false);
+            return;
+        }
+
         await deleteDoc(doc(firestore, 'users', deleteTargetId));
         toast({ title: 'User removed' });
         window.location.reload();

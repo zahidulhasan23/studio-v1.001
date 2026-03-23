@@ -54,3 +54,13 @@ export async function updateUserPassword(uid: string, password: string) {
         return { success: false, error: error.message };
     }
 }
+
+export async function deleteUser(uid: string) {
+    try {
+        await adminAuth.deleteUser(uid);
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error deleting user:', error);
+        return { success: false, error: error.message };
+    }
+}

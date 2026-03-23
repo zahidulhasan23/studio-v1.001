@@ -1,125 +1,127 @@
-
 'use client';
-
-import { useEffect, useState, useContext, createContext, useMemo } from 'react';
-import { usePathname } from 'next/navigation';
-import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, setDoc, addDoc, query, where, getDocs, collection } from 'firebase/firestore';
-import type { UserProfile, Organization } from '@/lib/types';
-import { useMemoFirebase, useFirestore, useFirebaseApp } from '../provider';
-import { useDoc } from '../firestore/use-doc';
-import { useCollection } from '../firestore/use-collection';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { getAuth, onAuthStateChanged, User, Auth } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebaseApp } from '../use-firebase-app';
+import { useFirestore } from '../provider';
 import { useToast } from '@/hooks/use-toast';
-import { useIsGlobalAdmin } from './use-is-global-admin';
+import { FirestorePermissionError } from '../errors';
 
-export interface UserContextType {
+// ... (user data interfaces)
+
+interface UserContextType {
   user: User | null;
-  userData: UserProfile | null;
   loading: boolean;
+  error: any;
+  userDocument: UserDocument | null;
+  isUserDocLoading: boolean;
+  setupProfile: (orgId: string, role: string) => Promise<boolean>;
 }
 
-export const UserContext = createContext<UserContextType>({
-  user: null,
-  userData: null,
-  loading: true,
-});
+const UserContext = createContext<UserContextType | undefined>(undefined);
 
-export const useUser = () => {
-  return useContext(UserContext);
-};
-
-async function ensureUserProfile(firestore: any, user: User, toast: (options: any) => void, isGlobalAdmin: boolean): Promise<boolean> {
-    // This function remains the same as it is correct when called.
-    const userDocRef = doc(firestore, 'users', user.uid);
-    try {
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists() && userDoc.data()?.organizationId) {
-            return true; 
-        }
-
-        const orgsRef = collection(firestore, 'organizations');
-        const orgQuery = query(orgsRef, where('name', '==', 'Default Organization'));
-        const orgSnapshot = await getDocs(orgQuery);
-        if (orgSnapshot.empty) {
-            toast({ title: 'System Not Ready', description: 'The application has not been fully configured.', variant: 'destructive'});
-            return false;
-        }
-        const orgId = orgSnapshot.docs[0].id;
-        const role = isGlobalAdmin ? 'Global Admin' : 'Viewer';
-        const userProfileData: Omit<UserProfile, 'id'> = {
-            name: user.displayName || user.email!.split('@')[0],
-            email: user.email!,
-            role: role,
-            avatarUrl: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`,
-            organizationId: orgId,
-            organizationIds: [orgId],
-        };
-        await setDoc(userDocRef, userProfileData, { merge: true });
-        const orgDocRef = doc(firestore, 'organizations', orgId);
-        await setDoc(orgDocRef, { members: { [user.uid]: role } }, { merge: true });
-        toast({ title: "Profile Created", description: "Welcome! Your user profile has been successfully set up." });
-        return true;
-    } catch (e: any) {
-        console.error("Profile setup failed:", e);
-        toast({ title: 'Profile Setup Failed', description: `An error occurred: ${e.message}`, variant: 'destructive' });
-        return false;
-    }
-}
-
-const PUBLIC_PAGES = ['/login', '/signup', '/forgot-password'];
-
-export function UserProvider({ children }: { children: React.ReactNode }) {
-  const app = useFirebaseApp();
-  const firestore = useFirestore();
-  const { toast } = useToast();
-  const pathname = usePathname();
-
+export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [profileReady, setProfileReady] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
-  
-  const { isGlobalAdmin, isLoadingGlobalAdmin } = useIsGlobalAdmin();
-
-  const isPublicPage = PUBLIC_PAGES.includes(pathname);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<any>(null);
+  const [userDocument, setUserDocument] = useState<UserDocument | null>(null);
+  const [isUserDocLoading, setIsUserDocLoading] = useState(true);
+  const firestore = useFirestore();
+  const firebaseApp = useFirebaseApp();
+  const [auth, setAuth] = useState<Auth | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
-    if (!app || !firestore || isPublicPage) {
-        setAuthLoading(false);
-        return;
+    if (firebaseApp) {
+      setAuth(getAuth(firebaseApp));
     }
+  }, [firebaseApp]);
 
-    const auth = getAuth(app);
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setAuthLoading(true);
-      setProfileReady(false);
+  useEffect(() => {
+    if (!auth) return;
 
-      if (firebaseUser) {
-        const isProfileReady = await ensureUserProfile(firestore, firebaseUser, toast, isGlobalAdmin);
-        setUser(firebaseUser);
-        setProfileReady(isProfileReady);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setUser(user);
+      setLoading(false);
+      if (user) {
+        setIsUserDocLoading(true);
+        const userDocRef = doc(firestore, 'users', user.uid);
+        try {
+          const docSnap = await getDoc(userDocRef);
+          if (docSnap.exists()) {
+            setUserDocument(docSnap.data() as UserDocument);
+          } else {
+            setUserDocument(null);
+          }
+        } catch (e) {
+          console.error("Failed to fetch user document:", e);
+          setUserDocument(null);
+        } finally {
+          setIsUserDocLoading(false);
+        }
       } else {
-        setUser(null);
+        setUserDocument(null);
+        setIsUserDocLoading(false);
       }
-      setAuthLoading(false);
     });
 
     return () => unsubscribe();
-  }, [app, firestore, toast, isGlobalAdmin, isPublicPage]);
+  }, [auth, firestore]);
 
-  const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !user || isPublicPage) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user, isPublicPage]);
+  const setupProfile = async (orgId: string, role: string): Promise<boolean> => {
+    if (!user) {
+      toast({ title: 'Authentication Error', description: 'No user is logged in.', variant: 'destructive' });
+      return false;
+    }
 
-  const { data: userData } = useDoc<UserProfile>(userDocRef, { disabled: !profileReady });
+    const userDocRef = doc(firestore, 'users', user.uid);
+    const orgDocRef = doc(firestore, 'organizations', orgId);
+    const userData = {
+      organizationId: orgId,
+      role: role,
+      name: user.displayName || 'Unnamed User',
+      email: user.email,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(userDocRef, userData, { merge: true });
+      await setDoc(orgDocRef, { members: { [user.uid]: role } }, { merge: true });
+
+      toast({ title: "Profile Created", description: "Welcome! Your user profile has been successfully set up." });
+      return true;
+    } catch (e: any) {
+      console.error("Profile setup failed:", e);
+      const permissionError = new FirestorePermissionError({
+        path: `organizations/${orgId}`,
+        operation: 'update',
+        requestResourceData: { members: { [user.uid]: role } },
+      });
+      toast({
+        title: 'Profile Setup Failed',
+        description: permissionError.message,
+        variant: 'destructive',
+      });
+      return false;
+    }
+  };
   
-  // On public pages, loading is always false.
-  // On private pages, we are loading until auth is done and a user's profile is ready.
-  const isOverallLoading = isPublicPage ? false : (authLoading || (!!user && !profileReady));
+  if (!auth) {
+    return null; // Or a loading indicator
+  }
 
   return (
-    <UserContext.Provider value={{ user, userData, loading: isOverallLoading }}>
+    <UserContext.Provider value={{ user, loading, error, userDocument, isUserDocLoading, setupProfile }}>
       {children}
     </UserContext.Provider>
   );
-}
+};
+
+export const useUser = () => {
+  const context = useContext(UserContext);
+  if (context === undefined) {
+    throw new Error('useUser must be used within a UserProvider');
+  }
+  return context;
+};

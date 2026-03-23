@@ -84,7 +84,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
   const handleLogout = async () => {
     const auth = getAuth();
     await signOut(auth);
-    router.push('/login');
+    router.push('/');
   };
 
   const handleOrgChange = (orgId: string, silent = false) => {
@@ -330,7 +330,7 @@ export default function AppSidebar({ setUploadOpen }: { setUploadOpen: (isOpen: 
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="flex items-center justify-center text-xs text-muted-foreground mt-4 group-data-[state=collapsed]:hidden">
-          v2.3.9 <Copyright className="h-3 w-3 mx-1" /> 2026
+          v2.4.0 <Copyright className="h-3 w-3 mx-1" /> 2026
         </div>
       </SidebarFooter>
     </Sidebar>

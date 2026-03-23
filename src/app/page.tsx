@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -20,12 +19,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, loading: userLoading } = useUser();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!userLoading && user) {
       router.push('/dashboard');
     }
-  }, [user, router]);
+  }, [user, userLoading, router]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +40,7 @@ export default function LoginPage() {
     
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.push('/dashboard');
+      // The redirect is now handled by the useEffect above
     } catch (error: any) {
       console.error('Authentication failed:', error);
       toast({
@@ -48,6 +52,18 @@ export default function LoginPage() {
     }
   };
 
+  // On the server, or before the client has mounted, show a loader
+  // to prevent hydration mismatch.
+  if (!mounted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
+  }
+
+  // After mounting, if the user data is loading or the user is already logged in,
+  // continue showing the loader. The useEffect will handle the redirect.
   if (userLoading || user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -56,6 +72,7 @@ export default function LoginPage() {
     );
   }
 
+  // Only show the login form if not loading and no user is logged in
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
       <Card className="w-full max-w-sm relative z-10 shadow-2xl">
