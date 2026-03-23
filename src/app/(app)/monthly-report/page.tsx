@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Download, FileText, Loader2, Sparkles } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, Organization } from '@/lib/types';
+import type { Income, Expense, Organization, Donation, Salary } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -43,12 +43,24 @@ export default function MonthlyReportPage() {
     if (!firestore || !userData?.organizationId) return null;
     return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
   }, [firestore, userData?.organizationId]);
+  
+  const donationsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/donations`));
+  }, [firestore, userData?.organizationId]);
+
+  const salariesQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/salaries`));
+  }, [firestore, userData?.organizationId]);
 
   const { data: incomeData } = useCollection<Income>(incomeQuery);
   const { data: expenseData } = useCollection<Expense>(expenseQuery);
+  const { data: donationsData } = useCollection<Donation>(donationsQuery);
+  const { data: salariesData } = useCollection<Salary>(salariesQuery);
 
   const handleGenerateReport = () => {
-    if (!incomeData || !expenseData || !startDate || !endDate) return;
+    if (!incomeData || !expenseData || !donationsData || !salariesData || !startDate || !endDate) return;
 
     setIsLoading(true);
 
@@ -64,27 +76,44 @@ export default function MonthlyReportPage() {
       const itemDate = getD(i.date);
       return itemDate >= start && itemDate <= end;
     });
+    
+    const donationsInRange = donationsData.filter(d => {
+      const itemDate = getD(d.date);
+      return itemDate >= start && itemDate <= end;
+    });
 
     const expenseInRange = expenseData.filter(e => {
       const itemDate = getD(e.date);
       return itemDate >= start && itemDate <= end;
     });
+    
+    const salariesInRange = salariesData.filter(s => {
+      const itemDate = getD(s.date);
+      return itemDate >= start && itemDate <= end;
+    });
 
-    const totalIncome = incomeInRange.reduce((sum, i) => sum + i.amount, 0);
-    const totalExpense = expenseInRange.reduce((sum, e) => sum + e.amount, 0);
+    const totalIncome = incomeInRange.reduce((sum, i) => sum + i.amount, 0) + donationsInRange.reduce((sum, d) => sum + d.amount, 0);
+    const totalExpense = expenseInRange.reduce((sum, e) => sum + e.amount, 0) + salariesInRange.reduce((sum, s) => sum + s.amount, 0);
 
     const incomeByCategory = incomeInRange.reduce((acc, i) => {
       const category = i.category || 'Other';
       return { ...acc, [category]: (acc[category] || 0) + i.amount };
     }, {} as Record<string, number>);
+    
+    const incomeFromDonations = donationsInRange.reduce((sum, d) => sum + d.amount, 0);
+    if (incomeFromDonations > 0) {
+      incomeByCategory['Monthly Donation'] = (incomeByCategory['Monthly Donation'] || 0) + incomeFromDonations;
+    }
 
     const expenseByCategory = expenseInRange.reduce((acc, e) => {
-      let cat = e.category || 'Other';
-      if (e.employeeId) {
-        cat = 'Monthly Salary';
-      }
+      const cat = e.category || 'Other';
       return { ...acc, [cat]: (acc[cat] || 0) + e.amount };
     }, {} as Record<string, number>);
+    
+    const expenseFromSalaries = salariesInRange.reduce((sum, s) => sum + s.amount, 0);
+    if (expenseFromSalaries > 0) {
+      expenseByCategory['Monthly Salary'] = (expenseByCategory['Monthly Salary'] || 0) + expenseFromSalaries;
+    }
 
     setReportData({
       totalIncome,

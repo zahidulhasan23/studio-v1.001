@@ -39,45 +39,45 @@ export default function ReportsPage() {
       <PageHeader title="Reports" />
       <div className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="hover:shadow-lg transition-shadow duration-300">
+          <Card className="hover:shadow-lg transition-shadow duration-300 flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-lg font-medium">Custom Report</CardTitle>
               <FileText className="h-6 w-6 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground mb-4">
+            <CardContent className="flex-1 flex flex-col justify-end">
+              <p className="text-xs text-muted-foreground mb-2.5">
                 Create a detailed, customized report based on your specific needs.
               </p>
               <Button asChild className="w-full">
-                <Link href="/custom-report">View Report</Link>
+                <Link href="/custom-report">View Custom Report</Link>
               </Button>
             </CardContent>
           </Card>
-          <Card className="hover:shadow-lg transition-shadow duration-300">
+          <Card className="hover:shadow-lg transition-shadow duration-300 flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-lg font-medium">Summary Report</CardTitle>
               <PieChart className="h-6 w-6 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground mb-4">
+            <CardContent className="flex-1 flex flex-col justify-end">
+              <p className="text-xs text-muted-foreground mb-2.5">
                 Get a high-level overview of your financial data in a summary report.
               </p>
               <Button asChild className="w-full">
-                <Link href="/custom-report/summary">View Report</Link>
+                <Link href="/custom-report/summary">View Summary Report</Link>
               </Button>
             </CardContent>
           </Card>
-           <Card className="hover:shadow-lg transition-shadow duration-300">
+           <Card className="hover:shadow-lg transition-shadow duration-300 flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-lg font-medium">Monthly Report</CardTitle>
               <FileText className="h-6 w-6 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground mb-4">
+            <CardContent className="flex-1 flex flex-col justify-end">
+              <p className="text-xs text-muted-foreground mb-2.5">
                 Generate a monthly report of income and expenses.
               </p>
               <Button asChild className="w-full">
-                <Link href="/monthly-report">View Report</Link>
+                <Link href="/monthly-report">View Monthly Report</Link>
               </Button>
             </CardContent>
           </Card>

@@ -18,10 +18,10 @@ export function DraggableUploadButton({ setUploadOpen }: DraggableUploadButtonPr
     return (
         <Button
             size="icon"
-            className="h-8 w-8 fixed top-[15px] right-[10px] z-50 shadow-lg rounded-full hidden lg:flex items-center justify-center bg-sidebar border text-white hover:text-black hover:bg-[#939ca8] transition-colors"
+            className="h-10 w-10 fixed bottom-7 right-1 z-50 shadow-lg rounded-full hidden lg:flex items-center justify-center bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             onClick={() => setUploadOpen(true)}
         >
-            <UploadCloud size={16} />
+            <UploadCloud size={32} />
         </Button>
     );
 }
