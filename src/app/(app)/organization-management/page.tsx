@@ -301,7 +301,7 @@ function ManageCategoriesDialog({
                         const status = c.status || 'Active';
                         return (
                         <TableRow key={c.id}>
-                            <TableCell><div className="bg-accent p-2 rounded-md w-fit"><Icon className="h-4 w-4 text-primary" /></div></TableCell>
+                            <TableCell><div className="bg-sidebar/30 p-2 rounded-md w-fit"><Icon className="h-4 w-4 text-primary" /></div></TableCell>
                             <TableCell className="font-medium">{c.name}</TableCell>
                             <TableCell><Badge variant={status === 'Active' ? 'default' : 'secondary'}>{status}</Badge></TableCell>
                             <TableCell className="text-right">
