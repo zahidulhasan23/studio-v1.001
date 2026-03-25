@@ -46,25 +46,6 @@ const presetPalettes: Record<string, Omit<Palette, 'foreground' | 'mutedForegrou
   'nordic-night': { background: '220 20% 12%', card: '220 20% 16%', primary: '190 60% 50%', primaryForeground: '0 0% 100%' },
 };
 
-const fontMap: Record<string, string> = {
-  inter: "'Inter', sans-serif",
-  roboto: "'Roboto', sans-serif",
-  montserrat: "'Montserrat', sans-serif",
-  playfair: "'Playfair Display', serif",
-  fira: "'Fira Code', monospace",
-  poppins: "'Poppins', sans-serif",
-  nunito: "'Nunito', sans-serif",
-  merriweather: "'Merriweather', serif",
-  oswald: "'Oswald', sans-serif",
-  lato: "'Lato', sans-serif",
-  opensans: "'Open Sans', sans-serif",
-  quicksand: "'Quicksand', sans-serif",
-  raleway: "'Raleway', sans-serif",
-  librebaskerville: "'Libre Baskerville', serif",
-  ubuntu: "'Ubuntu', sans-serif",
-  lora: "'Lora', serif",
-};
-
 // This function generates full palettes with foreground colors based on background lightness.
 const finalPalettes: Record<string, Palette> = Object.entries(presetPalettes).reduce((acc, [name, palette]) => {
   const bgParts = palette.background.split(' ');
@@ -129,13 +110,7 @@ export function ThemeManager() {
   useEffect(() => {
     if (!userData?.appearance) return;
 
-    const { font } = userData.appearance;
     const root = document.documentElement;
-
-    if (font && fontMap[font]) {
-      root.style.setProperty('--font-body', fontMap[font]);
-      root.style.setProperty('--font-headline', fontMap[font]);
-    }
 
     if (activePalette) {
       root.style.setProperty('--background', activePalette.background);
@@ -158,15 +133,18 @@ export function ThemeManager() {
       root.style.setProperty('--sidebar-ring', activePalette.primaryForeground);
 
       // Derive border and input from background
-      const bgParts = activePalette.background.split(' ');
-      const lightness = parseInt(bgParts[2]);
+      const [h, s, l] = activePalette.background.split(' ').map(parseFloat);
 
-      if (lightness < 50) { // Dark mode
-        root.style.setProperty('--border', '217 32% 17%');
-        root.style.setProperty('--input', '217 32% 17%');
+      if (l < 50) { // Dark mode
+        const borderLightness = Math.min(100, l + 10);
+        const inputLightness = Math.min(100, l + 15);
+        root.style.setProperty('--border', `${h} ${s}% ${borderLightness}%`);
+        root.style.setProperty('--input', `${h} ${s}% ${inputLightness}%`);
       } else { // Light mode
-        root.style.setProperty('--border', '145 20% 80%');
-        root.style.setProperty('--input', '145 20% 86%');
+        const borderLightness = Math.max(0, l - 10);
+        const inputLightness = Math.max(0, l - 15);
+        root.style.setProperty('--border', `${h} ${s}% ${borderLightness}%`);
+        root.style.setProperty('--input', `${h} ${s}% ${inputLightness}%`);
       }
     }
   }, [userData, activePalette]);
