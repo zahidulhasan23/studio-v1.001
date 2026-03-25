@@ -88,6 +88,22 @@ const fonts = [
   { id: 'ubuntu', name: 'Ubuntu' },
   { id: 'lora', name: 'Lora' },
   { id: 'fira', name: 'Fira Code' },
+  { id: 'notosans', name: 'Noto Sans' },
+  { id: 'source-sans-pro', name: 'Source Sans Pro' },
+  { id: 'pt-sans', name: 'PT Sans' },
+  { id: 'work-sans', name: 'Work Sans' },
+  { id: 'space-grotesk', name: 'Space Grotesk' },
+  { id: 'roboto-mono', name: 'Roboto Mono' },
+  { id: 'inconsolata', name: 'Inconsolata' },
+  { id: 'ibm-plex-sans', name: 'IBM Plex Sans' },
+  { id: 'karla', name: 'Karla' },
+  { id: 'arvo', name: 'Arvo' },
+  { id: 'cormorant-garamond', name: 'Cormorant Garamond' },
+  { id: 'eb-garamond', name: 'EB Garamond' },
+  { id: 'spectral', name: 'Spectral' },
+  { id: 'rubik', name: 'Rubik' },
+  { id: 'biorhyme', name: 'BioRhyme' },
+  { id: 'cabin', name: 'Cabin' },
 ];
 
 const presetPalettes = [

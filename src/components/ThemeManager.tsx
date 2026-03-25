@@ -63,6 +63,22 @@ const fontMap: Record<string, { body: string; headline: string; code: string }> 
   ubuntu: { body: 'Ubuntu', headline: 'Ubuntu', code: 'Fira Code' },
   lora: { body: 'Lora', headline: 'Lora', code: 'Fira Code' },
   fira: { body: 'Fira Code', headline: 'Fira Code', code: 'Fira Code' },
+  notosans: { body: 'Noto Sans', headline: 'Noto Sans', code: 'Fira Code' },
+  'source-sans-pro': { body: 'Source Sans Pro', headline: 'Source Sans Pro', code: 'Fira Code' },
+  'pt-sans': { body: 'PT Sans', headline: 'PT Sans', code: 'Fira Code' },
+  'work-sans': { body: 'Work Sans', headline: 'Work Sans', code: 'Fira Code' },
+  'space-grotesk': { body: 'Space Grotesk', headline: 'Space Grotesk', code: 'Fira Code' },
+  'roboto-mono': { body: 'Roboto Mono', headline: 'Roboto Mono', code: 'Fira Code' },
+  'inconsolata': { body: 'Inconsolata', headline: 'Inconsolata', code: 'Fira Code' },
+  'ibm-plex-sans': { body: 'IBM Plex Sans', headline: 'IBM Plex Sans', code: 'Fira Code' },
+  'karla': { body: 'Karla', headline: 'Karla', code: 'Fira Code' },
+  'arvo': { body: 'Arvo', headline: 'Arvo', code: 'Fira Code' },
+  'cormorant-garamond': { body: 'Cormorant Garamond', headline: 'Cormorant Garamond', code: 'Fira Code' },
+  'eb-garamond': { body: 'EB Garamond', headline: 'EB Garamond', code: 'Fira Code' },
+  'spectral': { body: 'Spectral', headline: 'Spectral', code: 'Fira Code' },
+  'rubik': { body: 'Rubik', headline: 'Rubik', code: 'Fira Code' },
+  'biorhyme': { body: 'BioRhyme', headline: 'BioRhyme', code: 'Fira Code' },
+  'cabin': { body: 'Cabin', headline: 'Cabin', code: 'Fira Code' },
 };
 
 
