@@ -56,11 +56,14 @@ import {
   deleteDoc, 
   doc, 
   getDocs, 
+  query, 
+  where 
 } from 'firebase/firestore';
 import type { Organization, CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { BackupRestoreCard } from './BackupRestoreCard';
+import { GoogleDriveBackupCard } from './GoogleDriveBackupCard';
 
 const customPaletteFormSchema = z.object({
   id: z.string().optional(),
@@ -163,9 +166,16 @@ export default function SettingsPage() {
   const canAccessSettings = userRole === 'Admin' || isGlobalAdmin;
 
   const organizationsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return collection(firestore, 'organizations');
-  }, [firestore, user]);
+    if (!firestore || !user || !userData) return null;
+
+    if (userData.role === 'Global Admin') {
+      return collection(firestore, 'organizations');
+    } else if (userData.organizationId) {
+      return query(collection(firestore, 'organizations'), where('__name__', '==', userData.organizationId));
+    } else {
+      return null;
+    }
+  }, [firestore, user, userData]);
 
   const { data: organizations } = useCollection<Organization>(organizationsQuery);
   
@@ -472,6 +482,8 @@ export default function SettingsPage() {
         </Card>
 
         <BackupRestoreCard />
+        
+        <GoogleDriveBackupCard />
 
         {isGlobalAdmin && (
           <div className="pt-10 border-t">

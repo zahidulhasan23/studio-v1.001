@@ -1,9 +1,11 @@
 
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
+import { createBackup, uploadToGoogleDrive } from './backup';
 
 admin.initializeApp();
 
+// Existing functions
 export const onOrganizationUpdated = functions.firestore
   .document('organizations/{orgId}')
   .onUpdate(async (change, context) => {
@@ -141,5 +143,25 @@ export const deleteUser = functions.https.onCall(async (data, context) => {
         throw error;
       }
       throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
+    }
+});
+
+// Google Drive functions
+export { getGoogleDriveAuthUrl, saveGoogleDriveCredentials } from './google-drive';
+
+// Scheduled backup function
+export const dailyBackup = functions.pubsub.schedule('every 24 hours').onRun(async (context) => {
+    const firestore = admin.firestore();
+    const organizationsRef = firestore.collection('organizations');
+    const snapshot = await organizationsRef.get();
+
+    for (const doc of snapshot.docs) {
+        const orgData = doc.data();
+        if (orgData.googleDrive && orgData.googleDrive.credentials) {
+            console.log(`Starting backup for organization ${doc.id}`);
+            const backupData = await createBackup(doc.id);
+            await uploadToGoogleDrive(orgData.googleDrive.credentials, backupData, doc.id);
+            console.log(`Backup for organization ${doc.id} completed.`);
+        }
     }
 });
