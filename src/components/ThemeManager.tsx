@@ -46,6 +46,26 @@ const presetPalettes: Record<string, Omit<Palette, 'foreground' | 'mutedForegrou
   'nordic-night': { background: '220 20% 12%', card: '220 20% 16%', primary: '190 60% 50%', primaryForeground: '0 0% 100%' },
 };
 
+const fontMap: Record<string, { body: string; headline: string; code: string }> = {
+  inter: { body: 'Inter', headline: 'Inter', code: 'Fira Code' },
+  roboto: { body: 'Roboto', headline: 'Roboto', code: 'Fira Code' },
+  poppins: { body: 'Poppins', headline: 'Poppins', code: 'Fira Code' },
+  nunito: { body: 'Nunito', headline: 'Nunito', code: 'Fira Code' },
+  montserrat: { body: 'Montserrat', headline: 'Montserrat', code: 'Fira Code' },
+  lato: { body: 'Lato', headline: 'Lato', code: 'Fira Code' },
+  opensans: { body: 'Open Sans', headline: 'Open Sans', code: 'Fira Code' },
+  quicksand: { body: 'Quicksand', headline: 'Quicksand', code: 'Fira Code' },
+  raleway: { body: 'Raleway', headline: 'Raleway', code: 'Fira Code' },
+  oswald: { body: 'Oswald', headline: 'Oswald', code: 'Fira Code' },
+  merriweather: { body: 'Merriweather', headline: 'Merriweather', code: 'Fira Code' },
+  playfair: { body: 'Playfair Display', headline: 'Playfair Display', code: 'Fira Code' },
+  librebaskerville: { body: 'Libre Baskerville', headline: 'Libre Baskerville', code: 'Fira Code' },
+  ubuntu: { body: 'Ubuntu', headline: 'Ubuntu', code: 'Fira Code' },
+  lora: { body: 'Lora', headline: 'Lora', code: 'Fira Code' },
+  fira: { body: 'Fira Code', headline: 'Fira Code', code: 'Fira Code' },
+};
+
+
 // This function generates full palettes with foreground colors based on background lightness.
 const finalPalettes: Record<string, Palette> = Object.entries(presetPalettes).reduce((acc, [name, palette]) => {
   const bgParts = palette.background.split(' ');
@@ -111,6 +131,14 @@ export function ThemeManager() {
     if (!userData?.appearance) return;
 
     const root = document.documentElement;
+
+    // Handle font change
+    const fontChoice = userData.appearance.font || 'inter';
+    const selectedFont = fontMap[fontChoice] || fontMap.inter;
+    root.style.setProperty('--font-body', selectedFont.body);
+    root.style.setProperty('--font-headline', selectedFont.headline);
+    root.style.setProperty('--font-code', selectedFont.code);
+
 
     if (activePalette) {
       root.style.setProperty('--background', activePalette.background);

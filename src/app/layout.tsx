@@ -26,7 +26,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className={cn('antialiased')} suppressHydrationWarning={true}>
+      <body className={cn('antialiased font-body')} suppressHydrationWarning={true}>
         <FirebaseClientProvider>
           <ThemeManager />
           {children}
