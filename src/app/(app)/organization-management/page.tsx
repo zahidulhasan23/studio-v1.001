@@ -60,6 +60,7 @@ import {
   Plane,
   Gift,
   ShoppingCart,
+  Type,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -140,9 +141,15 @@ const categoryFormSchema = z.object({
     status: z.enum(['Active', 'Inactive']),
   });
 
+const pdfFontFormSchema = z.object({
+    headingFontSize: z.coerce.number().min(8).max(24),
+    bodyFontSize: z.coerce.number().min(6).max(18),
+});
+
 type OrgFormValues = z.infer<typeof orgFormSchema>;
 type HeadingFormValues = z.infer<typeof headingFormSchema>;
 type CategoryFormValues = z.infer<typeof categoryFormSchema>;
+type PdfFontFormValues = z.infer<typeof pdfFontFormSchema>;
 
 const defaultPages = [
     { id: '/dashboard', label: 'Dashboard', icon: Home },
@@ -628,6 +635,61 @@ function ManagePagesDialog({
   )
 }
 
+function PdfReportSettingsCard({ organization }: { organization: Organization }) {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+
+    const pdfFontForm = useForm<PdfFontFormValues>({
+        resolver: zodResolver(pdfFontFormSchema),
+        defaultValues: {
+            headingFontSize: 12,
+            bodyFontSize: 10,
+        },
+    });
+
+    useEffect(() => {
+        if (organization.pdfFontSizes) {
+            pdfFontForm.reset(organization.pdfFontSizes);
+        } else {
+            pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
+        }
+    }, [organization, pdfFontForm]);
+
+    const onPdfFontSubmit = (data: PdfFontFormValues) => {
+        if (!firestore || !organization) return;
+        updateDoc(doc(firestore, 'organizations', organization.id), { pdfFontSizes: data })
+            .then(() => {
+                toast({ title: 'PDF Font Sizes Updated' });
+            });
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-primary" />
+                    <CardTitle>PDF Report Settings</CardTitle>
+                </div>
+                <CardDescription>
+                    Customize PDF report font sizes for <span className="font-semibold text-primary">{organization.name}</span>
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...pdfFontForm}>
+                    <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
+                        <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
+                            <FormItem><FormLabel>Heading Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={pdfFontForm.control} name="bodyFontSize" render={({ field }) => (
+                            <FormItem><FormLabel>Body Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <Button type="submit">Save PDF Fonts</Button>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    );
+}
 
 export default function OrganizationManagementPage() {
   const { user, userData, loading: userLoading } = useUser();
@@ -663,6 +725,11 @@ export default function OrganizationManagementPage() {
     return [...organizations].sort((a, b) => (a.order || 0) - (b.order || 0));
   }, [organizations]);
   
+  const activeOrganization = useMemo(() => {
+    if (!organizations || !userData?.organizationId) return null;
+    return organizations.find(org => org.id === userData.organizationId);
+  }, [organizations, userData?.organizationId]);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
@@ -917,6 +984,10 @@ export default function OrganizationManagementPage() {
               </Table>
             </CardContent>
           </Card>
+        )}
+
+        {activeOrganization && (
+            <PdfReportSettingsCard organization={activeOrganization} />
         )}
       </div>
       

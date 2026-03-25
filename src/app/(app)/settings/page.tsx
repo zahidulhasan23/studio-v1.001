@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/card';
 import {
   PlusCircle,
-  FileText,
   AlertTriangle,
   Eye,
   EyeOff,
@@ -49,7 +48,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { 
   collection, 
   updateDoc, 
@@ -57,7 +56,7 @@ import {
   doc, 
   getDocs, 
 } from 'firebase/firestore';
-import type { Organization, CustomPalette } from '@/lib/types';
+import type { CustomPalette } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { BackupRestoreCard } from './BackupRestoreCard';
@@ -70,13 +69,7 @@ const customPaletteFormSchema = z.object({
   primary: z.string().startsWith('#', 'Must be a hex color'),
 });
 
-const pdfFontFormSchema = z.object({
-  headingFontSize: z.coerce.number().min(8).max(24),
-  bodyFontSize: z.coerce.number().min(6).max(18),
-});
-
 type CustomPaletteFormValues = z.infer<typeof customPaletteFormSchema>;
-type PdfFontFormValues = z.infer<typeof pdfFontFormSchema>;
 
 const fonts = [
   { id: 'inter', name: 'Inter' },
@@ -143,14 +136,6 @@ export default function SettingsPage() {
     defaultValues: { name: '', background: '#ffffff', card: '#ffffff', primary: '#1a4d2e' },
   });
 
-  const pdfFontForm = useForm<PdfFontFormValues>({
-    resolver: zodResolver(pdfFontFormSchema),
-    defaultValues: {
-      headingFontSize: 12,
-      bodyFontSize: 10,
-    },
-  });
-
   const [isDangerZoneVisible, setIsDangerZoneVisible] = useState(false);
   const [isResetButtonVisible, setIsResetButtonVisible] = useState(false);
   const [showDangerConfirm, setShowDangerConfirm] = useState(false);
@@ -161,28 +146,6 @@ export default function SettingsPage() {
   const userRole = userData?.role;
   const isGlobalAdmin = userRole === 'Global Admin';
   const canAccessSettings = userRole === 'Admin' || isGlobalAdmin;
-
-  const organizationsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return collection(firestore, 'organizations');
-  }, [firestore, user]);
-
-  const { data: organizations } = useCollection<Organization>(organizationsQuery);
-  
-  const activeOrganization = useMemo(() => {
-    if (!organizations || !userData?.organizationId) return null;
-    return organizations.find(org => org.id === userData.organizationId);
-  }, [organizations, userData?.organizationId]);
-
-  useEffect(() => {
-    if (activeOrganization) {
-      if (activeOrganization.pdfFontSizes) {
-        pdfFontForm.reset(activeOrganization.pdfFontSizes);
-      } else {
-        pdfFontForm.reset({ headingFontSize: 12, bodyFontSize: 10 });
-      }
-    }
-  }, [activeOrganization, pdfFontForm]);
 
   const handleUpdateAppearance = (values: { font?: string; color?: string }) => {
     if (!firestore || !user) return;
@@ -250,14 +213,6 @@ export default function SettingsPage() {
     setIsEditing(true);
     paletteForm.reset(palette);
     setCustomPaletteDialogOpen(true);
-  };
-
-  const onPdfFontSubmit = (data: PdfFontFormValues) => {
-    if (!firestore || !activeOrganization) return;
-    updateDoc(doc(firestore, 'organizations', activeOrganization.id), { pdfFontSizes: data })
-      .then(() => {
-        toast({ title: 'PDF Font Sizes Updated' });
-      });
   };
 
   const handleFactoryReset = async () => {
@@ -437,37 +392,6 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-              <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-primary" />
-                <CardTitle>PDF Report Settings</CardTitle>
-              </div>
-              <CardDescription>
-                Customize PDF report font sizes for your currently active organization: <span className="font-semibold text-primary">{activeOrganization?.name || '...'}</span>
-              </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {activeOrganization ? (
-                <Form {...pdfFontForm}>
-                  <form onSubmit={pdfFontForm.handleSubmit(onPdfFontSubmit)} className="flex items-end gap-4">
-                    <FormField control={pdfFontForm.control} name="headingFontSize" render={({ field }) => (
-                      <FormItem><FormLabel>Heading Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={pdfFontForm.control} name="bodyFontSize" render={({ field }) => (
-                      <FormItem><FormLabel>Body Font Size</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <Button type="submit">Save PDF Fonts</Button>
-                  </form>
-                </Form>
-            ) : (
-                <p className="text-sm text-muted-foreground">
-                    { !userData ? 'Loading user data...' : 'No active organization selected. Please select an organization from the sidebar.'}
-                </p>
-            )}
           </CardContent>
         </Card>
 
