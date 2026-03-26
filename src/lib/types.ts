@@ -66,6 +66,7 @@ export interface BankAccount {
   initialBalance: number;
   currentBalance: number;
   organizationId: string;
+  baseBalanceDate?: Timestamp | Date | string;
 }
 
 export interface Income {
