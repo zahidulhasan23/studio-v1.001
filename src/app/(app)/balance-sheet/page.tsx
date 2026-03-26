@@ -45,7 +45,8 @@ import {
   PieChart,
   CalendarDays,
   GraduationCap,
-  Calculator
+  Calculator,
+  Users
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, doc, updateDoc, addDoc, getDocs } from 'firebase/firestore';
@@ -181,6 +182,12 @@ export default function BalanceSheetPage() {
     return currentOrganization.activePages.includes('/student-fees');
   }, [currentOrganization]);
 
+  const salaryPageActive = useMemo(() => {
+    if (!currentOrganization) return true;
+    if (currentOrganization.activePages === undefined) return true;
+    return currentOrganization.activePages.includes('/salary');
+  }, [currentOrganization]);
+
   const stats = useMemo(() => {
     const validIncome = (incomeData || []).filter(i => !i.isTrashed);
     const validExpenses = (expenseData || []).filter(e => !e.isTrashed);
@@ -230,12 +237,19 @@ export default function BalanceSheetPage() {
     });
 
     const expenseByCat: Record<string, number> = {};
+    const salariesByYear: Record<number, number> = {};
     validExpenses.forEach(e => {
       let cat = e.category || 'Other';
       if (e.employeeId) {
           cat = 'Monthly Salary';
       }
       expenseByCat[cat] = (expenseByCat[cat] || 0) + e.amount;
+
+      if (cat === 'Monthly Salary') {
+        const date = (e.date as any)?.toDate ? (e.date as any).toDate() : new Date(e.date);
+        const year = date.getFullYear();
+        salariesByYear[year] = (salariesByYear[year] || 0) + e.amount;
+      }
     });
     
     const orderedIncomeCategories = Object.entries(incomeByCat).sort(([keyA], [keyB]) => {
@@ -266,7 +280,8 @@ export default function BalanceSheetPage() {
       expenseByCat: Object.fromEntries(orderedExpenseCategories),
       totalExpense,
       donationsByYear,
-      feesByYear
+      feesByYear,
+      salariesByYear
     };
   }, [bankData, incomeData, expenseData, bankTxData, netLiability]);
 
@@ -463,9 +478,9 @@ export default function BalanceSheetPage() {
         </div>
 
         {/* Assets and Recurring Revenue Breakdown */}
-        <div className={`grid gap-6 ${donationsPageActive && studentFeesPageActive ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+        <div className={`grid gap-6 ${donationsPageActive && studentFeesPageActive && salaryPageActive ? 'lg:grid-cols-4' : (donationsPageActive || studentFeesPageActive || salaryPageActive ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}`}>
           {/* Assets Breakdown */}
-          <Card className={`${donationsPageActive && studentFeesPageActive ? '' : 'col-span-1'}`}>
+          <Card className={`${donationsPageActive && studentFeesPageActive && salaryPageActive ? 'col-span-1' : ''}`}>
             <CardHeader>
               <div className="flex items-center gap-2">
                 <PieChart className="h-5 w-5 text-muted-foreground" />
@@ -507,9 +522,9 @@ export default function BalanceSheetPage() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <CalendarDays className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Donations by Year</CardTitle>
+                  <CardTitle className="text-lg">Monthly Donations by Year</CardTitle>
                 </div>
-                <CardDescription>Historical donation matrix totals.</CardDescription>
+                <CardDescription>Historical monthly donation matrix totals.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Table>
@@ -545,7 +560,7 @@ export default function BalanceSheetPage() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <GraduationCap className="h-5 w-5 text-muted-foreground" />
-                  <CardTitle className="text-lg">Fees by Year</CardTitle>
+                  <CardTitle className="text-lg">Student Fees by Year</CardTitle>
                 </div>
                 <CardDescription>Historical student fee collection totals.</CardDescription>
               </CardHeader>
@@ -569,6 +584,44 @@ export default function BalanceSheetPage() {
                     {Object.keys(stats.feesByYear).length === 0 && (
                       <TableRow>
                         <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No fee history.</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Salaries Yearly Breakdown */}
+          {salaryPageActive && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-muted-foreground" />
+                  <CardTitle className="text-lg">Monthly Salaries by Year</CardTitle>
+                </div>
+                <CardDescription>Historical monthly salary matrix totals.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Year</TableHead>
+                      <TableHead className="text-right">Total Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.entries(stats.salariesByYear)
+                      .sort(([a], [b]) => Number(b) - Number(a))
+                      .map(([year, amt]) => (
+                        <TableRow key={year}>
+                          <TableCell className="font-bold">{year}</TableCell>
+                          <TableCell className="text-right font-black text-destructive">{formatCurrency(amt)}</TableCell>
+                        </TableRow>
+                      ))}
+                    {Object.keys(stats.salariesByYear).length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={2} className="text-center py-4 text-muted-foreground italic">No salary history.</TableCell>
                       </TableRow>
                     )}
                   </TableBody>
