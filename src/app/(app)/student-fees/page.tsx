@@ -195,7 +195,7 @@ export default function StudentFeesPage() {
     const allStudentsQuery = useMemoFirebase(() => {
         if (isUserLoading || !firestore || !userData?.organizationId || !user) return null;
         return query(
-            collection(firestore, `organizations/${userData.organizationId}/donors`),
+            collection(firestore, `organizations/${userData.organizationId}/students`),
             orderBy('name', 'asc')
         );
     }, [firestore, userData?.organizationId, user, isUserLoading]);
@@ -204,7 +204,7 @@ export default function StudentFeesPage() {
 
     const activeStudents = useMemo(() => {
         if (!allStudents) return [];
-        let filtered = allStudents.filter(s => !s.isTrashed && s.type === 'Student' && s.activeYears?.includes(selectedYear));
+        let filtered = allStudents.filter(s => !s.isTrashed && s.activeYears?.includes(selectedYear));
         if (statusFilter !== 'All') {
             filtered = filtered.filter(s => (s.status || 'Active') === statusFilter);
         }
@@ -223,7 +223,7 @@ export default function StudentFeesPage() {
   
       const latestStudentRecords = new Map<string, Student>();
       allStudents
-        .filter(s => s.type === 'Student' && !s.isTrashed)
+        .filter(s => !s.isTrashed)
         .forEach(student => {
           const key = `${student.name}|${student.fatherName || ''}`;
           const existing = latestStudentRecords.get(key);
@@ -262,7 +262,7 @@ export default function StudentFeesPage() {
     const classNames = useMemo(() => {
         if (!allStudents) return [];
         const classes = allStudents
-            .filter(s => s.type === 'Student' && s.activeYears?.includes(selectedYear))
+            .filter(s => s.activeYears?.includes(selectedYear))
             .map(s => s.className || '');
         return ['All', ...Array.from(new Set(classes)).filter(c => c)];
     }, [allStudents, selectedYear]);
@@ -276,7 +276,7 @@ export default function StudentFeesPage() {
             )
             .map((student) => {
                 const row: any = { student, months: Array(12).fill(null), total: 0 };
-                const studentFees = allIncome?.filter((d) => !d.isTrashed && d.donorId === student.id) || [];
+                const studentFees = allIncome?.filter((d) => !d.isTrashed && d.studentId === student.id) || [];
 
                 studentFees.forEach((fee) => {
                     const match = fee.description?.match(monthYearRegex);
@@ -346,10 +346,9 @@ export default function StudentFeesPage() {
                 ...values,
                 monthlyAmount: Number(values.monthlyAmount) || 0,
                 organizationId: userData.organizationId,
-                type: 'Student' as const,
                 activeYears: [selectedYear],
             };
-            addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), studentData)
+            addDoc(collection(firestore, `organizations/${userData.organizationId}/students`), studentData)
                 .then((docRef) => {
                     recordAuditLog(firestore, userData.organizationId, {
                         userId: user.uid,
@@ -367,7 +366,7 @@ export default function StudentFeesPage() {
                 ...values,
                 monthlyAmount: Number(values.monthlyAmount) || 0,
             };
-            const docRef = doc(firestore, `organizations/${userData.organizationId}/donors`, selectedStudent.id);
+            const docRef = doc(firestore, `organizations/${userData.organizationId}/students`, selectedStudent.id);
             updateDoc(docRef, studentData)
                 .then(() => {
                     recordAuditLog(firestore, userData.organizationId, {
@@ -401,7 +400,7 @@ export default function StudentFeesPage() {
                 const student = allStudents?.find(d => d.id === id);
                 if (!student) throw new Error('Student not found');
                 
-                const path = `organizations/${orgId}/donors/${id}`;
+                const path = `organizations/${orgId}/students/${id}`;
                 const category = 'Student';
                 const identifier = student.name;
                 const data = { ...student, description: identifier };
@@ -422,7 +421,7 @@ export default function StudentFeesPage() {
                 const payment = allIncome?.find(p => p.id === id);
                 if (!payment) throw new Error('Payment not found');
     
-                const student = allStudents?.find(d => d.id === payment.donorId);
+                const student = allStudents?.find(d => d.id === payment.studentId);
                 const studentName = student ? student.name : 'Unknown Student';
     
                 const path = `organizations/${orgId}/income/${id}`;
@@ -467,12 +466,11 @@ export default function StudentFeesPage() {
             const newStudentData = {
                 ...rest,
                 activeYears: [selectedYear],
-                type: 'Student' as const,
                 organizationId: userData.organizationId,
                 status: 'Active',
             };
 
-            return addDoc(collection(firestore, `organizations/${userData.organizationId}/donors`), newStudentData);
+            return addDoc(collection(firestore, `organizations/${userData.organizationId}/students`), newStudentData);
         });
 
         Promise.all(promises).then((results) => {
@@ -553,10 +551,10 @@ export default function StudentFeesPage() {
             amount: totalAmount,
             date: Timestamp.fromDate(new Date(values.date)),
             description,
-            category: 'Student Fees',
+            category: 'Student Fee',
             organizationId: userData.organizationId,
             userId: user.uid,
-            donorId: selectedStudent.id,
+            studentId: selectedStudent.id,
             bankAccountId: cashAccount?.id || '',
             proofUrl: values.proofUrl || '',
         };

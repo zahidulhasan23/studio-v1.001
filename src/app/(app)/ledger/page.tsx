@@ -15,7 +15,7 @@ import {
 import { Loader2, Eye, ShieldAlert, Filter, Search, RotateCcw } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee } from '@/lib/types';
+import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee, Donor } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -48,6 +48,7 @@ const toDate = (timestamp: any): Date | null => {
 };
 
 const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
+const studentFeeRegex = /\(Fee for (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\)/;
 
 const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc' | 'desc' = 'desc', searchTerm: string = '') => {
   const { userData } = useUser();
@@ -99,7 +100,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
   const { data: bankData, isLoading: bankLoading } = useCollection<BankAccount>(bankQuery);
   const { data: liabilitiesData, isLoading: liabilitiesLoading } = useCollection<Liability>(liabilitiesQuery);
   const { data: liabilityPaymentsData, isLoading: paymentsLoading } = useCollection<LiabilityPayment>(liabilityPaymentsQuery);
-  const { data: donorsData, isLoading: donorsLoading } = useCollection<Student>(donorsQuery);
+  const { data: donorsData, isLoading: donorsLoading } = useCollection<Donor & Student>(donorsQuery);
   const { data: employeesData, isLoading: employeesLoading } = useCollection<Employee>(employeesQuery);
 
   const ledgerData = useMemo(() => {
@@ -113,10 +114,8 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
     const filteredBankTxs = bankTxData.filter(t => !t.isTrashed);
     const filteredLiabilities = liabilitiesData.filter(t => !t.isTrashed);
     const filteredLiabilityPayments = liabilityPaymentsData.filter(t => !t.isTrashed);
-    const filteredDonors = donorsData.filter(d => !d.isTrashed);
-    const filteredEmployees = employeesData.filter(e => !e.isTrashed);
-    const donorMap = new Map(filteredDonors.map(d => [d.id, d]));
-    const employeeMap = new Map(filteredEmployees.map(e => [e.id, e]));
+    const peopleMap = new Map(donorsData.filter(d => !d.isTrashed).map(d => [d.id, d]));
+    const employeeMap = new Map(employeesData.filter(e => !e.isTrashed).map(e => [e.id, e]));
 
     const cashAcc = bankData.find(b => b.accountName.toLowerCase().includes('cash') || b.bankName.toLowerCase().includes('physical'));
     const liabilitiesById = new Map(filteredLiabilities.map(l => [l.id, l]));
@@ -124,22 +123,33 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
     const allTransactionsRaw = [
       ...filteredIncome.map(t => {
         const date = toDate(t.date);
-        if (!date) return null; // Skip if date is invalid
-
-        const donor = t.donorId ? donorMap.get(t.donorId) : null;
-        if (t.donorId && !donor) return null;
+        if (!date) return null;
 
         let category = t.category || 'Other';
+        let description = t.description;
         let link = `/income?txId=${t.id}`;
+        
+        const personId = t.donorId || t.studentId;
+        const person = personId ? peopleMap.get(personId) : null;
 
-        if (donor) {
-          if (donor.type === 'Student') {
-            category = 'Student Fees';
-            link = '/student-fees';
-          } else {
-            category = 'Monthly Donation';
-            link = '/donations';
-          }
+        if (person) {
+            if (person.type === 'Student' || category === 'Student Fee' || category === 'Student Fees') {
+                category = 'Student Fee';
+                description = person.name;
+                const feeMatch = t.description?.match(studentFeeRegex);
+                if (feeMatch) {
+                    description += ` (${feeMatch[1]}-${feeMatch[2].slice(-2)})`;
+                }
+                link = '/student-fees';
+            } else if (person.type === 'Donor' || category === 'Monthly Donation') {
+                category = 'Monthly Donation';
+                description = person.name;
+                const monthMatch = t.description.match(monthYearRegex);
+                if (monthMatch) {
+                    description += ` (${monthMatch[1]}-${monthMatch[2].slice(-2)})`;
+                }
+                link = '/donations';
+            }
         }
 
         return {
@@ -147,6 +157,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
           transactionType: 'Income' as const,
           date,
           category,
+          description,
           link,
         };
       }),

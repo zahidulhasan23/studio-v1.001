@@ -533,7 +533,7 @@ export default function MonthlyDonationsPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Create',
-            entityType: 'Income',
+            entityType: 'Monthly Donation',
             entityId: docRef.id,
             details: `Recorded monthly donation payment from ${selectedDonor.name}: ${description} (${formatCurrency(amountNum)})`
           });
@@ -551,7 +551,7 @@ export default function MonthlyDonationsPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Update',
-            entityType: 'Income',
+            entityType: 'Monthly Donation',
             entityId: viewingPayment.id,
             details: `Updated monthly donation payment for ${selectedDonor.name}: ${description}`
           });

@@ -618,7 +618,7 @@ export default function MonthlySalariesPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Create',
-            entityType: 'Expense',
+            entityType: 'Monthly Salary',
             entityId: docRef.id,
             details: `Recorded monthly salary payment for ${selectedEmployee.name}: ${description} (${formatCurrency(totalAmount)})`
         });
@@ -629,7 +629,7 @@ export default function MonthlySalariesPage() {
             userId: user.uid,
             userName: userData.name || user.email || 'Admin',
             action: 'Update',
-            entityType: 'Expense',
+            entityType: 'Monthly Salary',
             entityId: viewingPayment.id,
             details: `Updated monthly salary payment for ${selectedEmployee.name}: ${description}`
         });
