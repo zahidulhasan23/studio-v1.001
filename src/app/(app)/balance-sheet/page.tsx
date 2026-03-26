@@ -53,16 +53,12 @@ import { collection, query, doc, updateDoc, addDoc, getDocs } from 'firebase/fir
 import type { Organization, BankAccount, Liability, Income, Expense, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
 
 const cashFormSchema = z.object({
   amount: z.string().refine((val) => !isNaN(Number(val)), {
     message: 'Please enter a valid number.',
   }),
-  baseBalanceDate: z.date(),
+  baseBalanceDate: z.string(),
 });
 
 type CashFormValues = z.infer<typeof cashFormSchema>;
@@ -81,7 +77,7 @@ export default function BalanceSheetPage() {
 
   const form = useForm<CashFormValues>({
     resolver: zodResolver(cashFormSchema),
-    defaultValues: { amount: '', baseBalanceDate: new Date() },
+    defaultValues: { amount: '', baseBalanceDate: new Date().toISOString().split('T')[0] },
   });
 
   const organizationId = userData?.organizationId;
@@ -292,12 +288,18 @@ export default function BalanceSheetPage() {
 
   const handleOpenEditCash = () => {
     if (stats.cashAcc) {
+      const date = stats.cashAcc.baseBalanceDate ? 
+        ((stats.cashAcc.baseBalanceDate as any).toDate ? 
+        (stats.cashAcc.baseBalanceDate as any).toDate() : 
+        new Date(stats.cashAcc.baseBalanceDate))
+        .toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+
       form.reset({ 
         amount: stats.cashAcc.currentBalance.toString(),
-        baseBalanceDate: stats.cashAcc.baseBalanceDate ? (stats.cashAcc.baseBalanceDate as any).toDate() : new Date(),
+        baseBalanceDate: date,
       });
     } else {
-      form.reset({ amount: '0', baseBalanceDate: new Date() });
+      form.reset({ amount: '0', baseBalanceDate: new Date().toISOString().split('T')[0] });
     }
     setIsEditDialogOpen(true);
   };
@@ -312,11 +314,13 @@ export default function BalanceSheetPage() {
     setIsSubmitting(true);
     
     try {
+      const newBaseBalanceDate = new Date(values.baseBalanceDate);
+
       if (stats.cashAcc) {
         const docRef = doc(firestore, `organizations/${organizationId}/bankAccounts`, stats.cashAcc.id);
         await updateDoc(docRef, { 
           currentBalance: Number(values.amount),
-          baseBalanceDate: values.baseBalanceDate,
+          baseBalanceDate: newBaseBalanceDate,
         });
       } else {
         await addDoc(collection(firestore, `organizations/${organizationId}/bankAccounts`), {
@@ -325,7 +329,7 @@ export default function BalanceSheetPage() {
           bankName: 'Physical Cash',
           lastFourDigits: '0000',
           currentBalance: Number(values.amount),
-          baseBalanceDate: values.baseBalanceDate,
+          baseBalanceDate: newBaseBalanceDate,
         });
       }
       toast({ title: 'Balance Adjusted', description: 'The base cash balance has been updated.' });
@@ -694,39 +698,11 @@ export default function BalanceSheetPage() {
                 control={form.control}
                 name="baseBalanceDate"
                 render={({ field }) => (
-                  <FormItem className="flex flex-col">
+                  <FormItem>
                     <FormLabel>Base Balance Date</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={"outline"}
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {field.value ? (
-                              format(field.value, "PPP")
-                            ) : (
-                              <span>Pick a date</span>
-                            )}
-                            <CalendarDays className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("1900-01-01")
-                          }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

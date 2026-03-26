@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2, Eye, ShieldAlert, Filter, Search } from 'lucide-react';
+import { Loader2, Eye, ShieldAlert, Filter, Search, RotateCcw } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee } from '@/lib/types';
@@ -258,15 +258,23 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
         return true;
     });
 
+    const baseDate = cashAcc?.baseBalanceDate ? toDate(cashAcc.baseBalanceDate) : null;
     const oldestTxDate = allTransactions.length > 0 ? allTransactions[0].date : new Date();
-    const initialBalanceDate = normalizedStartDate ? new Date(normalizedStartDate.getTime() - 86400000) : new Date(oldestTxDate.getTime() - 86400000);
+    
+    const initialBalanceDate = normalizedStartDate 
+      ? new Date(normalizedStartDate.getTime() - 86400000) 
+      : (baseDate ? new Date(baseDate.getTime() - 86400000) : new Date(oldestTxDate.getTime() - 86400000));
+
+    const initialBalanceDescription = normalizedStartDate 
+      ? `Balance before ${formatDate(normalizedStartDate)}`
+      : `Opening Balance as of ${formatDate(baseDate || oldestTxDate)}`;
 
     const initialBalanceRow = {
       id: 'initial-balance',
       date: initialBalanceDate,
       transactionType: normalizedStartDate ? 'Before Balance' as const : 'Opening Balance' as const,
       category: '-',
-      description: normalizedStartDate ? `Balance before ${formatDate(normalizedStartDate)}` : 'Opening Balance',
+      description: initialBalanceDescription,
       displayAmount: 0,
       cashBalance: beforeBalance.cash,
       bankBalance: beforeBalance.bank,
@@ -306,6 +314,13 @@ export default function LedgerPage() {
         if (newStartDate && endDate && newStartDate > endDate) {
             setEndDate(newStartDate);
         }
+    };
+
+    const handleResetFilters = () => {
+        setStartDate(undefined);
+        setEndDate(undefined);
+        setSortOrder('desc');
+        setSearchTerm('');
     };
 
     const formatDateForInput = (date: Date | undefined): string => {
@@ -367,41 +382,45 @@ export default function LedgerPage() {
                   </Button>
               </div>
             </div>
-            {showFilters && (
-                <div className="flex flex-wrap gap-4 pt-4">
-                    <div>
-                        <label className='text-sm font-medium'>Start Date</label>
-                        <Input 
-                            type="date" 
-                            className="w-full" 
-                            value={formatDateForInput(startDate)}
-                            onChange={handleStartDateChange} 
-                        />
-                    </div>
-                    <div>
-                        <label className='text-sm font-medium'>End Date</label>
-                        <Input 
-                            type="date" 
-                            className="w-full" 
-                            value={formatDateForInput(endDate)}
-                            min={formatDateForInput(startDate)}
-                            onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
-                        />
-                    </div>
-                    <div>
-                        <label className='text-sm font-medium'>Sort Order</label>
-                        <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
-                            <SelectTrigger className="w-full md:w-[180px]">
-                                <SelectValue placeholder="Sort by" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="desc">Latest to Oldest</SelectItem>
-                                <SelectItem value="asc">Oldest to Latest</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </div>
-            )}
+            <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}>
+              <div className="flex flex-wrap items-end gap-4 pt-4">
+                  <div>
+                      <label className='text-sm font-medium'>Start Date</label>
+                      <Input 
+                          type="date" 
+                          className="w-full" 
+                          value={formatDateForInput(startDate)}
+                          onChange={handleStartDateChange} 
+                      />
+                  </div>
+                  <div>
+                      <label className='text-sm font-medium'>End Date</label>
+                      <Input 
+                          type="date" 
+                          className="w-full" 
+                          value={formatDateForInput(endDate)}
+                          min={formatDateForInput(startDate)}
+                          onChange={e => setEndDate(e.target.value ? new Date(e.target.value) : undefined)} 
+                      />
+                  </div>
+                  <div>
+                      <label className='text-sm font-medium'>Sort Order</label>
+                      <Select value={sortOrder} onValueChange={(value: 'asc' | 'desc') => setSortOrder(value)}>
+                          <SelectTrigger className="w-full md:w-[180px]">
+                              <SelectValue placeholder="Sort by" />
+                          </SelectTrigger>
+                          <SelectContent>
+                              <SelectItem value="desc">Latest to Oldest</SelectItem>
+                              <SelectItem value="asc">Oldest to Latest</SelectItem>
+                          </SelectContent>
+                      </Select>
+                  </div>
+                  <Button variant="ghost" onClick={handleResetFilters} className="h-9">
+                      <RotateCcw className="mr-2 h-4 w-4" />
+                      Reset
+                  </Button>
+              </div>
+            </div>
           </CardHeader>
         </div>
         <CardContent className="flex-1 p-0 overflow-hidden relative">
