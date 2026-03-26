@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard, Filter, Search } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Pencil, Trash2, Loader2, Eye, CreditCard, Filter, Search, RotateCcw } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -281,6 +281,13 @@ export default function LiabilitiesPage() {
     }
   };
 
+  const handleResetFilters = () => {
+    setFilter('all');
+    setSortBy('takenDate');
+    setSortOrder('asc');
+    setSearchTerm('');
+  };
+
   return (
     <div className="flex flex-col h-[calc(93dvh-0px)] gap-4 w-full min-w-0">
       <PageHeader title="Liabilities" description="Track your outstanding debts and liabilities.">
@@ -315,7 +322,7 @@ export default function LiabilitiesPage() {
                         </Button>
                     </div>
                 </div>
-                {showFilters && (
+                <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}>
                     <div className="flex flex-col md:flex-row gap-2 w-full pt-4">
                         <Select value={filter} onValueChange={setFilter}>
                             <SelectTrigger className="h-9 w-full md:w-[150px] text-sm"><SelectValue placeholder="Filter" /></SelectTrigger>
@@ -339,8 +346,12 @@ export default function LiabilitiesPage() {
                             <SelectItem value="desc">Descending</SelectItem>
                             </SelectContent>
                         </Select>
+                        <Button variant="ghost" onClick={handleResetFilters} className="h-9">
+                            <RotateCcw className="mr-2 h-4 w-4" />
+                            Reset
+                        </Button>
                     </div>
-                )}
+                </div>
             </CardHeader>
         </div>
         <CardContent className="flex-1 p-0 overflow-hidden relative">

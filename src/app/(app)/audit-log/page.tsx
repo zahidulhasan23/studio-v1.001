@@ -19,6 +19,9 @@ import {
   ShieldCheck,
   CalendarClock,
   UserCircle,
+  Filter,
+  Search,
+  RotateCcw,
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
@@ -37,8 +40,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from "@/components/ui/checkbox";
-import { AuditLogFilters } from './components/audit-log-filters';
 import { ScrollButtons } from '@/components/ScrollButtons';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const actionTypes = ['All', 'Create', 'Update', 'Delete', 'Login', 'Logout'];
+const entityTypes = ['All', 'Income', 'Expense', 'Student', 'Student Fee', 'Monthly Donor', 'Monthly Salary', 'Liability', 'Liability Payment', 'Bank Account', 'User'];
 
 export default function AuditLogPage() {
   const { user, userData } = useUser();
@@ -52,6 +59,7 @@ export default function AuditLogPage() {
   const [userFilter, setUserFilter] = useState('All');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   const isGlobalAdmin = userData?.role === 'Global Admin';
 
@@ -93,6 +101,13 @@ export default function AuditLogPage() {
     const userNames = logs.map(log => log.userName);
     return ['All', ...Array.from(new Set(userNames))];
   }, [logs]);
+
+  const handleResetFilters = () => {
+      setSearchTerm('');
+      setActionFilter('All');
+      setEntityFilter('All');
+      setUserFilter('All');
+  };
 
   if (!isGlobalAdmin) {
     return (
@@ -158,24 +173,60 @@ export default function AuditLogPage() {
         <div className="sticky top-0 z-20 bg-background">
           <CardHeader className="pb-4">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <History className="h-5 w-5 text-primary" />
-                  System Activity
-                </CardTitle>
-                <CardDescription>Track who changed what and when.</CardDescription>
-              </div>
-              <AuditLogFilters
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-                actionFilter={actionFilter}
-                setActionFilter={setActionFilter}
-                entityFilter={entityFilter}
-                setEntityFilter={setEntityFilter}
-                userFilter={userFilter}
-                setUserFilter={setUserFilter}
-                uniqueUsers={uniqueUsers}
-              />
+                <div>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                    <History className="h-5 w-5 text-primary" />
+                    System Activity
+                    </CardTitle>
+                    <CardDescription>Track who changed what and when.</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="relative w-full md:w-[300px]">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Search details, entity ID..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                    </div>
+                    <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                        <Filter className="mr-2 h-4 w-4" />
+                        Filter
+                    </Button>
+                </div>
+            </div>
+            <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}>
+                <div className="flex flex-wrap items-end gap-2 pt-4">
+                    <div className="grid gap-2 w-full sm:grid-cols-2 md:grid-cols-3 lg:w-auto lg:flex lg:items-center">
+                        <div className="flex-grow min-w-[150px]">
+                            <label className='text-sm font-medium'>Action Type</label>
+                            <Select value={actionFilter} onValueChange={setActionFilter}>
+                                <SelectTrigger><SelectValue placeholder="Action" /></SelectTrigger>
+                                <SelectContent>
+                                    {actionTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex-grow min-w-[150px]">
+                            <label className='text-sm font-medium'>Entity Type</label>
+                            <Select value={entityFilter} onValueChange={setEntityFilter}>
+                                <SelectTrigger><SelectValue placeholder="Entity" /></SelectTrigger>
+                                <SelectContent>
+                                    {entityTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex-grow min-w-[150px]">
+                            <label className='text-sm font-medium'>User</label>
+                            <Select value={userFilter} onValueChange={setUserFilter}>
+                                <SelectTrigger><SelectValue placeholder="User" /></SelectTrigger>
+                                <SelectContent>
+                                    {uniqueUsers.map(user => <SelectItem key={user} value={user}>{user}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <Button variant="ghost" onClick={handleResetFilters} className="h-9">
+                        <RotateCcw className="mr-2 h-4 w-4" />
+                        Reset
+                    </Button>
+                </div>
             </div>
           </CardHeader>
         </div>

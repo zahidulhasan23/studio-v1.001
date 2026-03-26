@@ -29,6 +29,7 @@ import {
   ArrowDownToLine,
   Eye,
   Filter,
+  RotateCcw,
 } from 'lucide-react';
 import {
   Dialog,
@@ -599,6 +600,14 @@ export default function StudentFeesPage() {
         }
     };
 
+    const handleResetFilters = () => {
+        setSearchTerm('');
+        setStatusFilter('Active');
+        setClassFilter('All');
+        setMonthFilter('All');
+        setPaymentStatusFilter('All');
+    };
+
     const areAllImportsSelected = availableToImport.length > 0 && selectedImportIds.length === availableToImport.length;
 
     return (
@@ -638,7 +647,7 @@ export default function StudentFeesPage() {
                               </Button>
                           </div>
                       </div>
-                      {showFilters && (
+                      <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}>
                           <div className="flex flex-wrap items-center gap-2 pt-4">
                               <Select value={statusFilter} onValueChange={setStatusFilter}>
                                   <SelectTrigger className="w-[120px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
@@ -676,8 +685,12 @@ export default function StudentFeesPage() {
                                       <SelectItem value="Unpaid">Unpaid</SelectItem>
                                   </SelectContent>
                               </Select>
+                              <Button variant="ghost" onClick={handleResetFilters} className="h-9">
+                                  <RotateCcw className="mr-2 h-4 w-4" />
+                                  Reset
+                              </Button>
                           </div>
-                      )}
+                      </div>
                   </CardHeader>
                 </div>
                 <CardContent className="flex-1 p-0 overflow-hidden relative">

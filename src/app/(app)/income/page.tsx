@@ -29,6 +29,8 @@ import {
   Pencil,
   Eye,
   Search,
+  Filter,
+  RotateCcw,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -114,6 +116,7 @@ export default function IncomePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState<'date' | 'category'>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [showFilters, setShowFilters] = useState(false);
 
   const [isProofViewOpen, setIsProofViewOpen] = useState(false);
   const [viewingIncome, setViewingIncome] = useState<Income | null>(null);
@@ -263,6 +266,12 @@ export default function IncomePage() {
     }
   };
 
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setSortBy('date');
+    setSortOrder('desc');
+  };
+
   const onSubmit = (values: IncomeFormValues) => {
     if (!firestore || !userData?.organizationId || !user) return;
 
@@ -327,14 +336,22 @@ export default function IncomePage() {
 
       <Card className="flex flex-col flex-1 w-full max-w-full overflow-hidden">
         <div className="sticky top-0 z-20 bg-background">
-          <CardHeader>
-            <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <CardTitle>Income Log</CardTitle>
-              <div className="flex flex-col md:flex-row gap-4 items-end w-full md:w-auto">
-                <div className="relative w-full md:w-[250px]">
+              <div className="flex items-center gap-2">
+                <div className="relative w-full md:w-[300px]">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input placeholder="Search..." className="pl-9 h-9 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                 </div>
+                <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+                  <Filter className="mr-2 h-4 w-4" />
+                  Filter
+                </Button>
+              </div>
+            </div>
+            <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}>
+              <div className="flex flex-wrap items-end gap-4 pt-4">
                 <div className="flex gap-2">
                   <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
                     <SelectTrigger className="h-9 w-[130px] text-sm"><SelectValue placeholder="Sort By" /></SelectTrigger>
@@ -351,6 +368,10 @@ export default function IncomePage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <Button variant="ghost" onClick={handleResetFilters} className="h-9">
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Reset
+                </Button>
               </div>
             </div>
           </CardHeader>
