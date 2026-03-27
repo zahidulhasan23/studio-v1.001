@@ -12,12 +12,8 @@ import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore
 import type { Income, Expense, BankAccount, Liability, Organization, BankTransaction, LiabilityPayment } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
+import { createReportHeader, generatePdf, styleBangla } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-
-const containsBangla = (text: string) => /[ঀ-৿]/.test(text);
 
 export default function SummaryReportPage() {
   const { userData } = useUser();
@@ -266,129 +262,87 @@ export default function SummaryReportPage() {
   const exportPDF = () => {
     if (!stats) return;
 
-    const headingFontSize = currentOrg?.pdfFontSizes?.headingFontSize || 12;
-    const bodyFontSize = currentOrg?.pdfFontSizes?.bodyFontSize || 10;
+    const header = createReportHeader(currentOrg?.reportHeadingLines || [], currentOrg?.name || 'GreenByte Finance');
 
-    const doc = new jsPDF();
-    registerFonts(doc);
-    
-    let nextY = 15;
-    if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
-      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
-    } else {
-      doc.setFont('Times', 'bold');
-      doc.setFontSize(18);
-      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
-      nextY = 25;
-    }
-    
-    doc.setFont('Times', 'normal');
-    doc.setFontSize(14).text('Executive Summary Report', 105, nextY + 10, { align: 'center' });
-    doc.setFontSize(bodyFontSize).text(`Period: ${startDate} to ${endDate}`, 105, nextY + 16, { align: 'center' });
-    doc.setFont('Times', 'bold').setFontSize(bodyFontSize).text(`Generated on: ${new Date().toLocaleDateString()}`, 105, nextY + 22, { align: 'center' });
-
-    doc.setFontSize(headingFontSize).text('1. Activity During Period', 14, nextY + 30);
-    
-    const incomeRows: any[] = sortedIncomeCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const incomeRows = sortedIncomeCategories.map(([cat, amt]) => [styleBangla(cat), formatCurrency(amt as number)]);
     incomeRows.push(['Total Income', formatCurrency(stats.totalIncomeRange)]);
-    
-    autoTable(doc, { 
-      startY: nextY + 35, 
-      head: [['Income Category', 'Amount']], 
-      body: incomeRows,
-      theme: 'striped',
-      styles: {
-        font: 'Times',
-        textColor: '#000000',
-      },
-      headStyles: {
-        fillColor: '#D3D3D3',
-      },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'Bangla';
-        }
-        if (data.row.index === incomeRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
-    });
 
-    const expY = (doc as any).lastAutoTable.finalY + 10;
-    const expenseRows: any[] = sortedExpenseCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const expenseRows = sortedExpenseCategories.map(([cat, amt]) => [styleBangla(cat), formatCurrency(amt as number)]);
     expenseRows.push(['Total Expenses', formatCurrency(stats.totalExpenseRange)]);
 
-    autoTable(doc, { 
-      startY: expY, 
-      head: [['Expense Category', 'Amount']], 
-      body: expenseRows,
-      theme: 'striped',
-      styles: {
-        font: 'Times',
-        textColor: '#000000',
-      },
-      headStyles: {
-        fillColor: '#D3D3D3',
-      },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'Bangla';
-        }
-        if (data.row.index === expenseRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
-    });
-
-    const activityY = (doc as any).lastAutoTable.finalY + 15;
-    doc.setFontSize(headingFontSize).text('2. Financial Status at Start Date', 14, activityY);
     const startTable = [
       ['Cash in Hand', formatCurrency(stats.before.cash)],
       ['Net Bank Balance', formatCurrency(stats.before.bank)],
       ['Total Liquidity (Cash + Bank)', formatCurrency(stats.before.total)],
       ['Net Liability', formatCurrency(stats.before.liability)],
     ];
-    autoTable(doc, { 
-      startY: activityY + 5, 
-      body: startTable,
-      styles: {
-        font: 'Times',
-        textColor: '#000000',
-      },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'Bangla';
-        }
-      }
-    });
 
-    const endY = (doc as any).lastAutoTable.finalY + 15;
-    doc.setFontSize(headingFontSize).text('3. Financial Status at End Date', 14, endY);
     const endTable = [
       ['Cash in Hand', formatCurrency(stats.after.cash)],
       ['Net Bank Balance', formatCurrency(stats.after.bank)],
       ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
       ['Net Liability', formatCurrency(stats.after.liability)],
     ];
-    autoTable(doc, { 
-      startY: endY + 5, 
-      body: endTable,
-      styles: {
-        font: 'Times',
-        textColor: '#000000',
-      },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'Bangla';
-        }
-      }
-    });
 
-    doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
+    const docDefinition = {
+      content: [
+        ...header,
+        { text: 'Executive Summary Report', style: 'subheader' },
+        { text: `Period: ${startDate} to ${endDate}`, style: 'subheader', margin: [0, 0, 0, 5] },
+        { text: `Generated on: ${new Date().toLocaleDateString()}`, style: 'subheader', margin: [0, 0, 0, 10] },
+        { text: '1. Activity During Period', style: 'header', alignment: 'left', margin: [0, 0, 0, 5] },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto'],
+            body: [['Income Category', 'Amount'], ...incomeRows]
+          },
+          layout: 'lightHorizontalLines'
+        },
+        { text: '', margin: [0, 5, 0, 5] },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto'],
+            body: [['Expense Category', 'Amount'], ...expenseRows]
+          },
+          layout: 'lightHorizontalLines'
+        },
+        { text: '2. Financial Status at Start Date', style: 'header', alignment: 'left', margin: [0, 10, 0, 5] },
+        {
+          table: {
+            widths: ['*', 'auto'],
+            body: startTable
+          },
+          layout: 'noBorders'
+        },
+        { text: '3. Financial Status at End Date', style: 'header', alignment: 'left', margin: [0, 10, 0, 5] },
+        {
+          table: {
+            widths: ['*', 'auto'],
+            body: endTable
+          },
+          layout: 'noBorders'
+        },
+      ],
+      styles: {
+        header: {
+          fontSize: 14,
+          bold: true,
+          margin: [0, 0, 0, 10]
+        },
+        subheader: {
+          fontSize: 12,
+          bold: true,
+          alignment: 'center',
+        }
+      },
+      defaultStyle: {
+        font: 'Roboto'
+      }
+    };
+
+    generatePdf(docDefinition);
   };
 
   const exportXLSX = () => {

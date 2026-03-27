@@ -13,9 +13,7 @@ import { collection, query, orderBy, getDocs } from 'firebase/firestore';
 import type { Income, Expense, BankTransaction, Liability, LiabilityPayment, Organization } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
+import { createReportHeader, generatePdf, styleBangla } from '@/lib/pdf-utils';
 
 type ReportType = 'income' | 'expenses' | 'donations' | 'fees' | 'bank' | 'liabilities' | 'salary';
 interface Category { id: string; name: string; type: 'Income' | 'Expense'; }
@@ -253,59 +251,59 @@ export default function ReportsPage() {
     XLSX.writeFile(workbook, `Report_${startDate || 'all'}_to_${endDate || 'all'}.xlsx`);
   };
 
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    registerFonts(doc);
-    
-    // Draw Dynamic Heading
-    let nextY = 15;
-    if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
-      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
-    } else {
-      // Fallback if no lines configured
-      doc.setFont('Times', 'bold');
-      doc.setFontSize(18);
-      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
-      nextY = 25;
-    }
-    
-    doc.setFont('Times', 'normal');
-    doc.setFontSize(14);
-    doc.text('Financial Activity Report', 105, nextY + 10, { align: 'center' });
-    doc.setFontSize(10);
-    doc.text(`Period: ${startDate || 'Start'} to ${endDate || 'Present'}`, 105, nextY + 16, { align: 'center' });
+  const exportPDF = async () => {
+    const header = createReportHeader(currentOrg?.reportHeadingLines || [], currentOrg?.name || 'GreenByte Finance');
 
-    const tableData = filteredData.map(i => [
-      formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
-      i.reportType,
-      i.description || '',
-      i.category || '-',
-      formatCurrency(i.amount || i.currentBalance || 0)
-    ]);
+    const tableBody = [
+      ['Date', 'Type', 'Description', 'Category', 'Amount'],
+      ...filteredData.map(i => [
+        formatDate(i.date?.toDate ? i.date.toDate() : new Date(i.date)),
+        styleBangla(i.reportType),
+        styleBangla(i.description || ''),
+        styleBangla(i.category || '-'),
+        formatCurrency(i.amount || i.currentBalance || 0)
+      ])
+    ];
 
-    autoTable(doc, {
-      startY: nextY + 25,
-      head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
-      body: tableData,
-      theme: 'striped',
-      styles: { font: 'Times' },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/; // Bengali character range
-        if (data.cell.raw && banglaRegex.test(data.cell.raw.toString())) {
-          data.cell.styles.font = 'Bangla';
+    const summaryContent = Object.entries(reportSummary).map(([type, total]) => {
+      return { text: `${styleBangla(type)}: ${formatCurrency(total)}`, margin: [0, 2, 0, 2] };
+    });
+
+    const docDefinition = {
+      content: [
+        ...header,
+        { text: 'Financial Activity Report', style: 'subheader' },
+        { text: `Period: ${startDate || 'Start'} to ${endDate || 'Present'}`, style: 'subheader', margin: [0, 0, 0, 10] },
+        {
+          table: {
+            headerRows: 1,
+            body: tableBody
+          },
+          layout: 'lightHorizontalLines'
+        },
+        { text: 'Summary Totals:', style: 'subheader', margin: [0, 10, 0, 5] },
+        ...summaryContent
+      ],
+      styles: {
+        header: {
+          fontSize: 18,
+          bold: true,
+          alignment: 'center',
+          margin: [0, 0, 0, 10]
+        },
+        subheader: {
+          fontSize: 14,
+          bold: true,
+          alignment: 'center',
+          margin: [0, 0, 0, 5]
         }
+      },
+      defaultStyle: {
+        font: 'Roboto'
       }
-    });
+    };
 
-    // Summary at the end
-    const finalY = (doc as any).lastAutoTable.finalY + 10;
-    doc.setFontSize(12);
-    doc.text('Summary Totals:', 14, finalY);
-    Object.entries(reportSummary).forEach(([type, total], idx) => {
-      doc.text(`${type}: ${formatCurrency(total)}`, 14, finalY + 7 + (idx * 6));
-    });
-
-    doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
+    await generatePdf(docDefinition);
   };
 
   const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading || employeesLoading || donorsLoading;

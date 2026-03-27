@@ -12,12 +12,8 @@ import { collection, query } from 'firebase/firestore';
 import type { Income, Expense, Organization, Donation, Salary } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
+import { createReportHeader, generatePdf, styleBangla } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-
-const containsBangla = (text: string) => /[ঀ-৿]/.test(text);
 
 export default function MonthlyReportPage() {
   const { userData } = useUser();
@@ -115,68 +111,57 @@ export default function MonthlyReportPage() {
   const exportPDF = () => {
     if (!reportData) return;
 
-    const doc = new jsPDF();
-    registerFonts(doc);
+    const header = createReportHeader(currentOrg?.reportHeadingLines || [], currentOrg?.name || 'GreenByte Finance');
 
-    let nextY = 15;
-    if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
-      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
-    } else {
-      doc.setFont('Times', 'bold');
-      doc.setFontSize(18);
-      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
-      nextY = 25;
-    }
-
-    doc.setFont('Times', 'normal');
-    doc.setFontSize(14).text('Monthly Report', 105, nextY + 10, { align: 'center' });
-    doc.setFont('Times', 'bold');
-    doc.setFontSize(10).text(`Period: ${formatDate(new Date(startDate))} to ${formatDate(new Date(endDate))}`, 105, nextY + 16, { align: 'center' });
-
-    const incomeRows: any[] = sortedIncomeCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const incomeRows = sortedIncomeCategories.map(([cat, amt]) => [styleBangla(cat), formatCurrency(amt as number)]);
     incomeRows.push(['Total Income', formatCurrency(reportData.totalIncome)]);
 
-    autoTable(doc, {
-      startY: nextY + 25,
-      head: [['Income Category', 'Amount']],
-      body: incomeRows,
-      theme: 'striped',
-      styles: { font: 'Times' },
-      headStyles: { font: 'Times', fontStyle: 'bold' },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-            data.cell.styles.font = 'Bangla';
-        }
-        if (data.row.index === incomeRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
-    });
-
-    const expY = (doc as any).lastAutoTable.finalY + 10;
-    const expenseRows: any[] = sortedExpenseCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
+    const expenseRows = sortedExpenseCategories.map(([cat, amt]) => [styleBangla(cat), formatCurrency(amt as number)]);
     expenseRows.push(['Total Expenses', formatCurrency(reportData.totalExpense)]);
 
-    autoTable(doc, {
-      startY: expY,
-      head: [['Expense Category', 'Amount']],
-      body: expenseRows,
-      theme: 'striped',
-      styles: { font: 'Times' },
-      headStyles: { font: 'Times', fontStyle: 'bold' },
-      didParseCell: function (data) {
-        const banglaRegex = /[\u0980-\u09FF]/;
-        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-            data.cell.styles.font = 'Bangla';
+    const docDefinition = {
+      content: [
+        ...header,
+        { text: 'Monthly Report', style: 'subheader' },
+        { text: `Period: ${formatDate(new Date(startDate))} to ${formatDate(new Date(endDate))}`, style: 'subheader', margin: [0, 0, 0, 10] },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto'],
+            body: [['Income Category', 'Amount'], ...incomeRows]
+          },
+          layout: 'lightHorizontalLines'
+        },
+        { text: '', margin: [0, 5, 0, 5] },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto'],
+            body: [['Expense Category', 'Amount'], ...expenseRows]
+          },
+          layout: 'lightHorizontalLines'
+        },
+      ],
+      styles: {
+        header: {
+          fontSize: 18,
+          bold: true,
+          alignment: 'center',
+          margin: [0, 0, 0, 10]
+        },
+        subheader: {
+          fontSize: 14,
+          bold: true,
+          alignment: 'center',
+          margin: [0, 0, 0, 5]
         }
-        if (data.row.index === expenseRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
-        }
+      },
+      defaultStyle: {
+        font: 'Roboto'
       }
-    });
+    };
 
-    doc.save(`Monthly_Report_${startDate}_to_${endDate}.pdf`);
+    generatePdf(docDefinition);
   };
 
   const exportXLSX = () => {
