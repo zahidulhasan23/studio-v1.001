@@ -64,7 +64,7 @@ export default function SummaryReportPage() {
         let data = snapshot.docs.map(d => ({...d.data(), id: d.id}) as any);
         
         if (path === 'student-fees') {
-            data = data.map((item: any) => ({ ...item, date: item.paymentDate, category: 'Student Fee' }));
+            data = data.map((item: any) => ({ ...item, date: item.paymentDate, category: 'Student Fees' }));
         }
 
         return data;
@@ -108,7 +108,14 @@ export default function SummaryReportPage() {
 
       // Normalize donation categories based on donorId or category name
       allIncome = allIncome.map(item => {
-        if (item.donorId || item.category === 'monthly Donation') {
+        const category = item.category || '';
+        const lowerCategory = category.toLowerCase();
+
+        if (lowerCategory === 'student fee' || lowerCategory === 'student fees') {
+            return { ...item, category: 'Student Fees' };
+        }
+
+        if (item.donorId || lowerCategory === 'monthly donation') {
           return { ...item, category: 'Monthly Donation' };
         }
         return item;

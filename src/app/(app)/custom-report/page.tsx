@@ -70,6 +70,11 @@ export default function ReportsPage() {
     return query(collection(firestore, `organizations/${userData.organizationId}/employees`));
     }, [firestore, userData?.organizationId]);
 
+  const donorsQuery = useMemoFirebase(() => {
+    if (!firestore || !userData?.organizationId) return null;
+    return query(collection(firestore, `organizations/${userData.organizationId}/donors`));
+  }, [firestore, userData?.organizationId]);
+
   const categoryQuery = useMemoFirebase(() => {
       if (!firestore || !userData?.organizationId) return null;
       return query(collection(firestore, `organizations/${userData.organizationId}/categories`), orderBy('name', 'asc'));
@@ -85,6 +90,7 @@ export default function ReportsPage() {
   const { data: bankData, isLoading: bankLoading } = useCollection<BankTransaction>(bankQuery);
   const { data: liabilityData, isLoading: liabilityLoading } = useCollection<Liability>(liabilityQuery);
   const { data: employeesData, isLoading: employeesLoading } = useCollection<any>(employeesQuery);
+  const { data: donorsData, isLoading: donorsLoading } = useCollection<any>(donorsQuery);
   const { data: allCategories, isLoading: categoriesLoading } = useCollection<Category>(categoryQuery);
   const { data: allOrgs, isLoading: orgsLoading } = useCollection<Organization>(orgRef);
 
@@ -153,7 +159,7 @@ export default function ReportsPage() {
     
     const processedIncome = (incomeData || []).map(i => ({
         ...i,
-        isMonthly: i.category === 'monthly Donation' || i.category === 'Monthly Donation' || !!i.donorId
+        isMonthly: (i.category === 'monthly Donation' || i.category === 'Monthly Donation' || !!i.donorId) && i.category !== 'Student Fees'
     }));
 
     const processedExpenses = (expenseData || []).map(e => ({
@@ -165,7 +171,13 @@ export default function ReportsPage() {
         processedIncome.filter(i => isWithin(i.date) && i.category !== 'Student Fees' && !i.isMonthly && incomeMatchesCategory(i)).forEach(i => results.push({ ...i, reportType: 'General Income' }));
     }
     if (selectedTypes.includes('donations')) {
-        processedIncome.filter(i => isWithin(i.date) && i.isMonthly).forEach(i => results.push({ ...i, reportType: 'Monthly Donation', category: 'Monthly Donation' }));
+        processedIncome.filter(i => isWithin(i.date) && i.isMonthly).forEach(i => {
+            const donor = (donorsData || []).find(d => d.id === i.donorId);
+            const date = i.date?.toDate ? i.date.toDate() : new Date(i.date);
+            const monthYear = `(${date.toLocaleString('default', { month: 'short' })}-${date.getFullYear()})`;
+            const description = donor ? `${donor.name} ${monthYear}` : `Monthly Donation ${monthYear}`;
+            results.push({ ...i, reportType: 'Monthly Donation', category: 'Monthly Donation', description });
+        });
     }
     if (selectedTypes.includes('fees')) {
       (incomeData || []).filter(i => isWithin(i.date) && i.category === 'Student Fees').forEach(i => results.push({ ...i, reportType: 'Student Fee' }));
@@ -198,7 +210,7 @@ export default function ReportsPage() {
       const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date);
       return dateB - dateA;
     });
-  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes, selectedIncomeCategories, selectedExpenseCategories, employeesData]);
+  }, [incomeData, expenseData, bankData, liabilityData, liabilityPaymentsData, startDate, endDate, selectedTypes, selectedIncomeCategories, selectedExpenseCategories, employeesData, donorsData]);
 
   const reportSummary = useMemo(() => {
     const summary: Record<string, number> = {};
@@ -289,7 +301,7 @@ export default function ReportsPage() {
     doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);
   };
 
-  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading || employeesLoading;
+  const isLoading = incomeLoading || expenseLoading || bankLoading || liabilityLoading || orgsLoading || categoriesLoading || employeesLoading || donorsLoading;
   
   const isEndDateBeforeStartDate = useMemo(() => {
     if (startDate && endDate) {
