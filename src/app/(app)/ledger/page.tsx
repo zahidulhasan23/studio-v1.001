@@ -15,12 +15,14 @@ import {
 import { Loader2, Eye, ShieldAlert, Filter, Search, RotateCcw } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee, Donor } from '@/lib/types';
+import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee, Donor, Organization } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ScrollButtons } from '@/components/ScrollButtons';
+
+const containsBangla = (text: string) => /[ঀ-৿]/.test(text);
 
 // Robust date parsing function
 const toDate = (timestamp: any): Date | null => {
@@ -311,6 +313,7 @@ const useLedgerTransactions = (startDate?: Date, endDate?: Date, sortOrder: 'asc
 
 export default function LedgerPage() {
     const { userData } = useUser();
+    const firestore = useFirestore();
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [endDate, setEndDate] = useState<Date | undefined>();
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -318,6 +321,13 @@ export default function LedgerPage() {
     const [showFilters, setShowFilters] = useState(false);
     const { transactions, isLoading } = useLedgerTransactions(startDate, endDate, sortOrder, searchTerm);
     const scrollableRef = useRef<HTMLDivElement>(null);
+
+    const orgRef = useMemoFirebase(() => {
+      if (!firestore || !userData?.organizationId) return null;
+      return query(collection(firestore, 'organizations'));
+    }, [firestore, userData?.organizationId]);
+    const { data: allOrgs } = useCollection<Organization>(orgRef);
+    const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
 
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newStartDate = e.target.value ? new Date(e.target.value) : undefined;

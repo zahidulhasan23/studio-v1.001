@@ -17,6 +17,8 @@ import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
+const containsBangla = (text: string) => /[ঀ-৿]/.test(text);
+
 export default function MonthlyReportPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
@@ -120,15 +122,15 @@ export default function MonthlyReportPage() {
     if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
       nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
     } else {
-      doc.setFont('Amiri', 'bold');
+      doc.setFont('Times', 'bold');
       doc.setFontSize(18);
       doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
       nextY = 25;
     }
 
-    doc.setFont('Amiri', 'normal');
+    doc.setFont('Times', 'normal');
     doc.setFontSize(14).text('Monthly Report', 105, nextY + 10, { align: 'center' });
-    doc.setFont('Amiri', 'bold');
+    doc.setFont('Times', 'bold');
     doc.setFontSize(10).text(`Period: ${formatDate(new Date(startDate))} to ${formatDate(new Date(endDate))}`, 105, nextY + 16, { align: 'center' });
 
     const incomeRows: any[] = sortedIncomeCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
@@ -139,9 +141,13 @@ export default function MonthlyReportPage() {
       head: [['Income Category', 'Amount']],
       body: incomeRows,
       theme: 'striped',
-      styles: { font: 'Amiri', textColor: '#000000' },
-      headStyles: { fillColor: '#D3D3D3', font: 'Amiri', fontStyle: 'bold' },
+      styles: { font: 'Times' },
+      headStyles: { font: 'Times', fontStyle: 'bold' },
       didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+            data.cell.styles.font = 'July';
+        }
         if (data.row.index === incomeRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }
@@ -157,9 +163,13 @@ export default function MonthlyReportPage() {
       head: [['Expense Category', 'Amount']],
       body: expenseRows,
       theme: 'striped',
-      styles: { font: 'Amiri', textColor: '#000000' },
-      headStyles: { fillColor: '#D3D3D3', font: 'Amiri', fontStyle: 'bold' },
+      styles: { font: 'Times' },
+      headStyles: { font: 'Times', fontStyle: 'bold' },
       didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+            data.cell.styles.font = 'July';
+        }
         if (data.row.index === expenseRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }

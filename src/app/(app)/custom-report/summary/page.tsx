@@ -17,6 +17,8 @@ import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
+const containsBangla = (text: string) => /[ঀ-৿]/.test(text);
+
 export default function SummaryReportPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
@@ -303,6 +305,10 @@ export default function SummaryReportPage() {
         fillColor: '#D3D3D3',
       },
       didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+          data.cell.styles.font = 'July';
+        }
         if (data.row.index === incomeRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }
@@ -326,6 +332,10 @@ export default function SummaryReportPage() {
         fillColor: '#D3D3D3',
       },
       didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+          data.cell.styles.font = 'July';
+        }
         if (data.row.index === expenseRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }
@@ -347,6 +357,12 @@ export default function SummaryReportPage() {
         font: 'Times',
         textColor: '#000000',
       },
+      didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+          data.cell.styles.font = 'July';
+        }
+      }
     });
 
     const endY = (doc as any).lastAutoTable.finalY + 15;
@@ -364,6 +380,12 @@ export default function SummaryReportPage() {
         font: 'Times',
         textColor: '#000000',
       },
+      didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/;
+        if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
+          data.cell.styles.font = 'July';
+        }
+      }
     });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
@@ -402,7 +424,7 @@ export default function SummaryReportPage() {
         ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
         ['Net Liability', formatCurrency(stats.after.liability)],
     ];
-    const endSheet = XLSX.utils.aoa_to_.sheet(endSheetData);
+    const endSheet = XLSX.utils.aoa_to_sheet(endSheetData);
     XLSX.utils.book_append_sheet(wb, endSheet, "End Status");
 
     XLSX.writeFile(wb, `Summary_Report_${startDate}_to_${endDate}.xlsx`);

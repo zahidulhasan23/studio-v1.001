@@ -288,6 +288,13 @@ export default function ReportsPage() {
       head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
       body: tableData,
       theme: 'striped',
+      styles: { font: 'Times' },
+      didParseCell: function (data) {
+        const banglaRegex = /[\u0980-\u09FF]/; // Bengali character range
+        if (data.cell.raw && banglaRegex.test(data.cell.raw.toString())) {
+          data.cell.styles.font = 'July';
+        }
+      }
     });
 
     // Summary at the end
