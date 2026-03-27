@@ -2,8 +2,8 @@ import jsPDF from 'jspdf';
 import { HeadingLine } from '@/lib/types';
 import { amiriRegularBase64 } from './fonts/amiri-regular-base64';
 import { amiriBoldBase64 } from './fonts/amiri-bold-base64';
-import { julyRegularBase64 } from './fonts/july-regular-base64';
-import { julyBoldBase64 } from './fonts/july-bold-base64';
+import { notoSansBengaliRegularBase64 } from './fonts/noto-sans-bengali-regular-base64';
+import { notoSansBengaliBoldBase64 } from './fonts/noto-sans-bengali-bold-base64';
 
 // The problematic import for the custom Times New Roman font has been completely removed.
 // import { timesNewRomanBase64 } from './fonts/times-new-roman-base64';
@@ -21,16 +21,16 @@ export const registerFonts = (doc: jsPDF) => {
     doc.addFont('Amiri-Bold.ttf', 'Amiri', 'bold');
   }
 
-  // Register July Regular
-  if (julyRegularBase64) {
-    doc.addFileToVFS('July-Regular.ttf', julyRegularBase64);
-    doc.addFont('July-Regular.ttf', 'July', 'normal');
+  // Register Noto Sans Bengali Regular
+  if (notoSansBengaliRegularBase64) {
+    doc.addFileToVFS('NotoSansBengali-Regular.ttf', notoSansBengaliRegularBase64);
+    doc.addFont('NotoSansBengali-Regular.ttf', 'Bangla', 'normal');
   }
 
-  // Register July Bold
-  if (julyBoldBase64) {
-    doc.addFileToVFS('July-Bold.ttf', julyBoldBase64);
-    doc.addFont('July-Bold.ttf', 'July', 'bold');
+  // Register Noto Sans Bengali Bold
+  if (notoSansBengaliBoldBase64) {
+    doc.addFileToVFS('NotoSansBengali-Bold.ttf', notoSansBengaliBoldBase64);
+    doc.addFont('NotoSansBengali-Bold.ttf', 'Bangla', 'bold');
   }
 };
 
@@ -43,8 +43,8 @@ export const drawReportHeading = (doc: jsPDF, lines: HeadingLine[], startY: numb
 denseLines.forEach((line) => {
     if (!line || !line.text || !line.text.trim()) return;
 
-    // Use 'Amiri' for Arabic text, 'July' for Bangla, and the jsPDF built-in 'Times' font for everything else.
-    const font = line.isArabic ? 'Amiri' : (line.isBangla ? 'July' : 'Times');
+    // Use 'Amiri' for Arabic text, 'Bangla' for Bangla, and the jsPDF built-in 'Times' font for everything else.
+    const font = line.isArabic ? 'Amiri' : (line.isBangla ? 'Bangla' : 'Times');
     
     // The built-in 'Times' font supports 'bold', and we assume the Amiri bold font is correctly provided.
     const fontWeight = line.isBold ? 'bold' : 'normal';

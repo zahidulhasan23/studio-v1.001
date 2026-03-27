@@ -307,7 +307,7 @@ export default function SummaryReportPage() {
       didParseCell: function (data) {
         const banglaRegex = /[\u0980-\u09FF]/;
         if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'July';
+          data.cell.styles.font = 'Bangla';
         }
         if (data.row.index === incomeRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
@@ -334,7 +334,7 @@ export default function SummaryReportPage() {
       didParseCell: function (data) {
         const banglaRegex = /[\u0980-\u09FF]/;
         if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'July';
+          data.cell.styles.font = 'Bangla';
         }
         if (data.row.index === expenseRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
@@ -360,7 +360,7 @@ export default function SummaryReportPage() {
       didParseCell: function (data) {
         const banglaRegex = /[\u0980-\u09FF]/;
         if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'July';
+          data.cell.styles.font = 'Bangla';
         }
       }
     });
@@ -383,7 +383,7 @@ export default function SummaryReportPage() {
       didParseCell: function (data) {
         const banglaRegex = /[\u0980-\u09FF]/;
         if (data.cell.text && data.cell.text.some((str: string) => banglaRegex.test(str))) {
-          data.cell.styles.font = 'July';
+          data.cell.styles.font = 'Bangla';
         }
       }
     });

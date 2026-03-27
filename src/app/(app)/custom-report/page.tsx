@@ -292,7 +292,7 @@ export default function ReportsPage() {
       didParseCell: function (data) {
         const banglaRegex = /[\u0980-\u09FF]/; // Bengali character range
         if (data.cell.raw && banglaRegex.test(data.cell.raw.toString())) {
-          data.cell.styles.font = 'July';
+          data.cell.styles.font = 'Bangla';
         }
       }
     });
