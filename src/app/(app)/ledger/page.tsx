@@ -21,9 +21,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ScrollButtons } from '@/components/ScrollButtons';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // Robust date parsing function
@@ -358,83 +355,39 @@ export default function LedgerPage() {
         return bengaliRegex.test(text);
     }
 
-    const exportPDF = () => {
+    const exportPDF = async () => {
         if (!transactions) return;
 
-        const doc = new jsPDF({ orientation: 'landscape' });
-        registerFonts(doc);
+        try {
+            const response = await fetch('/api/generate-pdf', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    transactions, 
+                    currentOrg, 
+                    startDate, 
+                    endDate
+                }),
+            });
 
-        let nextY = 15;
-        if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
-          nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15, 'landscape');
-        } else {
-          doc.setFont('Times', 'bold');
-          doc.setFontSize(18);
-          doc.text(currentOrg?.name || 'GreenByte Finance', 148.5, 15, { align: 'center' });
-          nextY = 25;
-        }
-
-        doc.setFont('Times', 'normal');
-        doc.setFontSize(14).text('General Ledger', 148.5, nextY + 10, { align: 'center' });
-        if (startDate && endDate) {
-            doc.setFontSize(10).text(`Period: ${formatDate(startDate)} to ${formatDate(endDate)}`, 148.5, nextY + 16, { align: 'center' });
-        }
-        doc.setFont('Times', 'bold').setFontSize(10).text(`Generated on: ${new Date().toLocaleDateString()}`, 148.5, nextY + 22, { align: 'center' });
-
-        const head = [['Date', 'Type', 'Category', 'Description', 'Amount', 'Cash Balance', 'Bank Balance', 'Total Balance']];
-        const body = transactions.map((tx: any) => [
-          formatDate(tx.date),
-          tx.transactionType,
-          tx.category || '-',
-          tx.description || '-',
-          tx.id === 'initial-balance' ? '-' : formatCurrency(tx.displayAmount),
-          formatCurrency(tx.cashBalance),
-          formatCurrency(tx.bankBalance),
-          formatCurrency(tx.totalBalance),
-        ]);
-
-        autoTable(doc, {
-          startY: nextY + 30,
-          head: head,
-          body: body,
-          theme: 'striped',
-          styles: {
-            font: 'Times',
-            textColor: '#000000',
-            cellWidth: 'wrap'
-          },
-          headStyles: {
-            fillColor: '#D3D3D3',
-          },
-          columnStyles: {
-              0: { cellWidth: 22 }, // Date
-              1: { cellWidth: 28 }, // Type
-              2: { cellWidth: 40 }, // Category
-              3: { cellWidth: 'auto' }, // Description
-              4: { cellWidth: 25 }, // Amount
-              5: { cellWidth: 30 }, // Cash
-              6: { cellWidth: 30 }, // Bank
-              7: { cellWidth: 30 }, // Total
-          },
-          didParseCell: function (data) {
-            if (data.row.section === 'body') {
-                const tx = transactions[data.row.index];
-                if (tx?.id === 'initial-balance') {
-                    data.cell.styles.fontStyle = 'bold';
-                }
-                if (containsBangla(data.cell.text[0])) {
-                    data.cell.styles.font = 'Kalpurush';
-                }
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                const startStr = startDate ? formatDateForInput(startDate) : 'start';
+                const endStr = endDate ? formatDateForInput(endDate) : 'end';
+                a.download = `Ledger_Report_${startStr}_to_${endStr}.pdf`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } else {
+                console.error('Failed to generate PDF');
             }
-            if (data.column.index >= 4) {
-                data.cell.styles.halign = 'right';
-            }
-          }
-        });
-
-        const startStr = startDate ? formatDateForInput(startDate) : 'start';
-        const endStr = endDate ? formatDateForInput(endDate) : 'end';
-        doc.save(`Ledger_Report_${startStr}_to_${endStr}.pdf`);
+        } catch (error) {
+            console.error(error);
+        }
     };
 
     if (!userData) {
