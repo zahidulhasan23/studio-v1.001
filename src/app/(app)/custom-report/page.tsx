@@ -241,6 +241,12 @@ export default function ReportsPage() {
     XLSX.writeFile(workbook, `Report_${startDate || 'all'}_to_${endDate || 'all'}.xlsx`);
   };
 
+  const containsBangla = (text: string | null | undefined) => {
+    if (!text) return false;
+    const bengaliRegex = /[\u0980-\u09FF]/;
+    return bengaliRegex.test(text);
+  }
+
   const exportPDF = () => {
     const doc = new jsPDF();
     registerFonts(doc);
@@ -276,14 +282,35 @@ export default function ReportsPage() {
       head: [['Date', 'Type', 'Description', 'Category', 'Amount']],
       body: tableData,
       theme: 'striped',
+      styles: {
+        font: 'Times',
+        textColor: '#000000',
+      },
+      headStyles: {
+        fillColor: '#D3D3D3',
+      },
+      didParseCell: function (data) {
+        if (containsBangla(data.cell.text[0])) {
+            data.cell.styles.font = 'Kalpurush';
+        }
+      }
     });
 
     // Summary at the end
     const finalY = (doc as any).lastAutoTable.finalY + 10;
+    doc.setFont('Times', 'bold');
     doc.setFontSize(12);
     doc.text('Summary Totals:', 14, finalY);
-    Object.entries(reportSummary).forEach(([type, total], idx) => {
-      doc.text(`${type}: ${formatCurrency(total)}`, 14, finalY + 7 + (idx * 6));
+
+    let summaryY = finalY + 7;
+    Object.entries(reportSummary).forEach(([type, total]) => {
+      const textToDisplay = `${type}: ${formatCurrency(total)}`;
+      if(containsBangla(textToDisplay)) {
+        doc.setFont('Kalpurush');
+      }
+      doc.text(textToDisplay, 14, summaryY);
+      doc.setFont('Times'); // Reset font
+      summaryY += 6;
     });
 
     doc.save(`Report_${startDate || 'all'}_to_${endDate || 'all'}.pdf`);

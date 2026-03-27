@@ -254,6 +254,12 @@ export default function SummaryReportPage() {
     });
   }, [stats?.expenseByCategory]);
 
+  const containsBangla = (text: string | null | undefined) => {
+    if (!text) return false;
+    const bengaliRegex = /[\u0980-\u09FF]/;
+    return bengaliRegex.test(text);
+  }
+
   const exportPDF = () => {
     if (!stats) return;
 
@@ -299,6 +305,9 @@ export default function SummaryReportPage() {
         if (data.row.index === incomeRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }
+        if (containsBangla(data.cell.text[0])) {
+            data.cell.styles.font = 'Kalpurush';
+        }
       }
     });
 
@@ -322,6 +331,9 @@ export default function SummaryReportPage() {
         if (data.row.index === expenseRows.length - 1) {
           data.cell.styles.fontStyle = 'bold';
         }
+        if (containsBangla(data.cell.text[0])) {
+            data.cell.styles.font = 'Kalpurush';
+        }
       }
     });
 
@@ -340,6 +352,11 @@ export default function SummaryReportPage() {
         font: 'Times',
         textColor: '#000000',
       },
+      didParseCell: function (data) {
+        if (containsBangla(data.cell.text[0])) {
+            data.cell.styles.font = 'Kalpurush';
+        }
+      }
     });
 
     const endY = (doc as any).lastAutoTable.finalY + 15;
@@ -357,6 +374,11 @@ export default function SummaryReportPage() {
         font: 'Times',
         textColor: '#000000',
       },
+      didParseCell: function (data) {
+        if (containsBangla(data.cell.text[0])) {
+            data.cell.styles.font = 'Kalpurush';
+        }
+      }
     });
 
     doc.save(`Summary_Report_${startDate}_to_${endDate}.pdf`);
@@ -395,7 +417,7 @@ export default function SummaryReportPage() {
         ['Total Liquidity (Cash + Bank)', formatCurrency(stats.after.total)],
         ['Net Liability', formatCurrency(stats.after.liability)],
     ];
-    const endSheet = XLSX.utils.aoa_to_.sheet(endSheetData);
+    const endSheet = XLSX.utils.aoa_to_sheet(endSheetData);
     XLSX.utils.book_append_sheet(wb, endSheet, "End Status");
 
     XLSX.writeFile(wb, `Summary_Report_${startDate}_to_${endDate}.xlsx`);

@@ -12,15 +12,19 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2, Eye, ShieldAlert, Filter, Search, RotateCcw } from 'lucide-react';
+import { Loader2, Eye, ShieldAlert, Filter, Search, RotateCcw, Download } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee, Donor } from '@/lib/types';
+import type { Income, Expense, BankTransaction, BankAccount, Liability, LiabilityPayment, Student, Employee, Donor, Organization } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ScrollButtons } from '@/components/ScrollButtons';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // Robust date parsing function
 const toDate = (timestamp: any): Date | null => {
@@ -318,6 +322,14 @@ export default function LedgerPage() {
     const [showFilters, setShowFilters] = useState(false);
     const { transactions, isLoading } = useLedgerTransactions(startDate, endDate, sortOrder, searchTerm);
     const scrollableRef = useRef<HTMLDivElement>(null);
+    const firestore = useFirestore();
+
+    const orgRef = useMemoFirebase(() => {
+        if (!firestore || !userData?.organizationId) return null;
+        return query(collection(firestore, 'organizations'));
+      }, [firestore, userData?.organizationId]);
+    const { data: allOrgs } = useCollection<Organization>(orgRef);
+    const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
 
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newStartDate = e.target.value ? new Date(e.target.value) : undefined;
@@ -338,6 +350,91 @@ export default function LedgerPage() {
         if (!date) return '';
         const tempDate = new Date(date.getTime() - (date.getTimezoneOffset() * 60000));
         return tempDate.toISOString().split('T')[0];
+    };
+
+    const containsBangla = (text: string | null | undefined) => {
+        if (!text) return false;
+        const bengaliRegex = /[\u0980-\u09FF]/;
+        return bengaliRegex.test(text);
+    }
+
+    const exportPDF = () => {
+        if (!transactions) return;
+
+        const doc = new jsPDF({ orientation: 'landscape' });
+        registerFonts(doc);
+
+        let nextY = 15;
+        if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
+          nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15, 'landscape');
+        } else {
+          doc.setFont('Times', 'bold');
+          doc.setFontSize(18);
+          doc.text(currentOrg?.name || 'GreenByte Finance', 148.5, 15, { align: 'center' });
+          nextY = 25;
+        }
+
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(14).text('General Ledger', 148.5, nextY + 10, { align: 'center' });
+        if (startDate && endDate) {
+            doc.setFontSize(10).text(`Period: ${formatDate(startDate)} to ${formatDate(endDate)}`, 148.5, nextY + 16, { align: 'center' });
+        }
+        doc.setFont('Times', 'bold').setFontSize(10).text(`Generated on: ${new Date().toLocaleDateString()}`, 148.5, nextY + 22, { align: 'center' });
+
+        const head = [['Date', 'Type', 'Category', 'Description', 'Amount', 'Cash Balance', 'Bank Balance', 'Total Balance']];
+        const body = transactions.map((tx: any) => [
+          formatDate(tx.date),
+          tx.transactionType,
+          tx.category || '-',
+          tx.description || '-',
+          tx.id === 'initial-balance' ? '-' : formatCurrency(tx.displayAmount),
+          formatCurrency(tx.cashBalance),
+          formatCurrency(tx.bankBalance),
+          formatCurrency(tx.totalBalance),
+        ]);
+
+        autoTable(doc, {
+          startY: nextY + 30,
+          head: head,
+          body: body,
+          theme: 'striped',
+          styles: {
+            font: 'Times',
+            textColor: '#000000',
+            cellWidth: 'wrap'
+          },
+          headStyles: {
+            fillColor: '#D3D3D3',
+          },
+          columnStyles: {
+              0: { cellWidth: 22 }, // Date
+              1: { cellWidth: 28 }, // Type
+              2: { cellWidth: 40 }, // Category
+              3: { cellWidth: 'auto' }, // Description
+              4: { cellWidth: 25 }, // Amount
+              5: { cellWidth: 30 }, // Cash
+              6: { cellWidth: 30 }, // Bank
+              7: { cellWidth: 30 }, // Total
+          },
+          didParseCell: function (data) {
+            if (data.row.section === 'body') {
+                const tx = transactions[data.row.index];
+                if (tx?.id === 'initial-balance') {
+                    data.cell.styles.fontStyle = 'bold';
+                }
+                if (containsBangla(data.cell.text[0])) {
+                    data.cell.styles.font = 'Kalpurush';
+                }
+            }
+            if (data.column.index >= 4) {
+                data.cell.styles.halign = 'right';
+            }
+          }
+        });
+
+        const startStr = startDate ? formatDateForInput(startDate) : 'start';
+        const endStr = endDate ? formatDateForInput(endDate) : 'end';
+        doc.save(`Ledger_Report_${startStr}_to_${endStr}.pdf`);
     };
 
     if (!userData) {
@@ -430,6 +527,18 @@ export default function LedgerPage() {
                       <RotateCcw className="mr-2 h-4 w-4" />
                       Reset
                   </Button>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" disabled={isLoading}>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
             </div>
           </CardHeader>

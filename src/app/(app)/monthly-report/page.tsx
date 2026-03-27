@@ -1,29 +1,27 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Download, FileText, Loader2, Sparkles } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Download, FileText, Loader2, ShieldAlert } from 'lucide-react';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import type { Income, Expense, Organization, Donation, Salary } from '@/lib/types';
+import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
+import type { Income, Expense, BankAccount, Liability, Organization, Student, Employee, Donor } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { registerFonts, drawReportHeading } from '@/lib/pdf-utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
+const monthYearRegex = /\((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{4})\)/;
+
 export default function MonthlyReportPage() {
   const { userData } = useUser();
   const firestore = useFirestore();
 
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [reportData, setReportData] = useState<any>(null);
 
@@ -34,106 +32,121 @@ export default function MonthlyReportPage() {
   const { data: allOrgs } = useCollection<Organization>(orgRef);
   const currentOrg = allOrgs?.find(o => o.id === userData?.organizationId);
 
-  const incomeQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/income`));
-  }, [firestore, userData?.organizationId]);
+  const userRole = userData?.role;
+  const canAccessReports = userRole === 'Admin' || userRole === 'Global Admin';
 
-  const expenseQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/expenses`));
-  }, [firestore, userData?.organizationId]);
-  
-  const donationsQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/donations`));
-  }, [firestore, userData?.organizationId]);
+  const availableMonths = useMemo(() => {
+    if (!currentOrg) return [];
+    const start = new Date(currentOrg.fiscalYearStart || '2023-01-01');
+    const end = new Date();
+    end.setMonth(end.getMonth() + 1);
+    let months = [];
+    for (let d = start; d <= end; d.setMonth(d.getMonth() + 1)) {
+      months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    return months.reverse();
+  }, [currentOrg]);
 
-  const salariesQuery = useMemoFirebase(() => {
-    if (!firestore || !userData?.organizationId) return null;
-    return query(collection(firestore, `organizations/${userData.organizationId}/salaries`));
-  }, [firestore, userData?.organizationId]);
-
-  const { data: incomeData } = useCollection<Income>(incomeQuery);
-  const { data: expenseData } = useCollection<Expense>(expenseQuery);
-  const { data: donationsData } = useCollection<Donation>(donationsQuery);
-  const { data: salariesData } = useCollection<Salary>(salariesQuery);
-
-  const handleGenerateReport = () => {
-    if (!incomeData || !expenseData || !donationsData || !salariesData || !startDate || !endDate) return;
+  const handleGenerateReport = async () => {
+    if (!firestore || !userData?.organizationId || !selectedMonth) return;
 
     setIsLoading(true);
+    setReportData(null);
 
-    const start = new Date(startDate);
-    start.setHours(0, 0, 0, 0);
-
-    const end = new Date(endDate);
-    end.setHours(23, 59, 59, 999);
-
-    const getD = (d: any) => (d?.toDate ? d.toDate() : new Date(d));
-
-    const incomeInRange = incomeData.filter(i => {
-      const itemDate = getD(i.date);
-      return itemDate >= start && itemDate <= end;
-    });
+    const [year, month] = selectedMonth.split('-').map(Number);
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
     
-    const donationsInRange = donationsData.filter(d => {
-      const itemDate = getD(d.date);
-      return itemDate >= start && itemDate <= end;
-    });
+    const startTimestamp = Timestamp.fromDate(startDate);
+    const endTimestamp = Timestamp.fromDate(endDate);
 
-    const expenseInRange = expenseData.filter(e => {
-      const itemDate = getD(e.date);
-      return itemDate >= start && itemDate <= end;
-    });
-    
-    const salariesInRange = salariesData.filter(s => {
-      const itemDate = getD(s.date);
-      return itemDate >= start && itemDate <= end;
-    });
-
-    const totalIncome = incomeInRange.reduce((sum, i) => sum + i.amount, 0) + donationsInRange.reduce((sum, d) => sum + d.amount, 0);
-    const totalExpense = expenseInRange.reduce((sum, e) => sum + e.amount, 0) + salariesInRange.reduce((sum, s) => sum + s.amount, 0);
-
-    const incomeByCategory = incomeInRange.reduce((acc, i) => {
-      const category = i.category || 'Other';
-      return { ...acc, [category]: (acc[category] || 0) + i.amount };
-    }, {} as Record<string, number>);
-    
-    const incomeFromDonations = donationsInRange.reduce((sum, d) => sum + d.amount, 0);
-    if (incomeFromDonations > 0) {
-      incomeByCategory['Monthly Donation'] = (incomeByCategory['Monthly Donation'] || 0) + incomeFromDonations;
+    const fetchData = async (path: string, dateField: string = 'date') => {
+        const q = query(
+            collection(firestore, `organizations/${userData.organizationId}/${path}`),
+            where(dateField, ">=", startTimestamp),
+            where(dateField, "<=", endTimestamp)
+        );
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(d => ({...d.data(), id: d.id}) as any);
     }
 
-    const expenseByCategory = expenseInRange.reduce((acc, e) => {
-      const cat = e.category || 'Other';
-      return { ...acc, [cat]: (acc[cat] || 0) + e.amount };
-    }, {} as Record<string, number>);
-    
-    const expenseFromSalaries = salariesInRange.reduce((sum, s) => sum + s.amount, 0);
-    if (expenseFromSalaries > 0) {
-      expenseByCategory['Monthly Salary'] = (expenseByCategory['Monthly Salary'] || 0) + expenseFromSalaries;
+    try {
+        const [income, expenses, studentFees, bankAccounts, liabilities, donors, employees] = await Promise.all([
+            fetchData('income'),
+            fetchData('expenses'),
+            fetchData('student-fees', 'paymentDate'),
+            getDocs(collection(firestore, `organizations/${userData.organizationId}/bankAccounts`)).then(s => s.docs.map(d => d.data() as BankAccount)),
+            getDocs(collection(firestore, `organizations/${userData.organizationId}/liabilities`)).then(s => s.docs.map(d => d.data() as Liability)),
+            getDocs(collection(firestore, `organizations/${userData.organizationId}/donors`)).then(s => s.docs.map(d => ({ ...d.data(), id: d.id }) as Donor)),
+            getDocs(collection(firestore, `organizations/${userData.organizationId}/employees`)).then(s => s.docs.map(d => ({ ...d.data(), id: d.id }) as Employee))
+        ]);
+
+        const getPersonName = (id: string, type: 'donor' | 'student' | 'employee') => {
+            if (type === 'donor' || type === 'student') {
+                const person = donors.find(p => p.id === id);
+                return person ? person.name : 'Unknown';
+            }
+            if (type === 'employee') {
+                const person = employees.find(p => p.id === id);
+                return person ? person.name : 'Unknown';
+            }
+            return 'Unknown';
+        };
+
+        const allIncome = [
+            ...income,
+            ...studentFees.map(f => ({ ...f, date: f.paymentDate, category: 'Student Fee' }))
+        ];
+
+        const totalIncome = allIncome.reduce((sum, i) => sum + i.amount, 0);
+        const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+
+        const incomeDetails = allIncome.map(i => {
+            let description = i.description || 'N/A';
+            if (i.donorId) {
+                description = getPersonName(i.donorId, 'donor');
+                const monthMatch = i.description?.match(monthYearRegex);
+                if(monthMatch) description += ` (${monthMatch[1]}-${monthMatch[2].slice(-2)})`;
+            }
+            if (i.studentId) {
+                description = getPersonName(i.studentId, 'student');
+                description += ` (Fee for ${startDate.toLocaleString('default', { month: 'short' })}-${year.toString().slice(-2)})`;
+            }
+            return { date: formatDate(i.date.toDate()), category: i.category, description, amount: i.amount };
+        });
+
+        const expenseDetails = expenses.map(e => {
+            let description = e.description || 'N/A';
+            if (e.employeeId) {
+                description = getPersonName(e.employeeId, 'employee');
+                const monthMatch = e.description?.match(monthYearRegex);
+                if(monthMatch) description += ` (${monthMatch[1]}-${year.toString().slice(-2)})`;
+            }
+            return { date: formatDate(e.date.toDate()), category: e.category, description, amount: e.amount };
+        });
+
+        setReportData({
+            totalIncome,
+            totalExpenses,
+            incomeDetails,
+            expenseDetails,
+            net: totalIncome - totalExpenses,
+            month: startDate.toLocaleString('default', { month: 'long', year: 'numeric' }),
+        });
+
+    } catch (err) {
+        console.error("Error generating report:", err);
+        alert("An error occurred while generating the report. Please check the console for details.");
+    } finally {
+        setIsLoading(false);
     }
-
-    setReportData({
-      totalIncome,
-      totalExpense,
-      incomeByCategory,
-      expenseByCategory,
-    });
-
-    setIsLoading(false);
   };
 
-  const sortedIncomeCategories = useMemo(() => {
-    if (!reportData?.incomeByCategory) return [];
-    return Object.entries(reportData.incomeByCategory).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [reportData?.incomeByCategory]);
-
-  const sortedExpenseCategories = useMemo(() => {
-    if (!reportData?.expenseByCategory) return [];
-    return Object.entries(reportData.expenseByCategory).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [reportData?.expenseByCategory]);
+  const containsBangla = (text: string | null | undefined) => {
+    if (!text) return false;
+    const bengaliRegex = /[\u0980-\u09FF]/;
+    return bengaliRegex.test(text);
+  }
 
   const exportPDF = () => {
     if (!reportData) return;
@@ -143,162 +156,228 @@ export default function MonthlyReportPage() {
 
     let nextY = 15;
     if (currentOrg?.reportHeadingLines && currentOrg.reportHeadingLines.length > 0) {
-      nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
+        nextY = drawReportHeading(doc, currentOrg.reportHeadingLines, 15);
     } else {
-      doc.setFont('Amiri', 'bold');
-      doc.setFontSize(18);
-      doc.text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
-      nextY = 25;
+        doc.setFont('Times', 'bold').setFontSize(18).text(currentOrg?.name || 'GreenByte Finance', 105, 15, { align: 'center' });
+        nextY = 25;
     }
 
-    doc.setFont('Amiri', 'normal');
-    doc.setFontSize(14).text('Monthly Report', 105, nextY + 10, { align: 'center' });
-    doc.setFont('Amiri', 'bold');
-    doc.setFontSize(10).text(`Period: ${formatDate(new Date(startDate))} to ${formatDate(new Date(endDate))}`, 105, nextY + 16, { align: 'center' });
-
-    const incomeRows: any[] = sortedIncomeCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
-    incomeRows.push(['Total Income', formatCurrency(reportData.totalIncome)]);
+    doc.setFont('Times', 'normal').setFontSize(14).text(`Monthly Financial Report for ${reportData.month}`, 105, nextY + 10, { align: 'center' });
+    doc.setFont('Times', 'bold').setFontSize(10).text(`Generated on: ${new Date().toLocaleDateString()}`, 105, nextY + 16, { align: 'center' });
 
     autoTable(doc, {
-      startY: nextY + 25,
-      head: [['Income Category', 'Amount']],
-      body: incomeRows,
-      theme: 'striped',
-      styles: { font: 'Amiri', textColor: '#000000' },
-      headStyles: { fillColor: '#D3D3D3', font: 'Amiri', fontStyle: 'bold' },
-      didParseCell: function (data) {
-        if (data.row.index === incomeRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
+        startY: nextY + 25,
+        head: [['Category', 'Amount']],
+        body: [
+            ['Total Income', formatCurrency(reportData.totalIncome)],
+            ['Total Expenses', formatCurrency(reportData.totalExpenses)],
+            ['Net (Income - Expenses)', formatCurrency(reportData.net)],
+        ],
+        theme: 'grid',
+        styles: { font: 'Times', textColor: '#000000' },
+        headStyles: { fillColor: '#D3D3D3' },
+        didParseCell: function(data) {
+          if (data.row.index === 2) {
+            data.cell.styles.fontStyle = 'bold';
+          }
+          if (containsBangla(data.cell.text[0])) {
+              data.cell.styles.font = 'Kalpurush';
+          }
         }
-      }
     });
 
-    const expY = (doc as any).lastAutoTable.finalY + 10;
-    const expenseRows: any[] = sortedExpenseCategories.map(([cat, amt]) => [cat, formatCurrency(amt as number)]);
-    expenseRows.push(['Total Expenses', formatCurrency(reportData.totalExpense)]);
+    let tableY = (doc as any).lastAutoTable.finalY + 10;
 
-    autoTable(doc, {
-      startY: expY,
-      head: [['Expense Category', 'Amount']],
-      body: expenseRows,
-      theme: 'striped',
-      styles: { font: 'Amiri', textColor: '#000000' },
-      headStyles: { fillColor: '#D3D3D3', font: 'Amiri', fontStyle: 'bold' },
-      didParseCell: function (data) {
-        if (data.row.index === expenseRows.length - 1) {
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
-    });
+    if (reportData.incomeDetails.length > 0) {
+        doc.setFont('Times', 'bold').setFontSize(12).text('Income Details', 14, tableY);
+        autoTable(doc, {
+            startY: tableY + 5,
+            head: [['Date', 'Category', 'Description', 'Amount']],
+            body: reportData.incomeDetails.map((i:any) => [i.date, i.category, i.description, formatCurrency(i.amount)]),
+            theme: 'striped',
+            styles: { font: 'Times', textColor: '#000000' },
+            headStyles: { fillColor: '#D3D3D3' },
+            didParseCell: function(data) {
+              if (containsBangla(data.cell.text[0])) {
+                  data.cell.styles.font = 'Kalpurush';
+              }
+            }
+        });
+        tableY = (doc as any).lastAutoTable.finalY + 10;
+    }
 
-    doc.save(`Monthly_Report_${startDate}_to_${endDate}.pdf`);
+    if (reportData.expenseDetails.length > 0) {
+        doc.setFont('Times', 'bold').setFontSize(12).text('Expense Details', 14, tableY);
+        autoTable(doc, {
+            startY: tableY + 5,
+            head: [['Date', 'Category', 'Description', 'Amount']],
+            body: reportData.expenseDetails.map((e:any) => [e.date, e.category, e.description, formatCurrency(e.amount)]),
+            theme: 'striped',
+            styles: { font: 'Times', textColor: '#000000' },
+            headStyles: { fillColor: '#D3D3D3' },
+            didParseCell: function(data) {
+              if (containsBangla(data.cell.text[0])) {
+                  data.cell.styles.font = 'Kalpurush';
+              }
+            }
+        });
+    }
+
+    doc.save(`Monthly_Report_${reportData.month.replace(' ', '_')}.pdf`);
   };
 
-  const exportXLSX = () => {
-    if (!reportData) return;
+  if (!userData) {
+      return (
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      );
+  }
 
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet([]);
-
-    XLSX.utils.sheet_add_aoa(ws, [['Income']], { origin: 'A1' });
-    XLSX.utils.sheet_add_json(ws, sortedIncomeCategories.map(([cat, amt]) => ({ Category: cat, Amount: amt })), { origin: 'A2' });
-    XLSX.utils.sheet_add_aoa(ws, [['Total Income', reportData.totalIncome]], { origin: -1 });
-
-    XLSX.utils.sheet_add_aoa(ws, [['Expenses']], { origin: 'D1' });
-    XLSX.utils.sheet_add_json(ws, sortedExpenseCategories.map(([cat, amt]) => ({ Category: cat, Amount: amt })), { origin: 'D2' });
-    XLSX.utils.sheet_add_aoa(ws, [['Total Expenses', reportData.totalExpense]], { origin: -1 });
-
-    XLSX.utils.book_append_sheet(wb, ws, "Monthly Report");
-    XLSX.writeFile(wb, `Monthly_Report_${startDate}_to_${endDate}.xlsx`);
-  };
+  if (!canAccessReports) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <ShieldAlert className="h-16 w-16 text-destructive opacity-50" />
+          <h2 className="text-xl font-bold">Access Denied</h2>
+          <p className="text-muted-foreground text-center max-w-xs">
+            You do not have permission to view this page. Please contact an administrator.
+          </p>
+        </div>
+      );
+  }
 
   return (
     <>
-      <PageHeader title="Monthly Report" description="A summary of income and expenses for a selected period." />
-
+      <PageHeader title="Monthly Report" description="Detailed income and expense report for a selected month." />
+      
       <div className="space-y-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Selection Criteria</CardTitle>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button disabled={!reportData || isLoading} variant="outline">
-                  <Download className="mr-2 h-4 w-4" />
-                  Download
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
-                <DropdownMenuItem onClick={exportXLSX}>Excel (XLSX)</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="space-y-2">
-                <Label>Start Date</Label>
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-40" />
-              </div>
-              <div className="space-y-2">
-                <Label>End Date</Label>
-                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-40" />
-              </div>
-              <Button onClick={handleGenerateReport} disabled={isLoading || !startDate || !endDate}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />} Generate
-              </Button>
-            </div>
-          </CardContent>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Selection Criteria</CardTitle>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button disabled={!reportData || isLoading} variant="outline">
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={exportPDF}>PDF</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-wrap items-end gap-2">
+                    <div className="space-y-2">
+                        <label>Month</label>
+                        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                            <SelectTrigger className="w-48">
+                                <SelectValue placeholder="Select a month" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableMonths.map(month => (
+                                    <SelectItem key={month} value={month}>{new Date(month + '-02').toLocaleString('default', { month: 'long', year: 'numeric' })}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={handleGenerateReport} disabled={isLoading || !selectedMonth}>
+                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />} Generate
+                    </Button>
+                </div>
+            </CardContent>
         </Card>
 
         {isLoading && (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-              <Loader2 className="h-12 w-12 mb-4 animate-spin opacity-30" />
-              <p>Generating your monthly report...</p>
-            </CardContent>
-          </Card>
+            <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+                    <Loader2 className="h-12 w-12 mb-4 animate-spin opacity-30" />
+                    <p>Generating your financial report...</p>
+                </CardContent>
+            </Card>
         )}
 
         {reportData && !isLoading && (
-          <div className="grid gap-6 md:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>Income Activity</CardTitle></CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {sortedIncomeCategories.length > 0 ? (
-                    sortedIncomeCategories.map(([cat, amt]) => (
-                      <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span>{formatCurrency(amt as number)}</span></div>
-                    ))
-                  ) : <p className='text-sm text-muted-foreground'>No income recorded in this period.</p>}
-                  <div className="flex justify-between pt-2 font-bold text-primary"><span>Total Income:</span><span>{formatCurrency(reportData.totalIncome)}</span></div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Report for {reportData.month}</CardTitle>
+              <CardDescription>A summary of income and expenses for the selected month.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-6 md:grid-cols-3">
+                <div className="bg-green-100/50 p-4 rounded-lg">
+                  <h3 className="font-semibold text-green-800">Total Income</h3>
+                  <p className="text-2xl font-bold text-green-900">{formatCurrency(reportData.totalIncome)}</p>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle>Expense Activity</CardTitle></CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {sortedExpenseCategories.length > 0 ? (
-                    sortedExpenseCategories.map(([cat, amt]) => (
-                      <div key={cat} className="flex justify-between text-sm py-1 border-b"><span>{cat}</span><span className="text-destructive">{formatCurrency(amt as number)}</span></div>
-                    ))
-                  ) : <p className='text-sm text-muted-foreground'>No expenses recorded in this period.</p>}
-                  <div className="flex justify-between pt-2 font-bold text-destructive"><span>Total Expenses:</span><span>{formatCurrency(reportData.totalExpense)}</span></div>
+                <div className="bg-red-100/50 p-4 rounded-lg">
+                  <h3 className="font-semibold text-red-800">Total Expenses</h3>
+                  <p className="text-2xl font-bold text-red-900">{formatCurrency(reportData.totalExpenses)}</p>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+                <div className={`${reportData.net >= 0 ? 'bg-blue-100/50' : 'bg-yellow-100/50'} p-4 rounded-lg`}>
+                   <h3 className={`font-semibold ${reportData.net >= 0 ? 'text-blue-800' : 'text-yellow-800'}`}>Net Balance</h3>
+                  <p className={`text-2xl font-bold ${reportData.net >= 0 ? 'text-blue-900' : 'text-yellow-900'}`}>{formatCurrency(reportData.net)}</p>
+                </div>
+              </div>
 
-        {!reportData && !isLoading && (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-              <Sparkles className="h-10 w-10 mb-4 opacity-20" />
-              <p>Select a date range and click Generate to create the report.</p>
+              <div className="mt-8">
+                <h3 className="font-semibold mb-4">Income Details</h3>
+                {reportData.incomeDetails.length > 0 ? (
+                    <div className="border rounded-md">
+                        <table className="w-full text-sm"> 
+                            <thead className="bg-muted/50">
+                                <tr>
+                                    <th className="p-2 text-left">Date</th>
+                                    <th className="p-2 text-left">Category</th>
+                                    <th className="p-2 text-left">Description</th>
+                                    <th className="p-2 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {reportData.incomeDetails.map((item: any, index: number) => (
+                                    <tr key={index} className="border-b">
+                                        <td className="p-2">{item.date}</td>
+                                        <td className="p-2">{item.category}</td>
+                                        <td className="p-2">{item.description}</td>
+                                        <td className="p-2 text-right font-semibold text-green-700">{formatCurrency(item.amount)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : <p className='text-muted-foreground'>No income recorded for this month.</p>}
+              </div>
+              
+              <div className="mt-8">
+                <h3 className="font-semibold mb-4">Expense Details</h3>
+                {reportData.expenseDetails.length > 0 ? (
+                     <div className="border rounded-md">
+                        <table className="w-full text-sm">
+                            <thead className="bg-muted/50">
+                                <tr>
+                                    <th className="p-2 text-left">Date</th>
+                                    <th className="p-2 text-left">Category</th>
+                                    <th className="p-2 text-left">Description</th>
+                                    <th className="p-2 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {reportData.expenseDetails.map((item: any, index: number) => (
+                                    <tr key={index} className="border-b">
+                                        <td className="p-2">{item.date}</td>
+                                        <td className="p-2">{item.category}</td>
+                                        <td className="p-2">{item.description}</td>
+                                        <td className="p-2 text-right font-semibold text-red-700">{formatCurrency(item.amount)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : <p className='text-muted-foreground'>No expenses recorded for this month.</p>}
+              </div>
             </CardContent>
           </Card>
         )}
+
       </div>
     </>
   );
